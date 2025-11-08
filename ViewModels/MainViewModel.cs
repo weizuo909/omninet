@@ -138,6 +138,22 @@ namespace AiCallPlatform.ViewModels
             set => SetProperty(ref _currentConversationCostVisibility, value);
         }
 
+        // 全局累计费用
+        private decimal _totalCumulativeCost = 0m;
+        public decimal TotalCumulativeCost
+        {
+            get => _totalCumulativeCost;
+            set
+            {
+                if (SetProperty(ref _totalCumulativeCost, value))
+                {
+                    OnPropertyChanged(nameof(TotalCumulativeCostDisplay));
+                }
+            }
+        }
+
+        public string TotalCumulativeCostDisplay => $"💰 总花费 {FormatCost(TotalCumulativeCost)}";
+
         // 临时附件列表（发送前暂存）
         private List<MessageAttachment> _pendingAttachments = new List<MessageAttachment>();
 
@@ -170,6 +186,8 @@ namespace AiCallPlatform.ViewModels
                 if (SetProperty(ref _currentApiConfig, value))
                 {
                     UpdateCurrentModelPrice();
+                    // 🔥 修复：切换模型时重新计算费用（使用新模型的价格）
+                    CalculateCurrentConversationCost();
                     if (CurrentConversation != null)
                     {
                         CurrentConversation.ApiConfigId = value?.Id;
@@ -256,6 +274,9 @@ namespace AiCallPlatform.ViewModels
                 // 加载默认API配置
                 CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
                     ?? _appData.ApiConfigs.FirstOrDefault();
+                
+                // 加载全局累计费用
+                TotalCumulativeCost = _appData.TotalCumulativeCost;
             }
             catch (Exception ex)
             {
@@ -373,14 +394,57 @@ namespace AiCallPlatform.ViewModels
                     }
                     
                     // ✨ 累加真实的 token 使用数据到对话中
-                    if (tokenUsage != null)
+                    int promptTokens = 0;
+                    int completionTokens = 0;
+                    
+                    if (tokenUsage != null && (tokenUsage.PromptTokens > 0 || tokenUsage.CompletionTokens > 0))
                     {
-                        // 累加到对话的总 token 数
-                        CurrentConversation.TotalPromptTokens += tokenUsage.PromptTokens;
-                        CurrentConversation.TotalCompletionTokens += tokenUsage.CompletionTokens;
+                        // 使用 API 返回的真实数据
+                        promptTokens = tokenUsage.PromptTokens;
+                        completionTokens = tokenUsage.CompletionTokens;
+                        System.Diagnostics.Debug.WriteLine($"✅ 使用真实Token数据: 输入={promptTokens}t, 输出={completionTokens}t");
+                    }
+                    else
+                    {
+                        // 🔧 备用方案：API 没有返回 token 数据时使用估算
+                        // 估算用户输入的 tokens
+                        promptTokens = TokenEstimatorService.EstimateChatPromptTokens(
+                            CurrentConversation.Messages.Take(CurrentConversation.Messages.Count - 1).ToList(),
+                            CurrentApiConfig?.Model ?? "gpt-4o");
                         
-                        // 同时保存到消息对象（用于单条消息的 token 参考）
-                        assistantMessage.ActualTokenCount = tokenUsage.CompletionTokens;
+                        // 估算 AI 回复的 tokens
+                        completionTokens = TokenEstimatorService.EstimateTextTokens(
+                            assistantMessage.Content,
+                            CurrentApiConfig?.Model ?? "gpt-4o");
+                        
+                        System.Diagnostics.Debug.WriteLine($"⚠️ API未返回Token，使用估算: 输入={promptTokens}t, 输出={completionTokens}t");
+                    }
+                    
+                    // 累加到对话的总 token 数
+                    CurrentConversation.TotalPromptTokens += promptTokens;
+                    CurrentConversation.TotalCompletionTokens += completionTokens;
+                    
+                    // 同时保存到消息对象（用于单条消息的 token 参考）
+                    assistantMessage.ActualTokenCount = completionTokens;
+                    
+                    // 🌟 计算本次对话的费用并累加到全局
+                    var allModels = ModelLibrary.GetAllModels();
+                    var modelInfo = allModels.FirstOrDefault(m => m.Name == CurrentApiConfig.Model);
+                    if (modelInfo != null)
+                    {
+                        decimal thisTurnCost = 
+                            (promptTokens / 1000000m) * modelInfo.InputPrice +
+                            (completionTokens / 1000000m) * modelInfo.OutputPrice;
+                        
+                        // 累加到全局费用
+                        TotalCumulativeCost += thisTurnCost;
+                        _appData.TotalCumulativeCost = TotalCumulativeCost;
+                        
+                        System.Diagnostics.Debug.WriteLine($"💰 本次对话费用: {FormatCost(thisTurnCost)}, 累计总费用: {FormatCost(TotalCumulativeCost)}");
+                        
+                        // 🔔 触发UI更新
+                        OnPropertyChanged(nameof(TotalCumulativeCost));
+                        OnPropertyChanged(nameof(TotalCumulativeCostDisplay));
                     }
                     
                     // 重新计算对话费用（使用累计的真实 token 数据）
@@ -881,15 +945,11 @@ namespace AiCallPlatform.ViewModels
                 return;
             }
             
-            // 计算各部分费用
-            decimal inputCost = (CurrentConversation.TotalPromptTokens / 1000000m) * modelInfo.InputPrice;
-            decimal outputCost = (CurrentConversation.TotalCompletionTokens / 1000000m) * modelInfo.OutputPrice;
-            
-            // 精致横排显示：使用更简洁的格式
+            // 🎨 精致卡片显示：输入/输出分开，使用简写
             CurrentConversationCostDisplay = 
-                $"输入 {CurrentConversation.TotalPromptTokens:N0} tokens × ${modelInfo.InputPrice:F2}/M = ${inputCost:F6}  ·  " +
-                $"输出 {CurrentConversation.TotalCompletionTokens:N0} tokens × ${modelInfo.OutputPrice:F2}/M = ${outputCost:F6}  ·  " +
-                $"总计 ${totalCost:F6}";
+                $"📤 {CurrentConversation.TotalPromptTokens:N0}t  ·  " +
+                $"📥 {CurrentConversation.TotalCompletionTokens:N0}t  ·  " +
+                $"🚀 {FormatCost(totalCost)}";
             
             CurrentConversationCostVisibility = System.Windows.Visibility.Visible;
         }
@@ -906,6 +966,38 @@ namespace AiCallPlatform.ViewModels
             // 使用当前模型名称进行精确估算
             string modelName = CurrentApiConfig?.Model ?? "gpt-4o";
             return TokenEstimatorService.EstimateTextTokens(text, modelName);
+        }
+
+        /// <summary>
+        /// 格式化费用显示（智能选择小数位数）
+        /// </summary>
+        private string FormatCost(decimal cost)
+        {
+            if (cost >= 1)
+            {
+                // 大于1美元，显示2位小数
+                return $"${cost:F2}";
+            }
+            else if (cost >= 0.01m)
+            {
+                // 1分到1美元之间，显示4位小数
+                return $"${cost:F4}";
+            }
+            else if (cost >= 0.0001m)
+            {
+                // 0.01分到1分之间，显示6位小数
+                return $"${cost:F6}";
+            }
+            else if (cost > 0)
+            {
+                // 小于0.01分，使用科学计数法
+                return $"${cost:E2}";
+            }
+            else
+            {
+                // 0费用
+                return "$0.00";
+            }
         }
     }
 }

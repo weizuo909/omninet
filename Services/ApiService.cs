@@ -132,6 +132,9 @@ namespace AiCallPlatform.Services
                                         CompletionTokens = usage["completion_tokens"]?.Value<int>() ?? 0,
                                         TotalTokens = usage["total_tokens"]?.Value<int>() ?? 0
                                     };
+                                    
+                                    // 调试信息
+                                    System.Diagnostics.Debug.WriteLine($"✅ API返回Token数据: 输入={tokenUsage.PromptTokens}t, 输出={tokenUsage.CompletionTokens}t");
                                 }
                             }
                             catch { }

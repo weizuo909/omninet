@@ -741,26 +741,28 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- 顶部工具栏 -->
+            <!-- 顶部工具栏 - 现代化自适应布局 -->
             <Border Grid.Row="0" 
                     Background="{DynamicResource ContentBackgroundBrush}"
                     BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,0,0,1"
-                    Padding="20,12">
-                <Grid>
+                    Padding="16,10">
+                <Grid Height="36">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="1.5*" MinWidth="200"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="2*" MinWidth="280"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- 折叠按钮 - 主题自适应版 -->
+                    <!-- 折叠按钮 -->
                     <Button Grid.Column="0"
                             x:Name="ToggleSidebarButton"
                             Click="ToggleSidebar_Click"
-                            Width="32" Height="32"
+                            Width="36" Height="36"
                             ToolTip="显示/隐藏侧边栏"
-                            Margin="0,0,12,0"
                             Cursor="Hand"
                             Background="Transparent"
                             BorderThickness="0">
@@ -769,11 +771,10 @@
                                 <Border x:Name="border"
                                         Background="{TemplateBinding Background}"
                                         BorderBrush="{DynamicResource BorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="6"
-                                        Padding="6">
-                                    <TextBlock x:Name="icon"
-                                               Text="☰" 
+                                        BorderThickness="1.5"
+                                        CornerRadius="8"
+                                        Padding="8">
+                                    <TextBlock Text="☰" 
                                                FontSize="16" 
                                                FontWeight="Normal"
                                                Foreground="{DynamicResource TextBrush}"
@@ -785,66 +786,103 @@
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
-                                    </Trigger>
-                                    <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="border" Property="Background" Value="{DynamicResource ListItemSelectedBrush}"/>
+                                        <Setter TargetName="border" Property="BorderBrush" Value="#2196F3"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
 
-                    <!-- 模型选择 -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="当前模型：" 
-                                       FontSize="13" 
-                                   FontWeight="SemiBold"
-                                   FontFamily="Segoe UI, Microsoft YaHei UI"
-                                   Foreground="{DynamicResource TextBrush}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,8,0"
-                                       TextOptions.TextFormattingMode="Display"
-                                       TextOptions.TextRenderingMode="ClearType"/>
-                            <ComboBox ItemsSource="{Binding ApiConfigs}"
-                                      SelectedItem="{Binding CurrentApiConfig}"
-                                      DisplayMemberPath="Name"
-                                      MinWidth="200"
-                                      Height="34"
-                                      Padding="10,6"
-                                      FontSize="13"
-                                  FontWeight="Normal"
-                                  FontFamily="Segoe UI, Microsoft YaHei UI"
-                                  BorderThickness="1"
-                                  BorderBrush="{DynamicResource ComboBoxBorderBrush}"
-                                  Background="{DynamicResource InputBackgroundBrush}"
-                                  Foreground="{DynamicResource TextBrush}"
-                                      VerticalAlignment="Center"
-                                      TextOptions.TextFormattingMode="Display"
-                                      TextOptions.TextRenderingMode="ClearType"/>
-                        </StackPanel>
+                    <!-- 模型标签 -->
+                    <TextBlock Grid.Column="2"
+                               Text="🤖 模型" 
+                               FontSize="13.5" 
+                               FontWeight="SemiBold"
+                               FontFamily="Segoe UI, Microsoft YaHei UI, SimHei"
+                               Foreground="{DynamicResource TextBrush}"
+                               VerticalAlignment="Center"
+                               TextOptions.TextFormattingMode="Display"
+                               TextOptions.TextRenderingMode="ClearType"
+                               UseLayoutRounding="True"/>
+
+                    <!-- 模型选择下拉框 -->
+                    <ComboBox Grid.Column="3"
+                              x:Name="ModelComboBox"
+                              ItemsSource="{Binding ApiConfigs}"
+                              SelectedItem="{Binding CurrentApiConfig}"
+                              DisplayMemberPath="Name"
+                              Height="36"
+                              Padding="12,8"
+                              FontSize="13"
+                              FontWeight="Medium"
+                              FontFamily="Segoe UI, Microsoft YaHei UI, SimHei"
+                              BorderThickness="1.5"
+                              BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                              Background="{DynamicResource InputBackgroundBrush}"
+                              Foreground="{DynamicResource TextBrush}"
+                              VerticalAlignment="Center"
+                              VerticalContentAlignment="Center"
+                              HorizontalContentAlignment="Left"
+                              TextOptions.TextFormattingMode="Display"
+                              TextOptions.TextRenderingMode="ClearType"
+                              UseLayoutRounding="True"
+                              SnapsToDevicePixels="True"/>
                     
-                        <!-- 费用显示 - 精致美化版 -->
-                    <Border Grid.Column="2" 
-                            VerticalAlignment="Center" 
-                            Margin="20,0,0,0"
-                            Background="{DynamicResource ContentBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6"
-                            Padding="12,7"
-                            Visibility="{Binding CurrentConversationCostVisibility}">
-                        <TextBlock x:Name="CurrentConversationCost"
-                                   Text="{Binding CurrentConversationCostDisplay}"
-                                   FontSize="11.5"
-                                   FontFamily="Segoe UI, Microsoft YaHei UI"
-                                   Foreground="{DynamicResource TextBrush}"
-                                   TextWrapping="Wrap"
-                                   MaxWidth="900"
-                                   LineHeight="16"
-                                   TextOptions.TextFormattingMode="Display"
-                                   TextOptions.TextRenderingMode="ClearType"
-                                   Opacity="0.9"/>
-                    </Border>
+                    <!-- 费用显示区域 - 精致卡片布局 -->
+                    <Grid Grid.Column="5" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        
+                        <!-- 当前对话费用卡片 -->
+                        <Border Grid.Column="0"
+                                Height="36"
+                                Background="{DynamicResource InputBackgroundBrush}"
+                                BorderBrush="#4CAF50"
+                                BorderThickness="1.5"
+                                CornerRadius="8"
+                                Padding="16,0"
+                                Visibility="{Binding CurrentConversationCostVisibility}">
+                            <TextBlock Text="{Binding CurrentConversationCostDisplay}"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       FontFamily="Segoe UI, Microsoft YaHei UI, SimHei"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       VerticalAlignment="Center"
+                                       TextOptions.TextFormattingMode="Display"
+                                       TextOptions.TextRenderingMode="ClearType"
+                                       UseLayoutRounding="True"
+                                       SnapsToDevicePixels="True"/>
+                        </Border>
+                        
+                        <!-- 全局累计费用卡片 -->
+                        <Border Grid.Column="2"
+                                Height="36"
+                                MinWidth="150"
+                                Background="Transparent"
+                                BorderBrush="#FF6B35"
+                                BorderThickness="2"
+                                CornerRadius="8"
+                                Padding="18,0">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#FF6B35" BlurRadius="8" ShadowDepth="0" Opacity="0.35"/>
+                            </Border.Effect>
+                            <TextBlock Text="{Binding TotalCumulativeCostDisplay}"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       FontFamily="Segoe UI, Microsoft YaHei UI, SimHei"
+                                       Foreground="#FF6B35"
+                                       VerticalAlignment="Center"
+                                       HorizontalAlignment="Center"
+                                       TextOptions.TextFormattingMode="Display"
+                                       TextOptions.TextRenderingMode="ClearType"
+                                       UseLayoutRounding="True"
+                                       SnapsToDevicePixels="True"
+                                       ToolTip="自应用启动以来的累计花费"/>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
 
