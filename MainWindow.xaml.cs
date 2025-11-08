@@ -524,6 +524,44 @@ namespace AiCallPlatform
             // 这里可以添加额外的逻辑，比如更新选中数量显示等
         }
 
+        /// <summary>
+        /// 对话列表快捷键处理
+        /// </summary>
+        private void ConversationListBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            // Ctrl+A: 全选
+            if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                ConversationListBox.SelectAll();
+                e.Handled = true;
+            }
+            // Delete: 删除选中的对话
+            else if (e.Key == Key.Delete)
+            {
+                var selectedConversations = ConversationListBox.SelectedItems.Cast<Conversation>().ToList();
+                if (selectedConversations.Count == 0) return;
+
+                // 只弹一次确认框
+                var result = MessageBox.Show(
+                    $"确定要删除选中的 {selectedConversations.Count} 个对话吗？",
+                    "确认删除",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    // 批量删除，不重复弹窗
+                    foreach (var conversation in selectedConversations)
+                    {
+                        _viewModel.DeleteConversationWithoutConfirm(conversation);
+                    }
+                    // 统一保存一次
+                    _viewModel.SaveData();
+                }
+                e.Handled = true;
+            }
+        }
+
         #endregion
 
         #region 拖放和粘贴图片功能

@@ -145,14 +145,28 @@ namespace AiCallPlatform.ViewModels
             get => _currentGroupTotalCostUSD;
             set
             {
+                System.Diagnostics.Debug.WriteLine($"🔄 CurrentGroupTotalCostUSD 更新: {_currentGroupTotalCostUSD:F8} → {value:F8}");
                 if (SetProperty(ref _currentGroupTotalCostUSD, value))
                 {
+                    System.Diagnostics.Debug.WriteLine($"✅ 属性已更新，触发 CurrentGroupCostDisplayCNY 通知");
                     OnPropertyChanged(nameof(CurrentGroupCostDisplayCNY));
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 值未变化，未触发通知");
                 }
             }
         }
 
-        public string CurrentGroupCostDisplayCNY => ExchangeRateService.FormatAsCNYSync(CurrentGroupTotalCostUSD);
+        public string CurrentGroupCostDisplayCNY
+        {
+            get
+            {
+                var displayValue = ExchangeRateService.FormatAsCNYSync(CurrentGroupTotalCostUSD);
+                System.Diagnostics.Debug.WriteLine($"🎨 CurrentGroupCostDisplayCNY 被读取: {displayValue} (基于 ${CurrentGroupTotalCostUSD:F8})");
+                return displayValue;
+            }
+        }
 
         // 临时附件列表（发送前暂存）
         private List<MessageAttachment> _pendingAttachments = new List<MessageAttachment>();
@@ -279,6 +293,9 @@ namespace AiCallPlatform.ViewModels
                 
                 // 初始化汇率服务
                 InitializeExchangeRate();
+                
+                // 🔥 修复：加载数据后重新计算当前分组总费用
+                CalculateCurrentGroupTotalCost();
             }
             catch (Exception ex)
             {
@@ -302,6 +319,17 @@ namespace AiCallPlatform.ViewModels
                 {
                     Conversations.Add(conv);
                 }
+                
+                // 🔥 修复：加载对话后，如果当前对话不在列表中，清空当前对话
+                if (CurrentConversation != null && !Conversations.Contains(CurrentConversation))
+                {
+                    CurrentConversation = null;
+                }
+            }
+            else
+            {
+                // 没有选中分组时，清空当前对话
+                CurrentConversation = null;
             }
         }
 
@@ -760,26 +788,39 @@ namespace AiCallPlatform.ViewModels
 
             decimal totalCost = 0m;
 
+            System.Diagnostics.Debug.WriteLine($"🔍 开始计算分组 '{SelectedGroup.Name}' 的总费用，共 {Conversations.Count} 个对话");
+
             // 遍历当前分组的所有对话
             foreach (var conversation in Conversations)
             {
                 // 获取该对话使用的模型
                 var apiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.Id == conversation.ApiConfigId);
-                if (apiConfig == null) continue;
+                if (apiConfig == null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"  ⚠️ 对话 '{conversation.Title}' 没有找到对应的API配置");
+                    continue;
+                }
 
                 var modelInfo = ModelLibrary.GetModelInfo(apiConfig.Model);
-                if (modelInfo == null) continue;
+                if (modelInfo == null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"  ⚠️ 模型 '{apiConfig.Model}' 没有价格信息");
+                    continue;
+                }
 
                 // 计算该对话的费用
                 decimal conversationCost = 
                     (conversation.TotalPromptTokens / 1000000m) * modelInfo.InputPrice +
                     (conversation.TotalCompletionTokens / 1000000m) * modelInfo.OutputPrice;
 
+                System.Diagnostics.Debug.WriteLine($"  📊 对话 '{conversation.Title}': 输入{conversation.TotalPromptTokens}t, 输出{conversation.TotalCompletionTokens}t, 费用${conversationCost:F8}");
+                
                 totalCost += conversationCost;
             }
 
             CurrentGroupTotalCostUSD = totalCost;
             System.Diagnostics.Debug.WriteLine($"💴 当前分组总费用: ${totalCost:F8} (约 {ExchangeRateService.FormatAsCNYSync(totalCost)})");
+            System.Diagnostics.Debug.WriteLine($"💴 CurrentGroupTotalCostUSD 已设置为: ${CurrentGroupTotalCostUSD:F8}");
         }
 
         /// <summary>
@@ -820,6 +861,17 @@ namespace AiCallPlatform.ViewModels
                 Conversations.Remove(conversation);
                 SaveData();
             }
+        }
+
+        /// <summary>
+        /// 删除对话（不弹窗确认，用于批量删除）
+        /// </summary>
+        public void DeleteConversationWithoutConfirm(Conversation conversation)
+        {
+            if (conversation == null) return;
+            
+            _appData.Conversations.Remove(conversation);
+            Conversations.Remove(conversation);
         }
 
         private void RefreshApiConfigs()
@@ -912,7 +964,15 @@ namespace AiCallPlatform.ViewModels
         /// </summary>
         private void CalculateCurrentConversationCost()
         {
-            if (CurrentConversation == null || CurrentApiConfig == null || string.IsNullOrEmpty(CurrentApiConfig.Model))
+            if (CurrentConversation == null)
+            {
+                CurrentConversationCost = 0;
+                CurrentConversationCostDisplay = "";
+                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
+                return;
+            }
+            
+            if (CurrentApiConfig == null || string.IsNullOrEmpty(CurrentApiConfig.Model))
             {
                 CurrentConversationCost = 0;
                 CurrentConversationCostDisplay = "";
