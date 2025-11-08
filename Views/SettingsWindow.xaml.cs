@@ -46,9 +46,6 @@ namespace AiCallPlatform.Views
             {
                 ConfigListBox.SelectedIndex = 0;
             }
-            
-            // 加载托盘设置
-            LoadTraySettings();
         }
 
         private void LoadAllModels()
@@ -228,29 +225,11 @@ namespace AiCallPlatform.Views
             SaveConfigFromForm(_currentConfig);
             ConfigListBox.Items.Refresh();
             
-            // ⭐ 保存数据
+            // 保存数据
             var dataService = new Services.DataService();
             dataService.SaveData(_appData);
             
-            // ⭐ 保存成功后，重新注册快捷键
-            var mainWindow = Application.Current.MainWindow as MainWindow;
-            if (mainWindow != null)
-            {
-                try
-                {
-                    mainWindow.RegisterHotKey();
-                    MessageBox.Show("配置已保存！快捷键已生效。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"配置已保存！\n\n但快捷键注册失败：{ex.Message}\n请尝试其他快捷键组合。", 
-                        "部分成功", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-            }
-            else
-            {
-                MessageBox.Show("配置已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
+            MessageBox.Show("配置已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void DeleteConfig_Click(object sender, RoutedEventArgs e)
@@ -401,123 +380,6 @@ namespace AiCallPlatform.Views
             Close();
         }
 
-        #region 托盘和快捷键设置
-
-        private bool _isLoadingTraySettings = false; // 标记是否正在加载设置
-
-        /// <summary>
-        /// 加载托盘设置
-        /// </summary>
-        private void LoadTraySettings()
-        {
-            try
-            {
-                _isLoadingTraySettings = true; // 开始加载，禁用事件处理
-
-                var settings = _appData.TraySettings;
-                if (settings == null)
-                {
-                    settings = new TraySettings();
-                    _appData.TraySettings = settings;
-                }
-
-                // 加载最小化到托盘选项
-                if (ChkMinimizeToTray != null)
-                {
-                    ChkMinimizeToTray.IsChecked = settings.MinimizeToTray;
-                }
-
-                // 加载快捷键到自定义输入控件
-                if (HotKeyInputControl != null)
-                {
-                    HotKeyInputControl.SetHotKey(settings.HotKeyModifiers, settings.HotKey);
-                    UpdateHotKeyDisplay();
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"加载托盘设置失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                _isLoadingTraySettings = false; // 加载完成，恢复事件处理
-            }
-        }
-
-        /// <summary>
-        /// 托盘设置变化
-        /// </summary>
-        private void TraySettings_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_isLoadingTraySettings) return; // 正在加载设置时忽略事件
-            if (_appData?.TraySettings == null) return;
-
-            try
-            {
-                _appData.TraySettings.MinimizeToTray = ChkMinimizeToTray.IsChecked == true;
-                
-                // 自动保存
-                var dataService = new Services.DataService();
-                dataService.SaveData(_appData);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"保存托盘设置失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        /// <summary>
-        /// 快捷键输入变化事件（只更新界面显示，不立即注册）
-        /// </summary>
-        private void HotKeyInput_HotKeyChanged(object sender, HotKeyChangedEventArgs e)
-        {
-            if (_isLoadingTraySettings) return; // 正在加载设置时忽略事件
-            if (_appData?.TraySettings == null) return;
-
-            try
-            {
-                // 临时保存设置（不触发注册）
-                _appData.TraySettings.HotKeyModifiers = e.Modifiers;
-                _appData.TraySettings.HotKey = e.Key;
-
-                // 只更新显示
-                UpdateHotKeyDisplay();
-                
-                // ⚠️ 不在这里注册快捷键！等用户点"保存"按钮时再注册
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"快捷键设置失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        /// <summary>
-        /// 更新快捷键显示
-        /// </summary>
-        private void UpdateHotKeyDisplay()
-        {
-            try
-            {
-                if (TxtCurrentHotKey == null || HotKeyInputControl == null) return;
-
-                var (modifiers, key) = HotKeyInputControl.GetHotKey();
-
-                if (!string.IsNullOrEmpty(modifiers) && !string.IsNullOrEmpty(key))
-                {
-                    TxtCurrentHotKey.Text = $"{modifiers}+{key}";
-                }
-                else
-                {
-                    TxtCurrentHotKey.Text = "未设置";
-                }
-            }
-            catch
-            {
-                // 忽略错误
-            }
-        }
-
-        #endregion
 
         #region 窗口控制功能
 

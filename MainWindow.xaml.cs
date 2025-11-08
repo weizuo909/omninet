@@ -133,28 +133,24 @@ namespace AiCallPlatform
                 {
                     var icon = template.FindName("ThemeIcon", ThemeToggleButton) as TextBlock;
                     var title = template.FindName("ThemeTitle", ThemeToggleButton) as TextBlock;
-                    var desc = template.FindName("ThemeDesc", ThemeToggleButton) as TextBlock;
                     
-                    if (icon != null && title != null && desc != null)
+                    if (icon != null && title != null)
                     {
                         switch (mode)
                         {
                             case Helpers.ThemeMode.Light:
                                 icon.Text = "☀️";
                                 title.Text = "明亮模式";
-                                desc.Text = "浅色背景 · 深色文字";
                                 ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(255, 193, 7)); // 金黄色
                                 break;
                             case Helpers.ThemeMode.Dark:
                                 icon.Text = "🌙";
                                 title.Text = "暗夜模式";
-                                desc.Text = "深色背景 · 浅色文字";
                                 ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(63, 81, 181)); // 深蓝色
                                 break;
                             case Helpers.ThemeMode.Auto:
                                 icon.Text = "🔄";
                                 title.Text = "跟随系统";
-                                desc.Text = "自动切换主题";
                                 ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // 绿色
                                 break;
                         }

@@ -652,7 +652,7 @@
                     <Button Grid.Row="0"
                             x:Name="ThemeToggleButton"
                             Click="ThemeToggle_Click"
-                            Height="50"
+                            Height="44"
                             Margin="0,0,0,10"
                             Background="#4CAF50"
                             Foreground="White"
@@ -667,21 +667,15 @@
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                         <TextBlock x:Name="ThemeIcon" 
                                                   Text="🔄" 
-                                                  FontSize="20" 
-                                                  Margin="0,0,10,0"
+                                                  FontSize="18" 
+                                                  Margin="0,0,8,0"
                                                   VerticalAlignment="Center"/>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock x:Name="ThemeTitle"
-                                                      Text="跟随系统"
-                                                      FontSize="14"
-                                                      FontWeight="SemiBold"
-                                                      Foreground="White"/>
-                                            <TextBlock x:Name="ThemeDesc"
-                                                      Text="自动切换主题"
-                                                      FontSize="11"
-                                                      Foreground="#E8F5E9"
-                                                      Margin="0,2,0,0"/>
-                                        </StackPanel>
+                                        <TextBlock x:Name="ThemeTitle"
+                                                  Text="跟随系统"
+                                                  FontSize="14"
+                                                  FontWeight="SemiBold"
+                                                  Foreground="White"
+                                                  VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
                             </ControlTemplate>

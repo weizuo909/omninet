@@ -597,67 +597,6 @@
                                      Foreground="{DynamicResource TextBrush}"
                                      Margin="0,10,0,20"/>
                             
-                            <!-- 分隔线 -->
-                            <Separator Margin="0,10,0,20"/>
-                            
-                            <!-- 托盘和快捷键设置 -->
-                            <TextBlock Text="🚀 托盘和快捷键" 
-                                      FontSize="16" 
-                                      FontWeight="Bold"
-                                      Foreground="{DynamicResource TextBrush}"
-                                      Margin="0,0,0,15"/>
-                            
-                            <!-- 最小化到托盘 -->
-                            <CheckBox x:Name="ChkMinimizeToTray" 
-                                     Content="关闭窗口时最小化到托盘（而不是退出程序）"
-                                     Foreground="{DynamicResource TextBrush}"
-                                     Margin="0,0,0,15"
-                                     IsChecked="True"
-                                     Checked="TraySettings_Changed"
-                                     Unchecked="TraySettings_Changed"/>
-                            
-                            <!-- 全局快捷键 -->
-                            <TextBlock Text="⌨️ 自定义快捷键" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                            <TextBlock Text="点击下方输入框，然后按下您想要的快捷键组合（必须包含修饰键如Ctrl、Alt等）" 
-                                      FontSize="11" 
-                                      Foreground="{DynamicResource TextSecondaryBrush}"
-                                      TextWrapping="Wrap"
-                                      Margin="0,0,0,10"/>
-                            
-                            <!-- 自定义快捷键输入 -->
-                            <local:HotKeyInput x:Name="HotKeyInputControl" 
-                                              Margin="0,0,0,15"
-                                              HotKeyChanged="HotKeyInput_HotKeyChanged"/>
-                            
-                            <!-- 快捷键提示 -->
-                            <Border Background="{DynamicResource ListItemHoverBrush}" 
-                                   BorderBrush="#2196F3"
-                                   BorderThickness="1"
-                                   CornerRadius="6"
-                                   Padding="12"
-                                   Margin="0,0,0,20">
-                                <StackPanel>
-                                    <TextBlock FontSize="12" 
-                                              Foreground="#2196F3"
-                                              TextWrapping="Wrap"
-                                              FontWeight="SemiBold">
-                                        <Run Text="💡 当前快捷键："/>
-                                        <Run x:Name="TxtCurrentHotKey" Text="Ctrl+Alt+Q" Foreground="#1976D2"/>
-                                    </TextBlock>
-                                    <TextBlock Text="• 快捷键会立即生效，可在任何时候使用"
-                                              FontSize="11"
-                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                              Margin="0,6,0,0"/>
-                                    <TextBlock Text="• 按快捷键可快速显示/隐藏窗口"
-                                              FontSize="11"
-                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                              Margin="0,2,0,0"/>
-                                    <TextBlock Text="• 建议使用Ctrl+Alt或Ctrl+Shift组合避免冲突"
-                                              FontSize="11"
-                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                              Margin="0,2,0,0"/>
-                                </StackPanel>
-                            </Border>
                         </StackPanel>
                     </ScrollViewer>
 
