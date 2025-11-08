@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:AiCallPlatform"
         xmlns:conv="clr-namespace:AiCallPlatform.Converters"
         mc:Ignorable="d"
-        Title="AI调用平台" Height="750" Width="1200"
+        Title="AI调用平台 v3.5.1 ©WeiZuo" Height="750" Width="1200"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
         AllowsTransparency="True"
@@ -444,7 +444,7 @@
                                            FontWeight="Bold" 
                                   Foreground="{DynamicResource TextBrush}"
                                   VerticalAlignment="Center"/>
-                        <TextBlock Text="v3.3" 
+                        <TextBlock Text="v3.5.1 ©WeiZuo" 
                                            FontSize="11" 
                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                   VerticalAlignment="Center"
@@ -1109,6 +1109,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 工具栏 -->
@@ -1242,6 +1243,16 @@
                                Margin="10,0,0,0"
                                IsEnabled="{Binding IsSending, Converter={StaticResource InverseBoolConverter}, FallbackValue=True}"/>
                     </Grid>
+
+                    <!-- 版权信息 -->
+                    <TextBlock Grid.Row="3"
+                              Text="v3.5.1 ©WeiZuo"
+                              FontSize="11"
+                              Foreground="{DynamicResource TextSecondaryBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Margin="0,12,0,0"
+                              Opacity="0.5"/>
                 </Grid>
             </Border>
         </Grid>

@@ -1122,10 +1122,51 @@
                BorderThickness="0,1,0,0"
                CornerRadius="0,0,12,12"
                Padding="20">
-            <Button Content="关闭" 
-                   Click="Close_Click"
-                   Style="{StaticResource SecondaryButtonStyle}"
-                   HorizontalAlignment="Right"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                
+                <!-- 版权信息区域 -->
+                <StackPanel Grid.Column="0" 
+                           VerticalAlignment="Center"
+                           Orientation="Vertical">
+                    <TextBlock HorizontalAlignment="Left"
+                              Margin="0,0,0,4">
+                        <Run Text="AI调用平台" 
+                             FontWeight="SemiBold"
+                             FontSize="13"
+                             Foreground="{DynamicResource TextBrush}"/>
+                        <Run Text=" v3.5.1" 
+                             FontSize="12"
+                             Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </TextBlock>
+                    
+                    <TextBlock FontSize="11" 
+                              Foreground="{DynamicResource TextSecondaryBrush}"
+                              Opacity="0.85"
+                              HorizontalAlignment="Left">
+                        <Run Text="© 2025 WeiZuo" FontWeight="Medium"/>
+                        <Run Text=" | "/>
+                        <Run Text="微信: chuyang0098"/>
+                    </TextBlock>
+                    
+                    <TextBlock Text="⚠️ 版权所有 · 侵权必究 · 未经授权禁止商用或二次传播"
+                              FontSize="10"
+                              Foreground="#FF9800"
+                              FontWeight="Medium"
+                              Opacity="0.9"
+                              Margin="0,4,0,0"
+                              HorizontalAlignment="Left"/>
+                </StackPanel>
+                
+                <Button Grid.Column="1"
+                       Content="关闭" 
+                       Click="Close_Click"
+                       Style="{StaticResource SecondaryButtonStyle}"
+                       HorizontalAlignment="Right"/>
+            </Grid>
         </Border>
             </Grid>
         </Grid>
