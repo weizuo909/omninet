@@ -6,7 +6,9 @@
         WindowStartupLocation="CenterOwner"
         Background="Transparent"
         AllowsTransparency="True"
-        WindowStyle="None">
+        WindowStyle="None"
+        ResizeMode="CanResizeWithGrip"
+        MinWidth="700" MinHeight="500">
 
     <Window.Resources>
         <!-- 按钮样式 -->

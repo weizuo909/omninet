@@ -11,6 +11,7 @@
         Background="Transparent"
         AllowsTransparency="True"
         WindowStyle="None"
+        ResizeMode="CanResizeWithGrip"
         MinWidth="800" MinHeight="500">
 
     <Window.Resources>
@@ -694,14 +695,15 @@
             </Grid>
         </Border>
 
-        <!-- 可拖动的分隔条 -->
+        <!-- 可拖动的分隔条（已隐藏） -->
         <GridSplitter Grid.Column="1"
                       Width="6"
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Stretch"
                       Background="Transparent"
                       Cursor="SizeWE"
-                      ShowsPreview="False"/>
+                      ShowsPreview="False"
+                      Visibility="Collapsed"/>
 
         <!-- 右侧主要区域 -->
         <Grid Grid.Column="2">
