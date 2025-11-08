@@ -1,0 +1,934 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Input;
+using Microsoft.Win32;
+using System.IO;
+using AiCallPlatform.Helpers;
+using AiCallPlatform.Models;
+using AiCallPlatform.Services;
+using AiCallPlatform.Views;
+
+namespace AiCallPlatform.ViewModels
+{
+    /// <summary>
+    /// 主窗口ViewModel
+    /// </summary>
+    public class MainViewModel : ViewModelBase
+    {
+        private readonly DataService _dataService;
+        private readonly ApiService _apiService;
+        private AppData _appData;
+        
+        /// <summary>
+        /// 应用数据（公开访问，用于托盘设置等）
+        /// </summary>
+        public AppData AppData => _appData;
+
+        private ObservableCollection<ApiConfig> _apiConfigs;
+        public ObservableCollection<ApiConfig> ApiConfigs
+        {
+            get => _apiConfigs;
+            set => SetProperty(ref _apiConfigs, value);
+        }
+
+        #region 属性
+
+        private ObservableCollection<ConversationGroup> _groups;
+        public ObservableCollection<ConversationGroup> Groups
+        {
+            get => _groups;
+            set => SetProperty(ref _groups, value);
+        }
+
+        private ObservableCollection<Conversation> _conversations;
+        public ObservableCollection<Conversation> Conversations
+        {
+            get => _conversations;
+            set => SetProperty(ref _conversations, value);
+        }
+
+        private Conversation _currentConversation;
+        public Conversation CurrentConversation
+        {
+            get => _currentConversation;
+            set
+            {
+                if (SetProperty(ref _currentConversation, value))
+                {
+                    LoadMessages();
+
+                    if (value?.ApiConfigId != null && ApiConfigs != null)
+                    {
+                        var matchedConfig = ApiConfigs.FirstOrDefault(cfg => cfg.Id == value.ApiConfigId);
+                        if (matchedConfig != null && matchedConfig != CurrentApiConfig)
+                        {
+                            CurrentApiConfig = matchedConfig;
+                        }
+                    }
+
+                    // 重新计算当前对话的费用
+                    CalculateCurrentConversationCost();
+                }
+            }
+        }
+
+        private ObservableCollection<Message> _messages;
+        public ObservableCollection<Message> Messages
+        {
+            get => _messages;
+            set => SetProperty(ref _messages, value);
+        }
+
+        private string _inputText;
+        public string InputText
+        {
+            get => _inputText;
+            set
+            {
+                if (SetProperty(ref _inputText, value))
+                {
+                    // 通知发送命令重新评估CanExecute
+                    ((RelayCommand)SendMessageCommand)?.RaiseCanExecuteChanged();
+                }
+            }
+        }
+
+        private bool _isSending;
+        public bool IsSending
+        {
+            get => _isSending;
+            set => SetProperty(ref _isSending, value);
+        }
+
+        private string _currentModelPriceDisplay;
+        public string CurrentModelPriceDisplay
+        {
+            get => _currentModelPriceDisplay;
+            set => SetProperty(ref _currentModelPriceDisplay, value);
+        }
+
+        private System.Windows.Visibility _currentModelPriceVisibility = System.Windows.Visibility.Collapsed;
+        public System.Windows.Visibility CurrentModelPriceVisibility
+        {
+            get => _currentModelPriceVisibility;
+            set => SetProperty(ref _currentModelPriceVisibility, value);
+        }
+
+        private decimal _currentConversationCost = 0;
+        public decimal CurrentConversationCost
+        {
+            get => _currentConversationCost;
+            set => SetProperty(ref _currentConversationCost, value);
+        }
+
+        private string _currentConversationCostDisplay;
+        public string CurrentConversationCostDisplay
+        {
+            get => _currentConversationCostDisplay;
+            set => SetProperty(ref _currentConversationCostDisplay, value);
+        }
+
+        private System.Windows.Visibility _currentConversationCostVisibility = System.Windows.Visibility.Collapsed;
+        public System.Windows.Visibility CurrentConversationCostVisibility
+        {
+            get => _currentConversationCostVisibility;
+            set => SetProperty(ref _currentConversationCostVisibility, value);
+        }
+
+        // 临时附件列表（发送前暂存）
+        private List<MessageAttachment> _pendingAttachments = new List<MessageAttachment>();
+
+        private ObservableCollection<string> _previewImages;
+        public ObservableCollection<string> PreviewImages
+        {
+            get => _previewImages;
+            set => SetProperty(ref _previewImages, value);
+        }
+
+        private ConversationGroup _selectedGroup;
+        public ConversationGroup SelectedGroup
+        {
+            get => _selectedGroup;
+            set
+            {
+                if (SetProperty(ref _selectedGroup, value))
+                {
+                    LoadConversations();
+                }
+            }
+        }
+
+        private ApiConfig _currentApiConfig;
+        public ApiConfig CurrentApiConfig
+        {
+            get => _currentApiConfig;
+            set
+            {
+                if (SetProperty(ref _currentApiConfig, value))
+                {
+                    UpdateCurrentModelPrice();
+                    if (CurrentConversation != null)
+                    {
+                        CurrentConversation.ApiConfigId = value?.Id;
+                        CurrentConversation.UpdatedAt = DateTime.Now;
+                        SaveData();
+                    }
+                }
+            }
+        }
+
+        private bool _isSelectMode;
+        public bool IsSelectMode
+        {
+            get => _isSelectMode;
+            set => SetProperty(ref _isSelectMode, value);
+        }
+
+        #endregion
+
+        #region 命令
+
+        public ICommand SendMessageCommand { get; }
+        public ICommand NewConversationCommand { get; }
+        public ICommand DeleteConversationCommand { get; }
+        public ICommand NewGroupCommand { get; }
+        public ICommand DeleteGroupCommand { get; }
+        public ICommand UploadImageCommand { get; }
+        public ICommand OpenSettingsCommand { get; }
+        public ICommand RemoveImageCommand { get; }
+
+        #endregion
+
+        public MainViewModel()
+        {
+            _dataService = new DataService();
+            _apiService = new ApiService();
+
+            ApiConfigs = new ObservableCollection<ApiConfig>();
+            Groups = new ObservableCollection<ConversationGroup>();
+            Conversations = new ObservableCollection<Conversation>();
+            Messages = new ObservableCollection<Message>();
+            PreviewImages = new ObservableCollection<string>();
+
+            // 初始化命令
+            SendMessageCommand = new RelayCommand(async _ => await SendMessage(), _ => !IsSending && !string.IsNullOrWhiteSpace(InputText));
+            NewConversationCommand = new RelayCommand(_ => CreateNewConversation());
+            DeleteConversationCommand = new RelayCommand(DeleteConversation);
+            NewGroupCommand = new RelayCommand(_ => CreateNewGroup());
+            DeleteGroupCommand = new RelayCommand(DeleteGroup);
+            UploadImageCommand = new RelayCommand(_ => UploadImage());
+            OpenSettingsCommand = new RelayCommand(_ => OpenSettings());
+            RemoveImageCommand = new RelayCommand(param => RemoveImage(param as string));
+
+            LoadData();
+        }
+
+        /// <summary>
+        /// 加载数据
+        /// </summary>
+        private void LoadData()
+        {
+            try
+            {
+                _appData = _dataService.LoadData();
+
+                RefreshApiConfigs();
+
+                Groups.Clear();
+                foreach (var group in _appData.Groups)
+                {
+                    Groups.Add(group);
+                }
+
+                // 如果没有分组，创建默认分组
+                if (Groups.Count == 0)
+                {
+                    var defaultGroup = new ConversationGroup { Name = "默认分组" };
+                    Groups.Add(defaultGroup);
+                    _appData.Groups.Add(defaultGroup);
+                }
+
+                SelectedGroup = Groups.FirstOrDefault();
+
+                // 加载默认API配置
+                CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
+                    ?? _appData.ApiConfigs.FirstOrDefault();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"加载数据失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 加载对话列表
+        /// </summary>
+        private void LoadConversations()
+        {
+            Conversations.Clear();
+            if (SelectedGroup != null)
+            {
+                var groupConversations = _appData.Conversations
+                    .Where(c => c.GroupId == SelectedGroup.Id)
+                    .OrderByDescending(c => c.UpdatedAt);
+
+                foreach (var conv in groupConversations)
+                {
+                    Conversations.Add(conv);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 加载消息
+        /// </summary>
+        private void LoadMessages()
+        {
+            Messages.Clear();
+            if (CurrentConversation != null)
+            {
+                foreach (var msg in CurrentConversation.Messages)
+                {
+                    Messages.Add(msg);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 发送消息
+        /// </summary>
+        private async System.Threading.Tasks.Task SendMessage()
+        {
+            if (string.IsNullOrWhiteSpace(InputText) || CurrentApiConfig == null)
+                return;
+
+            // 如果没有当前对话，创建新对话
+            if (CurrentConversation == null)
+            {
+                CreateNewConversation();
+            }
+
+            var userMessage = new Message
+            {
+                Role = MessageRole.User,
+                Content = InputText.Trim(),
+                Attachments = new List<MessageAttachment>(_pendingAttachments) // 添加附件
+            };
+
+            CurrentConversation.Messages.Add(userMessage);
+            Messages.Add(userMessage);
+            
+            var userInput = InputText;
+            InputText = string.Empty;
+            _pendingAttachments.Clear(); // 清空临时附件
+            PreviewImages.Clear(); // 清空预览图
+            IsSending = true;
+
+            // 创建助手消息
+            var assistantMessage = new Message
+            {
+                Role = MessageRole.Assistant,
+                Content = "",
+                IsStreaming = true
+            };
+            CurrentConversation.Messages.Add(assistantMessage);
+            Messages.Add(assistantMessage);
+
+            try
+            {
+                // ⚠️ 重要：只发送最近的对话历史，避免 token 消耗过大
+                // 只保留最近 20 条消息（10轮对话），并移除图片附件以节省 token
+                var messagesToSend = PrepareMessagesForApi(CurrentConversation.Messages.Take(CurrentConversation.Messages.Count - 1).ToList());
+                
+                // 调用API获取流式响应（获取响应内容、token使用信息和附件）
+                var (response, tokenUsage, receivedAttachments) = await _apiService.SendMessageStreamAsync(
+                    CurrentApiConfig,
+                    messagesToSend,
+                    chunk =>
+                    {
+                        // 使用 Dispatcher 确保在UI线程更新
+                        Application.Current.Dispatcher.InvokeAsync(() =>
+                        {
+                            // 直接修改 Content，会自动触发 PropertyChanged 事件
+                            assistantMessage.Content += chunk;
+                        }, System.Windows.Threading.DispatcherPriority.Background);
+                    });
+
+                // 在UI线程更新状态
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    assistantMessage.IsStreaming = false;
+                    
+                    // ✨ 如果API返回了图片等附件，添加到消息中
+                    if (receivedAttachments != null && receivedAttachments.Count > 0)
+                    {
+                        if (assistantMessage.Attachments == null)
+                        {
+                            assistantMessage.Attachments = new List<MessageAttachment>();
+                        }
+                        assistantMessage.Attachments.AddRange(receivedAttachments);
+                    }
+                    
+                    // ✨ 累加真实的 token 使用数据到对话中
+                    if (tokenUsage != null)
+                    {
+                        // 累加到对话的总 token 数
+                        CurrentConversation.TotalPromptTokens += tokenUsage.PromptTokens;
+                        CurrentConversation.TotalCompletionTokens += tokenUsage.CompletionTokens;
+                        
+                        // 同时保存到消息对象（用于单条消息的 token 参考）
+                        assistantMessage.ActualTokenCount = tokenUsage.CompletionTokens;
+                    }
+                    
+                    // 重新计算对话费用（使用累计的真实 token 数据）
+                    CalculateCurrentConversationCost();
+                });
+
+                // 更新对话标题（使用第一条用户消息）
+                if (CurrentConversation.Title == "新对话" && CurrentConversation.Messages.Count > 0)
+                {
+                    var firstUserMsg = CurrentConversation.Messages.FirstOrDefault(m => m.Role == MessageRole.User);
+                    if (firstUserMsg != null)
+                    {
+                        CurrentConversation.Title = firstUserMsg.Content.Length > 30 
+                            ? firstUserMsg.Content.Substring(0, 30) + "..." 
+                            : firstUserMsg.Content;
+                    }
+                }
+
+                CurrentConversation.UpdatedAt = DateTime.Now;
+                SaveData();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"发送消息失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                CurrentConversation.Messages.Remove(assistantMessage);
+                Messages.Remove(assistantMessage);
+            }
+            finally
+            {
+                IsSending = false;
+            }
+        }
+
+        /// <summary>
+        /// 创建新对话
+        /// </summary>
+        private void CreateNewConversation()
+        {
+            if (SelectedGroup == null)
+                return;
+
+            var conversation = new Conversation
+            {
+                GroupId = SelectedGroup.Id,
+                ApiConfigId = CurrentApiConfig?.Id
+            };
+
+            _appData.Conversations.Add(conversation);
+            Conversations.Insert(0, conversation);
+            CurrentConversation = conversation;
+            SaveData();
+        }
+
+        /// <summary>
+        /// 删除对话
+        /// </summary>
+        private void DeleteConversation(object parameter)
+        {
+            if (parameter is Conversation conversation)
+            {
+                var result = MessageBox.Show($"确定要删除对话 '{conversation.Title}' 吗？", 
+                    "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                
+                if (result == MessageBoxResult.Yes)
+                {
+                    _appData.Conversations.Remove(conversation);
+                    Conversations.Remove(conversation);
+                    if (CurrentConversation == conversation)
+                    {
+                        CurrentConversation = null;
+                    }
+                    SaveData();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 创建新分组
+        /// </summary>
+        private void CreateNewGroup()
+        {
+            var dialog = new InputDialog("新建分组", "请输入分组名称：");
+            if (dialog.ShowDialog() == true)
+            {
+                var group = new ConversationGroup
+                {
+                    Name = dialog.InputText
+                };
+
+                _appData.Groups.Add(group);
+                Groups.Add(group);
+                SelectedGroup = group;
+                SaveData();
+            }
+        }
+
+        /// <summary>
+        /// 删除分组
+        /// </summary>
+        private void DeleteGroup(object parameter)
+        {
+            if (parameter is ConversationGroup group && Groups.Count > 1)
+            {
+                var result = MessageBox.Show($"确定要删除分组 '{group.Name}' 及其所有对话吗？", 
+                    "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                
+                if (result == MessageBoxResult.Yes)
+                {
+                    // 删除该分组下的所有对话
+                    var conversationsToRemove = _appData.Conversations
+                        .Where(c => c.GroupId == group.Id)
+                        .ToList();
+
+                    foreach (var conv in conversationsToRemove)
+                    {
+                        _appData.Conversations.Remove(conv);
+                    }
+
+                    _appData.Groups.Remove(group);
+                    Groups.Remove(group);
+                    SelectedGroup = Groups.FirstOrDefault();
+                    SaveData();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 上传图片（支持多选）
+        /// </summary>
+        private void UploadImage()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = "图片文件|*.jpg;*.jpeg;*.png;*.gif;*.bmp",
+                Title = "选择图片（支持多选）",
+                Multiselect = true  // ✨ 启用多选
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                int successCount = 0;
+                int failCount = 0;
+
+                foreach (var filePath in dialog.FileNames)
+                {
+                    try
+                    {
+                        // 复制文件到应用目录
+                        var fileName = Path.GetFileName(filePath);
+                        var destPath = Path.Combine(_dataService.GetAttachmentFolder(), 
+                            $"{Guid.NewGuid()}_{fileName}");
+                        File.Copy(filePath, destPath);
+
+                        // 添加到临时附件列表
+                        var attachment = new MessageAttachment
+                        {
+                            FileName = fileName,
+                            FilePath = destPath,
+                            Type = ContentType.Image,
+                            FileSize = new FileInfo(filePath).Length
+                        };
+                        _pendingAttachments.Add(attachment);
+
+                        // 添加到预览列表
+                        PreviewImages.Add(destPath);
+                        successCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        failCount++;
+                        System.Diagnostics.Debug.WriteLine($"上传图片失败: {ex.Message}");
+                    }
+                }
+
+                // 显示结果提示
+                if (successCount > 0 && failCount == 0)
+                {
+                    // 全部成功，不显示提示（预览区已显示）
+                }
+                else if (failCount > 0)
+                {
+                    MessageBox.Show($"已添加 {successCount} 张图片，{failCount} 张失败", 
+                        "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 添加附件（供外部调用，如拖放和粘贴）
+        /// </summary>
+        public void AddAttachment(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+                return;
+
+            try
+            {
+                // 检查是否是临时文件，如果是则直接使用，否则复制到应用目录
+                var destPath = filePath;
+                var fileName = Path.GetFileName(filePath);
+                
+                // 如果不在应用目录，则复制
+                var attachmentFolder = _dataService.GetAttachmentFolder();
+                if (!filePath.StartsWith(attachmentFolder) && !filePath.StartsWith(Path.GetTempPath()))
+                {
+                    destPath = Path.Combine(attachmentFolder, $"{Guid.NewGuid()}_{fileName}");
+                    File.Copy(filePath, destPath);
+                }
+
+                // 添加到临时附件列表
+                var attachment = new MessageAttachment
+                {
+                    FileName = fileName,
+                    FilePath = destPath,
+                    Type = ContentType.Image,
+                    FileSize = new FileInfo(destPath).Length
+                };
+                _pendingAttachments.Add(attachment);
+
+                // 添加到预览列表
+                PreviewImages.Add(destPath);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"添加附件失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 移除预览图片
+        /// </summary>
+        private void RemoveImage(string imagePath)
+        {
+            if (string.IsNullOrEmpty(imagePath))
+                return;
+
+            // 从预览列表移除
+            if (PreviewImages != null && PreviewImages.Contains(imagePath))
+            {
+                PreviewImages.Remove(imagePath);
+            }
+
+            // 从附件列表移除
+            if (_pendingAttachments != null)
+            {
+                var attachment = _pendingAttachments.FirstOrDefault(a => a.FilePath == imagePath);
+                if (attachment != null)
+                {
+                    _pendingAttachments.Remove(attachment);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 打开设置
+        /// </summary>
+        private void OpenSettings()
+        {
+            var settingsWindow = new SettingsWindow(_appData);
+            // 设置 Owner 以便居中显示在主窗口上
+            settingsWindow.Owner = Application.Current.MainWindow;
+            if (settingsWindow.ShowDialog() == true)
+            {
+                SaveData();
+                RefreshApiConfigs();
+                // 重新加载当前API配置
+                CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
+                    ?? _appData.ApiConfigs.FirstOrDefault();
+            }
+        }
+
+        /// <summary>
+        /// 保存数据
+        /// </summary>
+        public void SaveData()
+        {
+            try
+            {
+                _dataService.SaveData(_appData);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"保存数据失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 刷新对话列表
+        /// </summary>
+        public void RefreshConversations()
+        {
+            if (SelectedGroup == null) return;
+
+            var conversations = _appData.Conversations
+                .Where(c => c.GroupId == SelectedGroup.Id)
+                .OrderByDescending(c => c.UpdatedAt)
+                .ToList();
+
+            Conversations.Clear();
+            foreach (var conv in conversations)
+            {
+                Conversations.Add(conv);
+            }
+        }
+
+        /// <summary>
+        /// 删除对话（供UI调用）
+        /// </summary>
+        public void DeleteConversation(Conversation conversation)
+        {
+            if (conversation == null) return;
+
+            var result = MessageBox.Show(
+                $"确定要删除对话 '{conversation.Title}' 吗？",
+                "确认删除",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                _appData.Conversations.Remove(conversation);
+                Conversations.Remove(conversation);
+                SaveData();
+            }
+        }
+
+        private void RefreshApiConfigs()
+        {
+            ApiConfigs.Clear();
+            if (_appData?.ApiConfigs == null)
+            {
+                return;
+            }
+
+            foreach (var config in _appData.ApiConfigs)
+            {
+                ApiConfigs.Add(config);
+            }
+        }
+
+        /// <summary>
+        /// 更新当前模型价格显示
+        /// </summary>
+        private void UpdateCurrentModelPrice()
+        {
+            if (CurrentApiConfig == null || string.IsNullOrEmpty(CurrentApiConfig.Model))
+            {
+                CurrentModelPriceVisibility = System.Windows.Visibility.Collapsed;
+                return;
+            }
+
+            // 查找模型信息
+            var allModels = ModelLibrary.GetAllModels();
+            var modelInfo = allModels.FirstOrDefault(m => m.Name == CurrentApiConfig.Model);
+
+            if (modelInfo != null)
+            {
+                CurrentModelPriceDisplay = $"💰 输入:${modelInfo.InputPrice:F2} 输出:${modelInfo.OutputPrice:F2}/M tokens";
+                CurrentModelPriceVisibility = System.Windows.Visibility.Visible;
+            }
+            else
+            {
+                CurrentModelPriceVisibility = System.Windows.Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>
+        /// 准备发送给 API 的消息列表
+        /// 限制历史消息数量，移除历史消息中的图片附件以节省 token
+        /// </summary>
+        private List<Message> PrepareMessagesForApi(List<Message> allMessages)
+        {
+            // 只保留最近 20 条消息（10轮对话）
+            const int MAX_MESSAGES = 20;
+            var recentMessages = allMessages.Count > MAX_MESSAGES 
+                ? allMessages.Skip(allMessages.Count - MAX_MESSAGES).ToList() 
+                : allMessages.ToList();
+
+            // 创建副本，避免修改原始数据
+            var messagesToSend = new List<Message>();
+            
+            for (int i = 0; i < recentMessages.Count; i++)
+            {
+                var msg = recentMessages[i];
+                var messageCopy = new Message
+                {
+                    Role = msg.Role,
+                    Content = msg.Content,
+                    Timestamp = msg.Timestamp
+                };
+
+                // 只在最新的用户消息中保留图片附件
+                // 历史消息中的图片不再重复发送（已经在之前的对话中发送过了）
+                if (msg.Role == MessageRole.User && i == recentMessages.Count - 1 && msg.Attachments != null)
+                {
+                    messageCopy.Attachments = msg.Attachments;
+                }
+                else
+                {
+                    messageCopy.Attachments = new List<MessageAttachment>(); // 空附件列表
+                }
+
+                messagesToSend.Add(messageCopy);
+            }
+
+            return messagesToSend;
+        }
+
+        /// <summary>
+        /// 计算当前对话的总费用（优先使用累计的真实 token 数据）
+        /// </summary>
+        private void CalculateCurrentConversationCost()
+        {
+            if (CurrentConversation == null || CurrentApiConfig == null || string.IsNullOrEmpty(CurrentApiConfig.Model))
+            {
+                CurrentConversationCost = 0;
+                CurrentConversationCostDisplay = "";
+                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
+                return;
+            }
+
+            // 查找模型信息
+            var allModels = ModelLibrary.GetAllModels();
+            var modelInfo = allModels.FirstOrDefault(m => m.Name == CurrentApiConfig.Model);
+
+            if (modelInfo == null)
+            {
+                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
+                return;
+            }
+
+            decimal totalCost = 0;
+
+            // ✨ 优先使用对话累计的真实 token 数据
+            if (CurrentConversation.TotalPromptTokens > 0 || CurrentConversation.TotalCompletionTokens > 0)
+            {
+                // 使用 API 返回的真实累计 token 数据
+                decimal promptTokensInMillions = CurrentConversation.TotalPromptTokens / 1000000m;
+                decimal completionTokensInMillions = CurrentConversation.TotalCompletionTokens / 1000000m;
+                
+                totalCost = (promptTokensInMillions * modelInfo.InputPrice) + 
+                           (completionTokensInMillions * modelInfo.OutputPrice);
+            }
+            else
+            {
+                // 如果没有真实数据，使用估算（兼容旧对话）
+                foreach (var message in CurrentConversation.Messages)
+                {
+                    int tokenCount;
+                    
+                    // 优先使用消息的真实 token 数据
+                    if (message.ActualTokenCount.HasValue)
+                    {
+                        tokenCount = message.ActualTokenCount.Value;
+                    }
+                    else
+                    {
+                        // 使用估算
+                        tokenCount = EstimateTokenCount(message.Content);
+                        
+                        // 如果消息包含图片附件，需要加上图片的token
+                        if (message.Attachments != null && message.Attachments.Count > 0)
+                        {
+                            foreach (var attachment in message.Attachments)
+                            {
+                                if (attachment.Type == ContentType.Image)
+                                {
+                                    // 根据OpenAI的规则，高分辨率图片（1024x1024）约765 tokens
+                                    // 这里使用保守估算：每张图片约765 tokens
+                                    tokenCount += 765;
+                                }
+                            }
+                        }
+                    }
+                    
+                    decimal tokensInMillions = tokenCount / 1000000m;
+
+                    if (message.Role == MessageRole.User)
+                    {
+                        // 用户消息使用输入价格
+                        totalCost += tokensInMillions * modelInfo.InputPrice;
+                    }
+                    else if (message.Role == MessageRole.Assistant)
+                    {
+                        // AI回复使用输出价格
+                        totalCost += tokensInMillions * modelInfo.OutputPrice;
+                    }
+                }
+            }
+
+            CurrentConversationCost = totalCost;
+            
+            // 显示详细的 token 信息（用于调试）
+            if (CurrentConversation.TotalPromptTokens > 0 || CurrentConversation.TotalCompletionTokens > 0)
+            {
+                CurrentConversationCostDisplay = $"💵 本次对话费用：${totalCost:F6} " +
+                    $"(输入:{CurrentConversation.TotalPromptTokens}t 输出:{CurrentConversation.TotalCompletionTokens}t)";
+            }
+            else
+            {
+                CurrentConversationCostDisplay = $"💵 本次对话费用：${totalCost:F6}";
+            }
+            
+            CurrentConversationCostVisibility = System.Windows.Visibility.Visible;
+        }
+
+        /// <summary>
+        /// 估算文本的token数量
+        /// 简单估算：1个中文字符约1.5个token，1个英文单词约1.3个token
+        /// 注意：图片的token需要在调用方单独计算（约765 tokens/图）
+        /// </summary>
+        private int EstimateTokenCount(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return 0;
+
+            int chineseCount = 0;
+            int englishWords = 0;
+            int otherChars = 0;
+
+            bool inWord = false;
+            foreach (char c in text)
+            {
+                if (c >= 0x4E00 && c <= 0x9FFF) // 中文字符范围
+                {
+                    chineseCount++;
+                    inWord = false;
+                }
+                else if (char.IsLetter(c))
+                {
+                    if (!inWord)
+                    {
+                        englishWords++;
+                        inWord = true;
+                    }
+                }
+                else
+                {
+                    inWord = false;
+                    otherChars++;
+                }
+            }
+
+            // 估算公式：中文字符*1.5 + 英文单词*1.3 + 其他字符*0.5
+            return (int)(chineseCount * 1.5 + englishWords * 1.3 + otherChars * 0.5);
+        }
+    }
+}
+
+
+

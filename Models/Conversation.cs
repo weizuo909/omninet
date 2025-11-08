@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using AiCallPlatform.Helpers;
+
+namespace AiCallPlatform.Models
+{
+    /// <summary>
+    /// 对话
+    /// </summary>
+    public class Conversation : ViewModelBase
+    {
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string GroupId { get; set; }
+        public List<Message> Messages { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public string ApiConfigId { get; set; }
+
+        /// <summary>
+        /// 累计输入 tokens（从 API 返回的真实数据）
+        /// </summary>
+        public int TotalPromptTokens { get; set; }
+
+        /// <summary>
+        /// 累计输出 tokens（从 API 返回的真实数据）
+        /// </summary>
+        public int TotalCompletionTokens { get; set; }
+
+        private bool _isSelected;
+        /// <summary>
+        /// 是否被选中（用于多选导出）
+        /// </summary>
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set => SetProperty(ref _isSelected, value);
+        }
+
+        public Conversation()
+        {
+            Id = Guid.NewGuid().ToString();
+            Messages = new List<Message>();
+            CreatedAt = DateTime.Now;
+            UpdatedAt = DateTime.Now;
+            Title = "新对话";
+            TotalPromptTokens = 0;
+            TotalCompletionTokens = 0;
+            IsSelected = false;
+        }
+    }
+
+    /// <summary>
+    /// 对话分组
+    /// </summary>
+    public class ConversationGroup
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Description { get; set; }
+        public DateTime CreatedAt { get; set; }
+
+        public ConversationGroup()
+        {
+            Id = Guid.NewGuid().ToString();
+            CreatedAt = DateTime.Now;
+        }
+    }
+}
+
+
+

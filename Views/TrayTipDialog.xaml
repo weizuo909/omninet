@@ -1,0 +1,105 @@
+<Window x:Class="AiCallPlatform.Views.TrayTipDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="提示" 
+        Height="220" 
+        Width="450"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent">
+    
+    <Border Background="{DynamicResource ContentBackgroundBrush}" 
+            BorderBrush="{DynamicResource BorderBrush}" 
+            BorderThickness="2"
+            CornerRadius="10"
+            Effect="{StaticResource DropShadow}">
+        <Grid Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 标题 -->
+            <TextBlock Grid.Row="0" 
+                      Text="💡 提示" 
+                      FontSize="18" 
+                      FontWeight="Bold"
+                      Foreground="#2196F3"
+                      Margin="0,0,0,15"/>
+
+            <!-- 消息内容 -->
+            <StackPanel Grid.Row="1" Margin="0,0,0,20">
+                <TextBlock Text="程序已最小化到系统托盘"
+                          FontSize="14"
+                          Foreground="{DynamicResource TextBrush}"
+                          Margin="0,0,0,10"/>
+                
+                <TextBlock FontSize="13" 
+                          Foreground="{DynamicResource TextSecondaryBrush}"
+                          TextWrapping="Wrap">
+                    <Run Text="您可以："/>
+                    <LineBreak/>
+                    <Run Text="• 双击托盘图标恢复窗口"/>
+                    <LineBreak/>
+                    <Run Text="• 使用快捷键"/>
+                    <Run x:Name="TxtHotKey" Text="Ctrl+Alt+Q" FontWeight="Bold" Foreground="#2196F3"/>
+                    <Run Text=" 快速显示/隐藏"/>
+                    <LineBreak/>
+                    <Run Text="• 右键托盘图标选择退出"/>
+                </TextBlock>
+            </StackPanel>
+
+            <!-- 不再提示选项 -->
+            <CheckBox Grid.Row="2" 
+                     x:Name="ChkDontShowAgain"
+                     Content="以后不再提示"
+                     FontSize="13"
+                     Margin="0,0,0,15"
+                     VerticalAlignment="Center"/>
+
+            <!-- 按钮 -->
+            <Button Grid.Row="3"
+                   Content="我知道了"
+                   Click="OK_Click"
+                   Background="#2196F3"
+                   Foreground="White"
+                   FontSize="14"
+                   FontWeight="SemiBold"
+                   Height="40"
+                   BorderThickness="0"
+                   Cursor="Hand">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}"
+                                           CornerRadius="6"
+                                           Padding="20,0">
+                                        <ContentPresenter HorizontalAlignment="Center"
+                                                         VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#1976D2"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </Grid>
+    </Border>
+</Window>
+
+
+
+
+
+

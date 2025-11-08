@@ -1,0 +1,705 @@
+<Window x:Class="AiCallPlatform.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AiCallPlatform.Views"
+        Title="API 设置" Height="600" Width="800"
+        WindowStartupLocation="CenterOwner"
+        Background="Transparent"
+        AllowsTransparency="True"
+        WindowStyle="None">
+
+    <Window.Resources>
+        <!-- 按钮样式 -->
+        <Style x:Key="ModernButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#2196F3"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="20,10"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1976D2"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ModernButtonStyle}">
+            <Setter Property="Background" Value="#6C757D"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#5A6268"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource ModernButtonStyle}">
+            <Setter Property="Background" Value="#DC3545"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#C82333"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 文本框样式 -->
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        
+        <Style TargetType="PasswordBox">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        
+        <!-- ComboBox完整样式 - 与主窗口一致 -->
+        <Style TargetType="ComboBox">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <!-- 整个区域可点击的ToggleButton -->
+                            <ToggleButton x:Name="ToggleButton"
+                                        Grid.ColumnSpan="2"
+                                        Focusable="false"
+                                        IsChecked="{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                        ClickMode="Press">
+                                <ToggleButton.Style>
+                                    <Style TargetType="ToggleButton">
+                                        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                        <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                        <Setter Property="BorderThickness" Value="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Border Background="{TemplateBinding Background}"
+                                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                                            CornerRadius="4">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition/>
+                                                                <ColumnDefinition Width="20"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            
+                                                            <!-- 下拉箭头 -->
+                                                            <Path Grid.Column="1"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                Data="M 0 0 L 4 4 L 8 0 Z"
+                                                                Fill="{DynamicResource TextBrush}"
+                                                                IsHitTestVisible="False"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ToggleButton.Style>
+                            </ToggleButton>
+                            
+                            <!-- 可编辑文本框（IsEditable=True时显示） -->
+                            <TextBox x:Name="PART_EditableTextBox"
+                                   HorizontalAlignment="Stretch"
+                                   VerticalAlignment="Center"
+                                   Margin="10,0,25,0"
+                                   Focusable="True"
+                                   Background="Transparent"
+                                   Foreground="{DynamicResource TextBrush}"
+                                   BorderThickness="0"
+                                   IsReadOnly="{TemplateBinding IsReadOnly}"
+                                   Visibility="Hidden"
+                                   PreviewMouseDown="EditableTextBox_PreviewMouseDown"/>
+                            
+                            <!-- 显示选中项（IsEditable=False时显示） -->
+                            <ContentPresenter x:Name="ContentSite"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            Margin="10,0,25,0"
+                                            Content="{TemplateBinding SelectionBoxItem}"
+                                            ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                            ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                            IsHitTestVisible="False">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                            <Popup x:Name="Popup"
+                                 Placement="Bottom"
+                                 IsOpen="{TemplateBinding IsDropDownOpen}"
+                                 AllowsTransparency="True"
+                                 Focusable="False"
+                                 PopupAnimation="Slide">
+                                <Grid x:Name="DropDown"
+                                    SnapsToDevicePixels="True"
+                                    MinWidth="{TemplateBinding ActualWidth}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <Border x:Name="DropDownBorder"
+                                          Background="{DynamicResource InputBackgroundBrush}"
+                                          BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                          BorderThickness="1"
+                                          CornerRadius="4"
+                                          Margin="0,1,0,0">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="Black" BlurRadius="8" ShadowDepth="2" Opacity="0.3"/>
+                                        </Border.Effect>
+                                        <ScrollViewer Margin="2" SnapsToDevicePixels="True">
+                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" 
+                                                       Background="{DynamicResource InputBackgroundBrush}"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <!-- 可编辑模式：显示TextBox，隐藏ContentPresenter，文本框可接收点击 -->
+                            <Trigger Property="IsEditable" Value="True">
+                                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="PART_EditableTextBox" Property="IsHitTestVisible" Value="True"/>
+                                <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                        <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+                        <Setter Property="Padding" Value="10,8"/>
+                        <Setter Property="FontWeight" Value="Medium"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ComboBoxItem">
+                                    <Border x:Name="Border"
+                                            Background="{DynamicResource InputBackgroundBrush}"
+                                            BorderBrush="Transparent"
+                                            BorderThickness="2"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter TextBlock.Foreground="{DynamicResource TextBrush}"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <!-- 鼠标悬停时显示金边 -->
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
+                                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+                                        </Trigger>
+                                        <!-- 选中状态显示金边加粗 -->
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
+                                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- ComboBox下拉项独立样式（备用） -->
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Border"
+                                Background="{DynamicResource InputBackgroundBrush}"
+                                BorderBrush="Transparent"
+                                BorderThickness="2"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter TextBlock.Foreground="{DynamicResource TextBrush}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <!-- 鼠标悬停时显示金边 -->
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
+                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+                            </Trigger>
+                            <!-- 选中状态显示金边加粗 -->
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
+                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- 主容器 - 带圆角和阴影 -->
+    <Border Background="{DynamicResource WindowBackgroundBrush}"
+            CornerRadius="12"
+            BorderThickness="1"
+            BorderBrush="{DynamicResource BorderBrush}">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" BlurRadius="20" ShadowDepth="0" Opacity="0.3"/>
+        </Border.Effect>
+        
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 自定义标题栏 -->
+            <Border Grid.Row="0" 
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    CornerRadius="12,12,0,0"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Height="50">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- 左侧 - 标题 -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="⚙" FontSize="22" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBlock Text="API 配置管理" 
+                                  FontSize="16" 
+                                  FontWeight="Bold" 
+                                  Foreground="{DynamicResource TextBrush}"
+                                  VerticalAlignment="Center"/>
+                    </StackPanel>
+                    
+                    <!-- 右侧 - 关闭按钮 -->
+                    <Button Grid.Column="2"
+                            x:Name="CloseButton"
+                            Click="CloseWindow_Click"
+                            Width="46" Height="50"
+                            ToolTip="关闭">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    CornerRadius="0,12,0,0">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#E81123"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <TextBlock Text="✕" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+        <!-- 主内容 -->
+        <Grid Grid.Row="1" Margin="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧列表 -->
+            <Border Grid.Column="0" 
+                   Background="{DynamicResource SidebarBackgroundBrush}" 
+                   BorderBrush="{DynamicResource BorderBrush}" 
+                   BorderThickness="1"
+                   CornerRadius="6"
+                   Padding="10"
+                   Margin="0,0,10,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Button Grid.Row="0" 
+                           Content="+ 新增配置" 
+                           Click="AddConfig_Click"
+                           Style="{StaticResource ModernButtonStyle}"
+                           HorizontalAlignment="Stretch"
+                           Margin="0,0,0,10"/>
+
+                    <ListBox x:Name="ConfigListBox"
+                            Grid.Row="1"
+                            ItemsSource="{Binding}"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            SelectionChanged="ConfigListBox_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" 
+                                              FontWeight="SemiBold"
+                                              FontSize="13"
+                                              Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock Text="{Binding Provider}" 
+                                              FontSize="11" 
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- 右侧配置详情 -->
+            <Border Grid.Column="1" 
+                   Background="{DynamicResource ContentBackgroundBrush}" 
+                   BorderBrush="{DynamicResource BorderBrush}" 
+                   BorderThickness="1"
+                   CornerRadius="6">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 可滚动的配置区域 -->
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="20">
+                        <StackPanel x:Name="ConfigPanel" IsEnabled="False">
+                            <TextBlock Text="配置详情" 
+                                      FontSize="16" 
+                                      FontWeight="Bold"
+                                      Foreground="{DynamicResource TextBrush}"
+                                      Margin="0,0,0,20"/>
+
+                            <!-- 配置名称 -->
+                            <TextBlock Text="配置名称" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                            <TextBox x:Name="TxtName" Margin="0,0,0,15"/>
+
+                            <!-- 服务提供商 -->
+                            <TextBlock Text="服务提供商" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                            <ComboBox x:Name="CmbProvider" 
+                                     Margin="0,0,0,15"
+                                     Height="36"
+                                     BorderThickness="1"
+                                     BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                     Background="{DynamicResource InputBackgroundBrush}"
+                                     Foreground="{DynamicResource TextBrush}">
+                                <ComboBoxItem Content="OpenAI" IsSelected="True"/>
+                                <ComboBoxItem Content="Claude"/>
+                                <ComboBoxItem Content="Azure OpenAI"/>
+                                <ComboBoxItem Content="自定义"/>
+                            </ComboBox>
+
+                            <!-- API密钥 -->
+                            <TextBlock Text="API 密钥" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                            <Grid Margin="0,0,0,15">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox x:Name="PwdApiKey" 
+                                            Grid.Column="0"
+                                            PasswordChar="●"
+                                            FontSize="13"
+                                            Padding="10,8"
+                                            Height="36"
+                                            BorderThickness="1"
+                                            BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                            Background="{DynamicResource InputBackgroundBrush}"
+                                            Foreground="{DynamicResource TextBrush}"/>
+                                <TextBox x:Name="TxtApiKey" 
+                                        Grid.Column="0"
+                                        FontSize="13"
+                                        Padding="10,8"
+                                        Height="36"
+                                        BorderThickness="1"
+                                        BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                        Background="{DynamicResource InputBackgroundBrush}"
+                                        Foreground="{DynamicResource TextBrush}"
+                                        Visibility="Collapsed"/>
+                                <Button Grid.Column="1"
+                                       x:Name="BtnTogglePassword"
+                                       Content="👁"
+                                       Click="TogglePasswordVisibility_Click"
+                                       Width="40"
+                                       Height="36"
+                                       Margin="5,0,0,0"
+                                       FontSize="18"
+                                       Background="{DynamicResource InputBackgroundBrush}"
+                                       BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       BorderThickness="1"
+                                       Cursor="Hand"
+                                       ToolTip="显示/隐藏密钥"/>
+                            </Grid>
+
+                            <!-- 基础URL -->
+                            <TextBlock Text="基础 URL" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                            <TextBox x:Name="TxtBaseUrl" 
+                                    Text="https://api.openai.com/v1"
+                                    Margin="0,0,0,15"/>
+
+                            <!-- 模型 -->
+                            <Grid Margin="0,0,0,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="模型" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="2" 
+                                        Content="🔧 测试此配置"
+                                        Click="TestCurrentConfig_Click"
+                                        Style="{StaticResource ModernButtonStyle}"
+                                        Padding="8,4"
+                                        FontSize="12"
+                                        Height="28"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <ComboBox x:Name="CmbCategory"
+                                         Width="100"
+                                         Height="40"
+                                         FontSize="13"
+                                         VerticalContentAlignment="Center"
+                                         Padding="8,6"
+                                         Margin="0,0,10,0"
+                                         BorderThickness="1"
+                                         BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                         Background="{DynamicResource InputBackgroundBrush}"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         SelectionChanged="CmbCategory_SelectionChanged">
+                                    <ComboBoxItem Content="全部" IsSelected="True"/>
+                                    <ComboBoxItem Content="Claude"/>
+                                    <ComboBoxItem Content="GPT"/>
+                                    <ComboBoxItem Content="o1"/>
+                                    <ComboBoxItem Content="Gemini"/>
+                                    <ComboBoxItem Content="DeepSeek"/>
+                                    <ComboBoxItem Content="Grok"/>
+                                    <ComboBoxItem Content="其他"/>
+                                </ComboBox>
+                                
+                                <ComboBox x:Name="CmbModel" 
+                                         IsEditable="True"
+                                         FontSize="14"
+                                         Height="40"
+                                         Width="300"
+                                         MaxWidth="400"
+                                         VerticalContentAlignment="Center"
+                                         Padding="10,8"
+                                         BorderThickness="1"
+                                         BorderBrush="{DynamicResource ComboBoxBorderBrush}"
+                                         Background="{DynamicResource InputBackgroundBrush}"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         SelectionChanged="CmbModel_SelectionChanged"/>
+                            </StackPanel>
+                            
+                            <!-- 价格信息 -->
+                            <Border x:Name="PricePanel"
+                                   Background="{DynamicResource ListItemHoverBrush}"
+                                   BorderBrush="#2196F3"
+                                   BorderThickness="1"
+                                   CornerRadius="4"
+                                   Padding="12,8"
+                                   Margin="0,0,0,15"
+                                   Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="💰 输入价格：" FontSize="12" FontWeight="SemiBold" Foreground="#2196F3"/>
+                                    <TextBlock Grid.Column="1" x:Name="TxtInputPrice" Text="$0.00" FontSize="12" FontWeight="Bold" Foreground="#2196F3"/>
+                                    <TextBlock Grid.Column="2" Text="输出价格：" FontSize="12" FontWeight="SemiBold" Foreground="#2196F3" Margin="15,0,0,0"/>
+                                    <TextBlock Grid.Column="3" x:Name="TxtOutputPrice" Text="$0.00" FontSize="12" FontWeight="Bold" Foreground="#2196F3"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- Temperature -->
+                            <TextBlock Text="Temperature (0-2)" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                            <Grid Margin="0,0,0,15">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Slider x:Name="SliderTemperature" 
+                                       Grid.Column="0"
+                                       Minimum="0" 
+                                       Maximum="2" 
+                                       Value="0.7"
+                                       TickFrequency="0.1"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"
+                                       Foreground="#2196F3"/>
+                                <TextBlock Grid.Column="1" 
+                                          Text="{Binding Value, ElementName=SliderTemperature, StringFormat='{}{0:F1}'}"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          FontWeight="Bold"
+                                          VerticalAlignment="Center"
+                                          Width="30"/>
+                            </Grid>
+
+                            <!-- Max Tokens -->
+                            <TextBlock Text="最大 Tokens" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                            <TextBox x:Name="TxtMaxTokens" 
+                                    Text="2000"
+                                    Margin="0,0,0,15"/>
+
+                            <!-- 设为默认 -->
+                            <CheckBox x:Name="ChkIsDefault" 
+                                     Content="设为默认配置"
+                                     Foreground="{DynamicResource TextBrush}"
+                                     Margin="0,10,0,20"/>
+                            
+                            <!-- 分隔线 -->
+                            <Separator Margin="0,10,0,20"/>
+                            
+                            <!-- 托盘和快捷键设置 -->
+                            <TextBlock Text="🚀 托盘和快捷键" 
+                                      FontSize="16" 
+                                      FontWeight="Bold"
+                                      Foreground="{DynamicResource TextBrush}"
+                                      Margin="0,0,0,15"/>
+                            
+                            <!-- 最小化到托盘 -->
+                            <CheckBox x:Name="ChkMinimizeToTray" 
+                                     Content="关闭窗口时最小化到托盘（而不是退出程序）"
+                                     Foreground="{DynamicResource TextBrush}"
+                                     Margin="0,0,0,15"
+                                     IsChecked="True"
+                                     Checked="TraySettings_Changed"
+                                     Unchecked="TraySettings_Changed"/>
+                            
+                            <!-- 全局快捷键 -->
+                            <TextBlock Text="⌨️ 自定义快捷键" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                            <TextBlock Text="点击下方输入框，然后按下您想要的快捷键组合（必须包含修饰键如Ctrl、Alt等）" 
+                                      FontSize="11" 
+                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                      TextWrapping="Wrap"
+                                      Margin="0,0,0,10"/>
+                            
+                            <!-- 自定义快捷键输入 -->
+                            <local:HotKeyInput x:Name="HotKeyInputControl" 
+                                              Margin="0,0,0,15"
+                                              HotKeyChanged="HotKeyInput_HotKeyChanged"/>
+                            
+                            <!-- 快捷键提示 -->
+                            <Border Background="{DynamicResource ListItemHoverBrush}" 
+                                   BorderBrush="#2196F3"
+                                   BorderThickness="1"
+                                   CornerRadius="6"
+                                   Padding="12"
+                                   Margin="0,0,0,20">
+                                <StackPanel>
+                                    <TextBlock FontSize="12" 
+                                              Foreground="#2196F3"
+                                              TextWrapping="Wrap"
+                                              FontWeight="SemiBold">
+                                        <Run Text="💡 当前快捷键："/>
+                                        <Run x:Name="TxtCurrentHotKey" Text="Ctrl+Alt+Q" Foreground="#1976D2"/>
+                                    </TextBlock>
+                                    <TextBlock Text="• 快捷键会立即生效，可在任何时候使用"
+                                              FontSize="11"
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              Margin="0,6,0,0"/>
+                                    <TextBlock Text="• 按快捷键可快速显示/隐藏窗口"
+                                              FontSize="11"
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              Margin="0,2,0,0"/>
+                                    <TextBlock Text="• 建议使用Ctrl+Alt或Ctrl+Shift组合避免冲突"
+                                              FontSize="11"
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- 固定在底部的操作按钮 -->
+                    <Border Grid.Row="1" 
+                            Background="{DynamicResource ContentBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="20,15">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="保存配置" 
+                                   Click="SaveConfig_Click"
+                                   Style="{StaticResource ModernButtonStyle}"
+                                   Width="120"
+                                   Height="40"
+                                   FontSize="15"
+                                   Margin="0,0,10,0"/>
+                            <Button Content="删除配置" 
+                                   Click="DeleteConfig_Click"
+                                   Style="{StaticResource DangerButtonStyle}"
+                                   Width="120"
+                                   Height="40"
+                                   FontSize="15"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 底部按钮 -->
+        <Border Grid.Row="2" 
+               Background="{DynamicResource ContentBackgroundBrush}" 
+               BorderBrush="{DynamicResource BorderBrush}" 
+               BorderThickness="0,1,0,0"
+               CornerRadius="0,0,12,12"
+               Padding="20">
+            <Button Content="关闭" 
+                   Click="Close_Click"
+                   Style="{StaticResource SecondaryButtonStyle}"
+                   HorizontalAlignment="Right"/>
+        </Border>
+        </Grid>
+    </Border>
+</Window>
+

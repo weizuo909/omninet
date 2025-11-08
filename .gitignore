@@ -1,0 +1,251 @@
+# Visual Studio 用户特定文件
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# 用户特定文件（Mono 自动生成）
+mono_crash.*
+
+# Visual Studio 自动生成的文件
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio 2015/2017 缓存/选项目录
+.vs/
+
+# Visual Studio 代码覆盖率结果
+*.coverage
+*.coveragexml
+
+# ReSharper 插件
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# JustCode 插件
+.JustCode
+
+# TeamCity 插件
+_TeamCity*
+
+# DotCover 插件
+*.dotCover
+
+# AxoCover 插件
+.axoCover/*
+!.axoCover/settings.json
+
+# Coverlet 插件
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# Visual Studio 代码
+.vscode/
+
+# NuGet 包目录
+packages/
+*.nupkg
+# 如果使用 NuGet 包还原来获取依赖项，可以排除 packages 文件夹
+# 但应保留 packages.config 或 .csproj 文件
+# NuGet v3 的 project.json 文件生成更多可忽略的文件
+*.nuget.props
+*.nuget.targets
+
+# Microsoft Azure 构建输出
+csx/
+*.build.csdef
+
+# Microsoft Azure Emulator
+ecf/
+rcf/
+
+# Windows Store 应用包目录和文件
+AppPackages/
+BundleArtifacts/
+Package.StoreAssociation.xml
+_pkginfo.txt
+*.appx
+*.appxbundle
+*.appxupload
+
+# Visual Studio 缓存文件
+# IntelliSense 历史文件
+*.VC.db
+*.VC.VC.opendb
+*.ipch
+
+# Visual Studio 分析器文件
+*.psess
+*.vsp
+*.vspx
+*.sap
+
+# Visual Studio Trace 文件
+*.e2e
+
+# TFS 2012 本地工作区
+$tf/
+
+# Guidance Automation Toolkit
+*.gpState
+
+# ReSharper 插件
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# Click-Once 目录
+publish/
+
+# 发布 Web 输出
+*.[Pp]ublish.xml
+*.azurePubxml
+# 注意：注释下一行如果你想检查你的 Web 部署设置
+# 但数据库连接字符串（带密码）将保持未加密状态
+*.pubxml
+*.publishproj
+
+# Microsoft Azure Web 应用发布设置
+# 注意：注释下一行如果你想检查你的 Azure Web 应用发布设置，
+# 但敏感信息包含在这些脚本中将会被加密
+PublishScripts/
+
+# Windows Azure 构建输出
+csx/
+*.build.csdef
+
+# Windows Store 应用包
+AppPackages/
+
+# Visual Studio 缓存文件
+# IntelliSense
+*.VC.db
+
+# 本地历史
+.localhistory/
+
+# BeatPulse healthcheck 临时数据库
+healthchecksdb
+
+# Backup 文件夹
+Backup*/
+UpgradeLog*.XML
+UpgradeLog*.htm
+ServiceFabricBackup/
+*.rptproj.bak
+
+# SQL Server 文件
+*.mdf
+*.ldf
+*.ndf
+
+# 业务智能项目
+*.rdl.data
+*.bim.layout
+*.bim_*.settings
+*.rptproj.rsuser
+*- [Bb]ackup.rdl
+*- [Bb]ackup ([0-9]).rdl
+*- [Bb]ackup ([0-9][0-9]).rdl
+
+# Microsoft Fakes
+FakesAssemblies/
+
+# GhostDoc 插件设置
+*.GhostDoc.xml
+
+# Node.js 工具
+node_modules/
+
+# Visual Studio 6 构建日志
+*.plg
+
+# Visual Studio 6 工作区选项文件
+*.opt
+
+# Visual Studio 6 自动生成的工作区文件（包含在项目文件中）
+*.vbw
+
+# Visual Studio LightSwitch 构建输出
+**/*.HTMLClient/GeneratedArtifacts
+**/*.DesktopClient/GeneratedArtifacts
+**/*.DesktopClient/ModelManifest.xml
+**/*.Server/GeneratedArtifacts
+**/*.Server/ModelManifest.xml
+_Pvt_Extensions
+
+# Paket 依赖管理器
+.paket/paket.exe
+paket-files/
+
+# FAKE - F# Make
+.fake/
+
+# CodeRush 个人设置
+.cr/personal
+
+# Python 工具
+__pycache__/
+*.pyc
+
+# Cake - 取消注释如果你使用它
+# tools/**
+# !tools/packages.config
+
+# Tabs Studio
+*.tss
+
+# Telerik JustMock 配置文件
+*.jmconfig
+
+# BizTalk 构建输出
+*.btp.cs
+*.btm.cs
+*.odx.cs
+*.xsd.cs
+
+# OpenCover UI 分析结果
+OpenCover/
+
+# Azure Stream Analytics 本地运行输出
+ASALocalRun/
+
+# MSBuild 二进制和结构化日志
+*.binlog
+
+# NVidia Nsight GPU 调试器配置文件
+*.nvuser
+
+# MFractors（Xamarin 生产力工具）工作区
+.mfractor/
+
+# 本地历史（Visual Studio）
+.localhistory/
+
+# Windows 临时文件
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Folder config file
+[Dd]esktop.ini
+
+# Recycle Bin 使用的文件
+$RECYCLE.BIN/
+
+# Mac OS
+.DS_Store
+

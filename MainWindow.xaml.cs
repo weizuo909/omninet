@@ -1,0 +1,1585 @@
+﻿using System;
+using System.Linq;
+using System.Windows;
+using System.Collections.Specialized;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using AiCallPlatform.ViewModels;
+using AiCallPlatform.Models;
+using AiCallPlatform.Views;
+using AiCallPlatform.Helpers;
+
+namespace AiCallPlatform
+{
+    /// <summary>
+    /// MainWindow.xaml 的交互逻辑
+    /// </summary>
+    public partial class MainWindow : Window
+    {
+        private bool _isSidebarCollapsed = false;
+        private MainViewModel _viewModel;
+        private System.Windows.Forms.NotifyIcon _notifyIcon;
+        private HotKeyHelper _hotKeyHelper;
+        private bool _isReallyClosing = false;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            _viewModel = new MainViewModel();
+            DataContext = _viewModel;
+            
+            // 监听窗口状态变化以更新最大化按钮图标
+            this.StateChanged += (s, e) => UpdateMaximizeButton();
+
+            // 监听消息集合变化，自动滚动到底部
+            _viewModel.Messages.CollectionChanged += Messages_CollectionChanged;
+            
+            // ⭐ 先初始化托盘图标（在窗口显示前）
+            InitializeTrayIcon();
+            
+            // 窗口源初始化后再注册热键（需要窗口句柄）
+            SourceInitialized += (s, e) => InitializeHotKey();
+            
+            // ⭐ 窗口加载完成后验证托盘图标
+            Loaded += MainWindow_Loaded;
+            
+            // 监听窗口状态变化
+            StateChanged += MainWindow_StateChanged;
+            Closing += MainWindow_Closing;
+            
+            // 初始化主题
+            InitializeTheme();
+        }
+        
+        /// <summary>
+        /// 初始化主题
+        /// </summary>
+        private void InitializeTheme()
+        {
+            // 默认使用系统主题
+            ApplyTheme(Helpers.ThemeMode.Auto);
+            
+            // 开始监听系统主题变化
+            Helpers.ThemeManager.StartMonitoringSystemTheme();
+            Helpers.ThemeManager.SystemThemeChanged += OnSystemThemeChanged;
+        }
+        
+        /// <summary>
+        /// 系统主题变化处理
+        /// </summary>
+        private void OnSystemThemeChanged()
+        {
+            // 只有在Auto模式下才自动切换
+            if (_currentTheme == Helpers.ThemeMode.Auto)
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    ApplyTheme(Helpers.ThemeMode.Auto);
+                }, System.Windows.Threading.DispatcherPriority.Normal);
+            }
+        }
+        
+        private Helpers.ThemeMode _currentTheme = Helpers.ThemeMode.Light;
+        
+        /// <summary>
+        /// 应用主题
+        /// </summary>
+        private void ApplyTheme(Helpers.ThemeMode mode)
+        {
+            _currentTheme = mode;
+            Helpers.ThemeManager.ApplyTheme(this, mode);
+            UpdateThemeButton(mode);
+            
+            // 强制刷新对话消息列表，确保主题立即生效
+            RefreshMessageList();
+        }
+        
+        /// <summary>
+        /// 强制刷新对话消息列表
+        /// </summary>
+        private void RefreshMessageList()
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                // 强制刷新消息列表 ItemsControl
+                if (MessagesControl != null)
+                {
+                    MessagesControl.Items.Refresh();
+                    MessagesControl.InvalidateVisual();
+                    MessagesControl.UpdateLayout();
+                }
+                
+                // 刷新 ScrollViewer
+                if (MessageScrollViewer != null)
+                {
+                    MessageScrollViewer.InvalidateVisual();
+                    MessageScrollViewer.UpdateLayout();
+                }
+            }, System.Windows.Threading.DispatcherPriority.Render);
+        }
+        
+        /// <summary>
+        /// 更新主题按钮显示
+        /// </summary>
+        private void UpdateThemeButton(Helpers.ThemeMode mode)
+        {
+            // 尝试从按钮模板中获取元素
+            Dispatcher.InvokeAsync(() =>
+            {
+                ThemeToggleButton.ApplyTemplate();
+                var template = ThemeToggleButton.Template;
+                if (template != null)
+                {
+                    var icon = template.FindName("ThemeIcon", ThemeToggleButton) as TextBlock;
+                    var title = template.FindName("ThemeTitle", ThemeToggleButton) as TextBlock;
+                    var desc = template.FindName("ThemeDesc", ThemeToggleButton) as TextBlock;
+                    
+                    if (icon != null && title != null && desc != null)
+                    {
+                        switch (mode)
+                        {
+                            case Helpers.ThemeMode.Light:
+                                icon.Text = "☀️";
+                                title.Text = "明亮模式";
+                                desc.Text = "浅色背景 · 深色文字";
+                                ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(255, 193, 7)); // 金黄色
+                                break;
+                            case Helpers.ThemeMode.Dark:
+                                icon.Text = "🌙";
+                                title.Text = "暗夜模式";
+                                desc.Text = "深色背景 · 浅色文字";
+                                ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(63, 81, 181)); // 深蓝色
+                                break;
+                            case Helpers.ThemeMode.Auto:
+                                icon.Text = "🔄";
+                                title.Text = "跟随系统";
+                                desc.Text = "自动切换主题";
+                                ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // 绿色
+                                break;
+                        }
+                    }
+                }
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+        
+        /// <summary>
+        /// 主题切换按钮点击
+        /// </summary>
+        private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+        {
+            // 循环切换：明亮 -> 暗夜 -> 跟随系统 -> 明亮
+            Helpers.ThemeMode nextMode;
+            
+            switch (_currentTheme)
+            {
+                case Helpers.ThemeMode.Light:
+                    nextMode = Helpers.ThemeMode.Dark;
+                    break;
+                case Helpers.ThemeMode.Dark:
+                    nextMode = Helpers.ThemeMode.Auto;
+                    break;
+                case Helpers.ThemeMode.Auto:
+                default:
+                    nextMode = Helpers.ThemeMode.Light;
+                    break;
+            }
+            
+            ApplyTheme(nextMode);
+        }
+
+        /// <summary>
+        /// 窗口加载完成
+        /// </summary>
+        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            // 验证托盘图标是否成功显示
+            if (_notifyIcon == null || !_notifyIcon.Visible)
+            {
+                var result = MessageBox.Show(
+                    "托盘图标未能正常显示！\n\n" +
+                    "这会导致窗口隐藏后无法恢复。\n" +
+                    "建议您：\n" +
+                    "1. 不要点击关闭按钮（会导致程序消失）\n" +
+                    "2. 不要使用快捷键隐藏窗口\n" +
+                    "3. 使用窗口最小化代替\n\n" +
+                    "是否尝试重新初始化托盘图标？",
+                    "托盘功能警告",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    InitializeTrayIcon();
+                    
+                    if (_notifyIcon != null && _notifyIcon.Visible)
+                    {
+                        MessageBox.Show("托盘图标初始化成功！现在可以正常使用了。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show("托盘图标仍然无法显示。建议以管理员身份运行程序。", "失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+            }
+        }
+
+        private void Messages_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            // 当添加新消息时，监听其属性变化
+            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
+            {
+                foreach (var item in e.NewItems)
+                {
+                    if (item is Models.Message message)
+                    {
+                        message.PropertyChanged += Message_PropertyChanged;
+                    }
+                }
+            }
+
+            // 自动滚动到底部
+            Dispatcher.InvokeAsync(() =>
+            {
+                MessageScrollViewer.ScrollToEnd();
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        private void Message_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            // 当消息内容变化时（流式更新），滚动到底部
+            if (e.PropertyName == nameof(Models.Message.Content))
+            {
+                Dispatcher.InvokeAsync(() =>
+                {
+                    MessageScrollViewer.ScrollToEnd();
+                }, System.Windows.Threading.DispatcherPriority.Background);
+            }
+        }
+
+        /// <summary>
+        /// 切换侧边栏显示/隐藏
+        /// </summary>
+        private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isSidebarCollapsed)
+            {
+                // 展开侧边栏
+                SidebarColumn.Width = new GridLength(280);
+                SidebarColumn.MinWidth = 200;
+                SidebarBorder.Visibility = Visibility.Visible;
+                _isSidebarCollapsed = false;
+            }
+            else
+            {
+                // 折叠侧边栏 - 完全隐藏列
+                SidebarColumn.Width = new GridLength(0);
+                SidebarColumn.MinWidth = 0;
+                SidebarBorder.Visibility = Visibility.Collapsed;
+                _isSidebarCollapsed = true;
+            }
+        }
+
+        /// <summary>
+        /// 重命名对话
+        /// </summary>
+        private void RenameConversation_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var conversation = menuItem?.Tag as Conversation;
+            
+            if (conversation == null)
+                return;
+
+            var dialog = new InputDialog("重命名对话", "请输入新的对话标题：", conversation.Title);
+            if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
+            {
+                conversation.Title = dialog.InputText;
+                conversation.UpdatedAt = System.DateTime.Now;
+                _viewModel.SaveData();
+                
+                // 刷新对话列表显示
+                _viewModel.RefreshConversations();
+            }
+        }
+
+        /// <summary>
+        /// 从右键菜单删除对话
+        /// </summary>
+        private void DeleteConversationFromMenu_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var conversation = menuItem?.Tag as Conversation;
+            
+            if (conversation != null)
+            {
+                _viewModel.DeleteConversation(conversation);
+            }
+        }
+
+        /// <summary>
+        /// 点击图片附件 - 在新窗口中查看大图
+        /// </summary>
+        private void ImageAttachment_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            var border = sender as System.Windows.Controls.Border;
+            var imagePath = border?.Tag as string;
+            ViewImage(imagePath);
+        }
+
+        /// <summary>
+        /// 查看大图（右键菜单）
+        /// </summary>
+        private void ViewImageMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var imagePath = menuItem?.Tag as string;
+            ViewImage(imagePath);
+        }
+
+        /// <summary>
+        /// 查看图片的通用方法
+        /// </summary>
+        private void ViewImage(string imagePath)
+        {
+            if (!string.IsNullOrEmpty(imagePath) && System.IO.File.Exists(imagePath))
+            {
+                try
+                {
+                    var imageWindow = new Window
+                    {
+                        Title = "图片预览",
+                        Width = 800,
+                        Height = 600,
+                        WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                        Content = new ScrollViewer
+                        {
+                            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                            Content = new System.Windows.Controls.Image
+                            {
+                                Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(imagePath)),
+                                Stretch = System.Windows.Media.Stretch.None,
+                                Margin = new Thickness(10)
+                            }
+                        }
+                    };
+                    
+                    imageWindow.ShowDialog();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"无法打开图片：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 复制图片到剪贴板（右键菜单）
+        /// </summary>
+        private void CopyImageMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var imagePath = menuItem?.Tag as string;
+            
+            if (!string.IsNullOrEmpty(imagePath) && System.IO.File.Exists(imagePath))
+            {
+                try
+                {
+                    // 重试机制，防止剪贴板被占用
+                    int retryCount = 3;
+                    Exception lastException = null;
+                    
+                    for (int i = 0; i < retryCount; i++)
+                    {
+                        try
+                        {
+                            // 清空剪贴板
+                            System.Windows.Clipboard.Clear();
+                            System.Threading.Thread.Sleep(50);
+                            
+                            // 加载图片
+                            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                            bitmap.BeginInit();
+                            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                            bitmap.UriSource = new Uri(imagePath);
+                            bitmap.EndInit();
+                            bitmap.Freeze(); // 冻结以允许跨线程访问
+                            
+                            // 设置到剪贴板
+                            System.Windows.Clipboard.SetImage(bitmap);
+                            
+                            MessageBox.Show("图片已复制到剪贴板", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                            return;
+                        }
+                        catch (Exception ex)
+                        {
+                            lastException = ex;
+                            if (i < retryCount - 1)
+                            {
+                                System.Threading.Thread.Sleep(100);
+                            }
+                        }
+                    }
+                    
+                    // 如果重试都失败了
+                    throw lastException;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"复制图片失败：{ex.Message}\n\n可能剪贴板被其他程序占用，请稍后重试。", 
+                        "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 下载图片（另存为）（右键菜单）
+        /// </summary>
+        private void DownloadImageMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            
+            // 尝试从不同方式获取数据
+            string sourcePath = null;
+            string fileName = null;
+            
+            // 方式1：从Tag获取（可能是MultiBinding的字符串）
+            var tagData = menuItem?.Tag as string;
+            if (!string.IsNullOrEmpty(tagData) && tagData.Contains("|"))
+            {
+                var parts = tagData.Split('|');
+                if (parts.Length == 2)
+                {
+                    sourcePath = parts[0];
+                    fileName = parts[1];
+                }
+            }
+            
+            // 方式2：从DataContext获取（MessageAttachment对象）
+            if (string.IsNullOrEmpty(sourcePath))
+            {
+                var attachment = menuItem?.DataContext as Models.MessageAttachment;
+                if (attachment != null)
+                {
+                    sourcePath = attachment.FilePath;
+                    fileName = attachment.FileName;
+                }
+            }
+            
+            if (!string.IsNullOrEmpty(sourcePath) && System.IO.File.Exists(sourcePath))
+            {
+                try
+                {
+                    var saveDialog = new Microsoft.Win32.SaveFileDialog
+                    {
+                        FileName = fileName ?? System.IO.Path.GetFileName(sourcePath),
+                        Filter = "图片文件|*.jpg;*.jpeg;*.png;*.gif;*.bmp|所有文件|*.*",
+                        Title = "保存图片"
+                    };
+                    
+                    if (saveDialog.ShowDialog() == true)
+                    {
+                        System.IO.File.Copy(sourcePath, saveDialog.FileName, true);
+                        MessageBox.Show($"图片已保存到：\n{saveDialog.FileName}", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"保存图片失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            else
+            {
+                MessageBox.Show("无法找到图片文件", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 打开文件位置（右键菜单）
+        /// </summary>
+        private void OpenImageLocationMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var imagePath = menuItem?.Tag as string;
+            
+            if (!string.IsNullOrEmpty(imagePath) && System.IO.File.Exists(imagePath))
+            {
+                try
+                {
+                    // 打开文件所在文件夹并选中该文件
+                    System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{imagePath}\"");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"无法打开文件位置：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        #region 多选导出功能
+
+        /// <summary>
+        /// 切换多选模式
+        /// </summary>
+        private void SelectMode_Click(object sender, RoutedEventArgs e)
+        {
+            _viewModel.IsSelectMode = !_viewModel.IsSelectMode;
+            
+            // 更新按钮外观
+            if (_viewModel.IsSelectMode)
+            {
+                SelectModeButton.Content = "✓";
+                SelectModeButton.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // 绿色
+                SelectModeButton.Foreground = new SolidColorBrush(Colors.White);
+                SelectModeButton.FontWeight = FontWeights.Bold;
+                SelectModeButton.ToolTip = "退出多选 (绿色=已启用)";
+            }
+            else
+            {
+                SelectModeButton.Content = "🔲";
+                SelectModeButton.Background = (SolidColorBrush)FindResource("InputBackgroundBrush");
+                SelectModeButton.Foreground = (SolidColorBrush)FindResource("TextBrush");
+                SelectModeButton.FontWeight = FontWeights.Normal;
+                SelectModeButton.ToolTip = "进入多选模式";
+                
+                // 取消所有选择
+                foreach (var conv in _viewModel.Conversations)
+                {
+                    conv.IsSelected = false;
+                }
+            }
+        }
+        
+        /// <summary>
+        /// 对话项点击事件 - 在多选模式下切换选中状态
+        /// </summary>
+        private void ConversationItem_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_viewModel.IsSelectMode) return;
+            
+            // 检查点击源是否为删除按钮或其子元素
+            var originalSource = e.OriginalSource as DependencyObject;
+            while (originalSource != null)
+            {
+                if (originalSource is Button button && button.Name == "DeleteButton")
+                {
+                    // 点击的是删除按钮，不处理选中切换
+                    return;
+                }
+                originalSource = VisualTreeHelper.GetParent(originalSource);
+            }
+            
+            var grid = sender as Grid;
+            if (grid?.DataContext is Conversation conversation)
+            {
+                conversation.IsSelected = !conversation.IsSelected;
+                e.Handled = true; // 阻止事件冒泡，避免触发ListBox的选中事件
+            }
+        }
+
+
+        #endregion
+
+        #region 拖放和粘贴图片功能
+
+        /// <summary>
+        /// 输入框拖放文件
+        /// </summary>
+        private void InputTextBox_Drop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
+                foreach (var file in files)
+                {
+                    // 检查是否是图片文件
+                    var ext = System.IO.Path.GetExtension(file).ToLower();
+                    if (ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".gif" || ext == ".bmp")
+                    {
+                        _viewModel.AddAttachment(file);
+                    }
+                    else
+                    {
+                        MessageBox.Show($"不支持的文件类型：{ext}\n仅支持图片文件（jpg, png, gif, bmp）", 
+                            "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 拖放文件悬停
+        /// </summary>
+        private void InputTextBox_PreviewDragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                e.Effects = DragDropEffects.Copy;
+            }
+            else
+            {
+                e.Effects = DragDropEffects.None;
+            }
+            e.Handled = true;
+        }
+
+        /// <summary>
+        /// 输入框按键处理（Ctrl+V 粘贴图片）
+        /// </summary>
+        private void InputTextBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            // Ctrl+V 粘贴图片
+            if (e.Key == System.Windows.Input.Key.V && 
+                (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                if (System.Windows.Clipboard.ContainsImage())
+                {
+                    try
+                    {
+                        var image = System.Windows.Clipboard.GetImage();
+                        if (image != null)
+                        {
+                            // 保存剪贴板图片到临时文件
+                            var tempPath = System.IO.Path.Combine(
+                                System.IO.Path.GetTempPath(), 
+                                $"clipboard_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+
+                            using (var fileStream = new System.IO.FileStream(tempPath, System.IO.FileMode.Create))
+                            {
+                                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+                                encoder.Save(fileStream);
+                            }
+
+                            _viewModel.AddAttachment(tempPath);
+                            
+                            // 标记事件已处理，阻止默认的文本粘贴
+                            e.Handled = true;
+                            
+                            MessageBox.Show("图片已从剪贴板添加", "提示", 
+                                MessageBoxButton.OK, MessageBoxImage.Information);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"粘贴图片失败：{ex.Message}", "错误", 
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+            }
+        }
+
+        #endregion
+
+        #region 对话导出功能
+
+        /// <summary>
+        /// HTML编码
+        /// </summary>
+        private string HtmlEncode(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            return text.Replace("&", "&amp;")
+                      .Replace("<", "&lt;")
+                      .Replace(">", "&gt;")
+                      .Replace("\"", "&quot;")
+                      .Replace("'", "&#39;");
+        }
+
+        /// <summary>
+        /// 导出对话按钮点击
+        /// </summary>
+        private void ExportConversation_Click(object sender, RoutedEventArgs e)
+        {
+            // 获取要导出的对话列表
+            var conversationsToExport = new System.Collections.Generic.List<Conversation>();
+            
+            if (_viewModel.IsSelectMode)
+            {
+                // 多选模式：导出选中的对话
+                conversationsToExport = _viewModel.Conversations.Where(c => c.IsSelected).ToList();
+                if (conversationsToExport.Count == 0)
+                {
+                    MessageBox.Show("请先选择要导出的对话", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+            }
+            else
+            {
+                // 单选模式：导出当前对话
+                if (_viewModel.CurrentConversation == null || _viewModel.CurrentConversation.Messages.Count == 0)
+                {
+                    MessageBox.Show("当前对话为空，无法导出", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                conversationsToExport.Add(_viewModel.CurrentConversation);
+            }
+
+            // 显示导出选项对话框
+            var exportDialog = new Window
+            {
+                Title = "导出对话",
+                Width = 450,
+                Height = 320,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize
+            };
+
+            var stackPanel = new StackPanel { Margin = new Thickness(20) };
+            
+            // 显示导出数量
+            stackPanel.Children.Add(new TextBlock
+            {
+                Text = $"将导出 {conversationsToExport.Count} 个对话",
+                FontSize = 13,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Gray),
+                Margin = new Thickness(0, 0, 0, 15)
+            });
+            
+            stackPanel.Children.Add(new TextBlock
+            {
+                Text = "选择导出格式：",
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+
+            var htmlRadio = new System.Windows.Controls.RadioButton
+            {
+                Content = "HTML格式（可在Word中打开并另存为DOCX）",
+                IsChecked = true,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            stackPanel.Children.Add(htmlRadio);
+
+            var markdownRadio = new System.Windows.Controls.RadioButton
+            {
+                Content = "Markdown格式（纯文本，兼容性最好）",
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            stackPanel.Children.Add(markdownRadio);
+
+            var textRadio = new System.Windows.Controls.RadioButton
+            {
+                Content = "纯文本格式（简单格式）",
+                Margin = new Thickness(0, 0, 0, 15)
+            };
+            stackPanel.Children.Add(textRadio);
+            
+            // 仅导出图片选项
+            var imagesOnlyCheckBox = new CheckBox
+            {
+                Content = "仅导出图片（将所有图片保存到文件夹）",
+                Margin = new Thickness(0, 0, 0, 20)
+            };
+            stackPanel.Children.Add(imagesOnlyCheckBox);
+
+            var buttonPanel = new StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            var exportBtn = new Button
+            {
+                Content = "导出",
+                Width = 80,
+                Height = 32,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+            exportBtn.Click += (s, args) => {
+                exportDialog.DialogResult = true;
+                exportDialog.Close();
+            };
+
+            var cancelBtn = new Button
+            {
+                Content = "取消",
+                Width = 80,
+                Height = 32
+            };
+            cancelBtn.Click += (s, args) => {
+                exportDialog.DialogResult = false;
+                exportDialog.Close();
+            };
+
+            buttonPanel.Children.Add(exportBtn);
+            buttonPanel.Children.Add(cancelBtn);
+            stackPanel.Children.Add(buttonPanel);
+
+            exportDialog.Content = stackPanel;
+
+            if (exportDialog.ShowDialog() == true)
+            {
+                if (imagesOnlyCheckBox.IsChecked == true)
+                {
+                    // 仅导出图片
+                    ExportImagesOnly(conversationsToExport);
+                }
+                else
+                {
+                    // 导出对话文档
+                    string format = "html";
+                    if (markdownRadio.IsChecked == true) format = "markdown";
+                    else if (textRadio.IsChecked == true) format = "text";
+
+                    ExportConversationToFile(conversationsToExport, format);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 仅导出图片
+        /// </summary>
+        private void ExportImagesOnly(System.Collections.Generic.List<Conversation> conversations)
+        {
+            try
+            {
+                // 选择保存文件夹
+                var folderDialog = new System.Windows.Forms.FolderBrowserDialog
+                {
+                    Description = "选择图片保存文件夹"
+                };
+
+                if (folderDialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
+                    var saveFolder = folderDialog.SelectedPath;
+                    int imageCount = 0;
+
+                    foreach (var conversation in conversations)
+                    {
+                        foreach (var message in conversation.Messages)
+                        {
+                            if (message.Attachments != null)
+                            {
+                                foreach (var attachment in message.Attachments)
+                                {
+                                    if (attachment.Type == ContentType.Image && 
+                                        System.IO.File.Exists(attachment.FilePath))
+                                    {
+                                        try
+                                        {
+                                            var destFileName = $"{conversation.Title}_{message.Timestamp:yyyyMMdd_HHmmss}_{attachment.FileName}";
+                                            // 清理文件名中的非法字符
+                                            foreach (var c in System.IO.Path.GetInvalidFileNameChars())
+                                            {
+                                                destFileName = destFileName.Replace(c, '_');
+                                            }
+                                            
+                                            var destPath = System.IO.Path.Combine(saveFolder, destFileName);
+                                            System.IO.File.Copy(attachment.FilePath, destPath, true);
+                                            imageCount++;
+                                        }
+                                        catch { }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    MessageBox.Show($"成功导出 {imageCount} 张图片到：\n{saveFolder}", 
+                        "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                    
+                    // 打开文件夹
+                    System.Diagnostics.Process.Start("explorer.exe", saveFolder);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出图片失败：{ex.Message}", "错误", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导出对话到文件
+        /// </summary>
+        private void ExportConversationToFile(System.Collections.Generic.List<Conversation> conversations, string format)
+        {
+            try
+            {
+                if (conversations == null || conversations.Count == 0) return;
+
+                // 生成文件名
+                var fileName = conversations.Count == 1
+                    ? $"{conversations[0].Title}_{DateTime.Now:yyyyMMdd_HHmmss}"
+                    : $"对话导出_{DateTime.Now:yyyyMMdd_HHmmss}";
+                    
+                // 清理文件名中的非法字符
+                foreach (var c in System.IO.Path.GetInvalidFileNameChars())
+                {
+                    fileName = fileName.Replace(c, '_');
+                }
+                
+                string filter = "";
+
+                switch (format)
+                {
+                    case "html":
+                        filter = "HTML文件|*.html";
+                        break;
+                    case "markdown":
+                        filter = "Markdown文件|*.md";
+                        break;
+                    case "text":
+                        filter = "文本文件|*.txt";
+                        break;
+                }
+
+                var saveDialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = fileName,
+                    Filter = filter,
+                    Title = "保存对话"
+                };
+
+                if (saveDialog.ShowDialog() == true)
+                {
+                    string content = "";
+                    
+                    switch (format)
+                    {
+                        case "html":
+                            content = GenerateHtmlContent(conversations);
+                            break;
+                        case "markdown":
+                            content = GenerateMarkdownContent(conversations);
+                            break;
+                        case "text":
+                            content = GenerateTextContent(conversations);
+                            break;
+                    }
+
+                    System.IO.File.WriteAllText(saveDialog.FileName, content, System.Text.Encoding.UTF8);
+                    
+                    var result = MessageBox.Show($"对话已导出到：\n{saveDialog.FileName}\n\n是否打开文件？", 
+                        "导出成功", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                    
+                    if (result == MessageBoxResult.Yes)
+                    {
+                        System.Diagnostics.Process.Start(saveDialog.FileName);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 生成HTML格式内容
+        /// </summary>
+        private string GenerateHtmlContent(System.Collections.Generic.List<Conversation> conversations)
+        {
+            var html = new System.Text.StringBuilder();
+            html.AppendLine("<!DOCTYPE html>");
+            html.AppendLine("<html>");
+            html.AppendLine("<head>");
+            html.AppendLine("<meta charset='utf-8'>");
+            html.AppendLine($"<title>对话导出 - {DateTime.Now:yyyy-MM-dd}</title>");
+            html.AppendLine("<style>");
+            html.AppendLine("body { font-family: '微软雅黑', sans-serif; max-width: 800px; margin: 20px auto; padding: 20px; }");
+            html.AppendLine("h1 { color: #333; border-bottom: 2px solid #2196F3; padding-bottom: 10px; }");
+            html.AppendLine("h2 { color: #555; margin-top: 40px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }");
+            html.AppendLine(".message { margin: 20px 0; padding: 15px; border-radius: 8px; }");
+            html.AppendLine(".user { background: #E3F2FD; text-align: right; }");
+            html.AppendLine(".assistant { background: #F5F5F5; }");
+            html.AppendLine(".role { font-weight: bold; margin-bottom: 8px; }");
+            html.AppendLine(".time { color: #666; font-size: 12px; }");
+            html.AppendLine(".content { white-space: pre-wrap; line-height: 1.6; }");
+            html.AppendLine(".image { max-width: 100%; margin: 10px 0; }");
+            html.AppendLine(".conversation-separator { margin: 40px 0; border-top: 3px solid #2196F3; }");
+            html.AppendLine(".footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; color: #666; font-size: 12px; }");
+            html.AppendLine("</style>");
+            html.AppendLine("</head>");
+            html.AppendLine("<body>");
+            html.AppendLine($"<h1>对话导出 ({conversations.Count} 个对话)</h1>");
+
+            for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
+            {
+                var conversation = conversations[convIndex];
+                
+                if (convIndex > 0)
+                {
+                    html.AppendLine("<div class='conversation-separator'></div>");
+                }
+                
+                html.AppendLine($"<h2>{HtmlEncode(conversation.Title)}</h2>");
+                html.AppendLine($"<p class='time'>创建时间：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}</p>");
+                html.AppendLine($"<p class='time'>更新时间：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}</p>");
+                html.AppendLine($"<p class='time'>消息数量：{conversation.Messages.Count} 条</p>");
+
+                foreach (var message in conversation.Messages)
+                {
+                    var cssClass = message.Role == Models.MessageRole.User ? "user" : "assistant";
+                    var roleText = message.Role == Models.MessageRole.User ? "用户" : "AI助手";
+                    
+                    html.AppendLine($"<div class='message {cssClass}'>");
+                    html.AppendLine($"<div class='role'>{roleText} <span class='time'>· {message.Timestamp:HH:mm:ss}</span></div>");
+                    
+                    // 图片
+                    if (message.Attachments != null && message.Attachments.Count > 0)
+                    {
+                        foreach (var attachment in message.Attachments)
+                        {
+                            if (attachment.Type == Models.ContentType.Image && System.IO.File.Exists(attachment.FilePath))
+                            {
+                                try
+                                {
+                                    var imageBytes = System.IO.File.ReadAllBytes(attachment.FilePath);
+                                    var base64 = Convert.ToBase64String(imageBytes);
+                                    var ext = System.IO.Path.GetExtension(attachment.FilePath).ToLower();
+                                    var mimeType = ext == ".png" ? "image/png" : "image/jpeg";
+                                    html.AppendLine($"<img class='image' src='data:{mimeType};base64,{base64}' alt='{HtmlEncode(attachment.FileName)}' />");
+                                    html.AppendLine($"<p style='font-size: 11px; color: #999;'>📷 {HtmlEncode(attachment.FileName)}</p>");
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                    
+                    html.AppendLine($"<div class='content'>{HtmlEncode(message.Content)}</div>");
+                    html.AppendLine("</div>");
+                }
+            }
+
+            html.AppendLine("<div class='footer'>");
+            html.AppendLine($"<p>导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}</p>");
+            html.AppendLine($"<p>总计：{conversations.Count} 个对话</p>");
+            html.AppendLine("<p>由 AI调用平台 导出</p>");
+            html.AppendLine("</div>");
+            html.AppendLine("</body>");
+            html.AppendLine("</html>");
+
+            return html.ToString();
+        }
+
+        /// <summary>
+        /// 生成Markdown格式内容
+        /// </summary>
+        private string GenerateMarkdownContent(System.Collections.Generic.List<Conversation> conversations)
+        {
+            var md = new System.Text.StringBuilder();
+            md.AppendLine($"# 对话导出 ({conversations.Count} 个对话)");
+            md.AppendLine();
+            md.AppendLine($"- **导出时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            md.AppendLine();
+            md.AppendLine("---");
+            md.AppendLine();
+
+            for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
+            {
+                var conversation = conversations[convIndex];
+                
+                if (convIndex > 0)
+                {
+                    md.AppendLine();
+                    md.AppendLine("==========================================");
+                    md.AppendLine();
+                }
+                
+                md.AppendLine($"# {conversation.Title}");
+                md.AppendLine();
+                md.AppendLine($"- **创建时间**：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}");
+                md.AppendLine($"- **更新时间**：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}");
+                md.AppendLine($"- **消息数量**：{conversation.Messages.Count} 条");
+                md.AppendLine();
+                md.AppendLine("---");
+                md.AppendLine();
+
+                foreach (var message in conversation.Messages)
+                {
+                    var roleText = message.Role == Models.MessageRole.User ? "👤 用户" : "🤖 AI助手";
+                    md.AppendLine($"## {roleText} ({message.Timestamp:HH:mm:ss})");
+                    md.AppendLine();
+                    
+                    // 图片
+                    if (message.Attachments != null && message.Attachments.Count > 0)
+                    {
+                        foreach (var attachment in message.Attachments)
+                        {
+                            if (attachment.Type == Models.ContentType.Image)
+                            {
+                                md.AppendLine($"📷 *图片附件：{attachment.FileName}*");
+                                md.AppendLine();
+                            }
+                        }
+                    }
+                    
+                    md.AppendLine(message.Content);
+                    md.AppendLine();
+                    md.AppendLine("---");
+                    md.AppendLine();
+                }
+            }
+
+            md.AppendLine($"*导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}*");
+            md.AppendLine($"*总计：{conversations.Count} 个对话*");
+            md.AppendLine("*由 AI调用平台 导出*");
+
+            return md.ToString();
+        }
+
+        /// <summary>
+        /// 生成纯文本格式内容
+        /// </summary>
+        private string GenerateTextContent(System.Collections.Generic.List<Conversation> conversations)
+        {
+            var txt = new System.Text.StringBuilder();
+            txt.AppendLine("========================================");
+            txt.AppendLine($"  对话导出 ({conversations.Count} 个对话)");
+            txt.AppendLine("========================================");
+            txt.AppendLine();
+            txt.AppendLine($"导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            txt.AppendLine();
+
+            for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
+            {
+                var conversation = conversations[convIndex];
+                
+                if (convIndex > 0)
+                {
+                    txt.AppendLine();
+                    txt.AppendLine("########################################");
+                    txt.AppendLine();
+                }
+                
+                txt.AppendLine("========================================");
+                txt.AppendLine($"  {conversation.Title}");
+                txt.AppendLine("========================================");
+                txt.AppendLine();
+                txt.AppendLine($"创建时间：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}");
+                txt.AppendLine($"更新时间：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}");
+                txt.AppendLine($"消息数量：{conversation.Messages.Count} 条");
+                txt.AppendLine();
+                txt.AppendLine("----------------------------------------");
+                txt.AppendLine();
+
+                foreach (var message in conversation.Messages)
+                {
+                    var roleText = message.Role == Models.MessageRole.User ? "【用户】" : "【AI助手】";
+                    txt.AppendLine($"{roleText} {message.Timestamp:yyyy-MM-dd HH:mm:ss}");
+                    txt.AppendLine();
+                    
+                    // 图片
+                    if (message.Attachments != null && message.Attachments.Count > 0)
+                    {
+                        foreach (var attachment in message.Attachments)
+                        {
+                            if (attachment.Type == Models.ContentType.Image)
+                            {
+                                txt.AppendLine($"[图片附件：{attachment.FileName}]");
+                                txt.AppendLine();
+                            }
+                        }
+                    }
+                    
+                    txt.AppendLine(message.Content);
+                    txt.AppendLine();
+                    txt.AppendLine("----------------------------------------");
+                    txt.AppendLine();
+                }
+            }
+
+            txt.AppendLine($"导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            txt.AppendLine($"总计：{conversations.Count} 个对话");
+            txt.AppendLine("由 AI调用平台 导出");
+
+            return txt.ToString();
+        }
+
+        #endregion
+
+        #region 托盘图标和热键
+
+        /// <summary>
+        /// 初始化托盘图标
+        /// </summary>
+        private void InitializeTrayIcon()
+        {
+            try
+            {
+                // 如果已存在，先清理
+                if (_notifyIcon != null)
+                {
+                    _notifyIcon.Visible = false;
+                    _notifyIcon.Dispose();
+                    _notifyIcon = null;
+                }
+
+                _notifyIcon = new System.Windows.Forms.NotifyIcon();
+                _notifyIcon.Text = "AI 调用平台 - 双击显示窗口";
+                
+                // 尝试提取应用程序图标，失败则使用系统默认图标
+                try
+                {
+                    var iconPath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                    _notifyIcon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(iconPath);
+                }
+                catch
+                {
+                    // 使用系统默认应用程序图标
+                    _notifyIcon.Icon = System.Drawing.SystemIcons.Application;
+                }
+                
+                // 双击托盘图标恢复窗口
+                _notifyIcon.DoubleClick += (s, e) => 
+                {
+                    Dispatcher.Invoke(() => ShowWindow());
+                };
+            
+            // 创建右键菜单
+            var contextMenu = new System.Windows.Forms.ContextMenuStrip();
+            
+            // 显示/隐藏窗口
+            var toggleItem = new System.Windows.Forms.ToolStripMenuItem("显示/隐藏窗口");
+            toggleItem.Click += (s, e) => ToggleWindow();
+            toggleItem.Font = new System.Drawing.Font(toggleItem.Font, System.Drawing.FontStyle.Bold);
+            contextMenu.Items.Add(toggleItem);
+            
+            contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            
+            // 设置快捷键
+            var settingsItem = new System.Windows.Forms.ToolStripMenuItem("⚙️ 设置快捷键");
+            settingsItem.Click += (s, e) => {
+                ShowWindow();
+                Application.Current.Dispatcher.InvokeAsync(() => {
+                    _viewModel.OpenSettingsCommand.Execute(null);
+                });
+            };
+            contextMenu.Items.Add(settingsItem);
+            
+            contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            
+            // 退出程序
+            var exitItem = new System.Windows.Forms.ToolStripMenuItem("❌ 退出程序");
+            exitItem.Click += (s, e) => {
+                _isReallyClosing = true;
+                Application.Current.Shutdown();
+            };
+            contextMenu.Items.Add(exitItem);
+            
+            _notifyIcon.ContextMenuStrip = contextMenu;
+                
+                // ⭐ 托盘图标立即显示（关键！）
+                _notifyIcon.Visible = true;
+                
+                // 显示短暂的气泡提示，确认托盘图标已显示
+                _notifyIcon.ShowBalloonTip(
+                    3000,
+                    "AI 调用平台已启动",
+                    "托盘图标已就绪。双击图标可显示窗口。",
+                    System.Windows.Forms.ToolTipIcon.Info);
+                
+                System.Diagnostics.Debug.WriteLine("✓ 托盘图标已初始化并显示");
+            }
+            catch (Exception ex)
+            {
+                _notifyIcon = null;
+                // 不在这里弹窗，留到 Loaded 事件统一处理
+                System.Diagnostics.Debug.WriteLine($"✗ 托盘图标初始化失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 初始化全局热键
+        /// </summary>
+        private void InitializeHotKey()
+        {
+            _hotKeyHelper = new HotKeyHelper(this);
+            RegisterHotKey();
+        }
+
+        /// <summary>
+        /// 注册热键（静默模式，失败不弹窗）
+        /// </summary>
+        public void RegisterHotKey()
+        {
+            try
+            {
+                var settings = _viewModel?.AppData?.TraySettings;
+                if (settings != null && _hotKeyHelper != null && !string.IsNullOrEmpty(settings.HotKeyModifiers) && !string.IsNullOrEmpty(settings.HotKey))
+                {
+                    _hotKeyHelper.Unregister();
+                    bool success = _hotKeyHelper.Register(
+                        settings.HotKeyModifiers, 
+                        settings.HotKey, 
+                        ToggleWindow);
+                    
+                    // ⚠️ 静默失败，不弹窗（避免启动时干扰）
+                    // 如果注册失败，用户在设置中点保存时会看到错误提示
+                }
+            }
+            catch (Exception ex)
+            {
+                // 静默捕获异常，不弹窗
+                System.Diagnostics.Debug.WriteLine($"热键注册失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 切换窗口显示/隐藏
+        /// </summary>
+        private void ToggleWindow()
+        {
+            // ⭐ 如果设置窗口打开，不触发隐藏（避免设置窗口闪退）
+            foreach (Window window in Application.Current.Windows)
+            {
+                if (window is SettingsWindow && window.IsActive)
+                {
+                    System.Diagnostics.Debug.WriteLine("设置窗口打开中，忽略快捷键触发");
+                    return; // 设置窗口打开时，不响应快捷键
+                }
+            }
+            
+            if (IsVisible && WindowState != WindowState.Minimized)
+            {
+                HideWindow();
+            }
+            else
+            {
+                ShowWindow();
+            }
+        }
+
+        /// <summary>
+        /// 显示窗口
+        /// </summary>
+        private void ShowWindow()
+        {
+            Show();
+            WindowState = WindowState.Normal;
+            Activate();
+            // ⭐ 托盘图标始终保持显示（不隐藏）
+            // _notifyIcon.Visible = false; // ❌ 删除这行，保持托盘图标一直显示
+        }
+
+        /// <summary>
+        /// 隐藏窗口到托盘
+        /// </summary>
+        private void HideWindow()
+        {
+            // ⭐ 先检查托盘图标是否可用
+            if (_notifyIcon == null || !_notifyIcon.Visible)
+            {
+                var result = MessageBox.Show(
+                    "托盘图标未就绪！\n\n" +
+                    "隐藏窗口可能导致程序无法恢复。\n\n" +
+                    "是否仍要隐藏窗口？",
+                    "警告",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (result == MessageBoxResult.No)
+                {
+                    return; // 取消隐藏
+                }
+            }
+
+            var settings = _viewModel?.AppData?.TraySettings;
+            
+            // 显示提示（如果需要）
+            if (settings != null && settings.ShowTrayTip)
+            {
+                var hotKeyText = !string.IsNullOrEmpty(settings.HotKeyModifiers) && !string.IsNullOrEmpty(settings.HotKey)
+                    ? $"{settings.HotKeyModifiers}+{settings.HotKey}"
+                    : "未设置";
+                var dialog = new TrayTipDialog(hotKeyText);
+                
+                if (dialog.ShowDialog() == true && dialog.DontShowAgain)
+                {
+                    settings.ShowTrayTip = false;
+                    _viewModel.SaveData();
+                }
+            }
+            
+            // ⭐ 确保托盘图标可见
+            if (_notifyIcon != null)
+            {
+                _notifyIcon.Visible = true;
+            }
+            
+            // 隐藏窗口
+            Hide();
+            
+            // 显示托盘提示
+            if (_notifyIcon != null)
+            {
+                try
+                {
+                    _notifyIcon.ShowBalloonTip(
+                        3000,
+                        "AI 调用平台已隐藏",
+                        "程序在后台运行中。双击托盘图标或按快捷键可恢复窗口。",
+                        System.Windows.Forms.ToolTipIcon.Info);
+                }
+                catch
+                {
+                    // 气泡提示失败不影响功能
+                }
+            }
+        }
+
+        /// <summary>
+        /// 窗口状态变化
+        /// </summary>
+        private void MainWindow_StateChanged(object sender, EventArgs e)
+        {
+            var settings = _viewModel?.AppData?.TraySettings;
+            
+            if (WindowState == WindowState.Minimized && settings != null && settings.MinimizeToTray)
+            {
+                HideWindow();
+            }
+        }
+
+        /// <summary>
+        /// 窗口关闭
+        /// </summary>
+        private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (!_isReallyClosing)
+            {
+                var settings = _viewModel?.AppData?.TraySettings;
+                if (settings != null && settings.MinimizeToTray)
+                {
+                    e.Cancel = true;
+                    HideWindow();
+                    return;
+                }
+            }
+            
+            // 清理资源
+            _hotKeyHelper?.Unregister();
+            _notifyIcon?.Dispose();
+            
+            // 取消订阅系统主题变化事件
+            Helpers.ThemeManager.SystemThemeChanged -= OnSystemThemeChanged;
+            Helpers.ThemeManager.StopMonitoringSystemTheme();
+        }
+
+        #endregion
+
+        #region 可编辑ComboBox处理
+
+        /// <summary>
+        /// 可编辑文本框获得焦点时打开下拉列表
+        /// </summary>
+        private void EditableTextBox_GotFocus(object sender, RoutedEventArgs e)
+        {
+            var textBox = sender as TextBox;
+            if (textBox != null)
+            {
+                // 查找父级ComboBox
+                var comboBox = FindParent<ComboBox>(textBox);
+                if (comboBox != null && !comboBox.IsDropDownOpen)
+                {
+                    comboBox.IsDropDownOpen = true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 查找父级控件
+        /// </summary>
+        private T FindParent<T>(DependencyObject child) where T : DependencyObject
+        {
+            var parent = System.Windows.Media.VisualTreeHelper.GetParent(child);
+            if (parent == null) return null;
+            
+            if (parent is T typedParent)
+                return typedParent;
+            else
+                return FindParent<T>(parent);
+        }
+
+        #endregion
+
+        #region 窗口控制功能
+
+        /// <summary>
+        /// 标题栏拖动窗口
+        /// </summary>
+        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+            {
+                // 双击标题栏切换最大化/还原
+                MaximizeWindow_Click(null, null);
+            }
+            else
+            {
+                // 单击拖动窗口
+                if (WindowState == WindowState.Maximized)
+                {
+                    // 如果是最大化状态，还原后调整位置
+                    var point = PointToScreen(e.GetPosition(this));
+                    WindowState = WindowState.Normal;
+                    Left = point.X - (RestoreBounds.Width / 2);
+                    Top = point.Y - 20;
+                }
+                DragMove();
+            }
+        }
+
+        /// <summary>
+        /// 最小化窗口
+        /// </summary>
+        private void MinimizeWindow_Click(object sender, RoutedEventArgs e)
+        {
+            var settings = _viewModel?.AppData?.TraySettings;
+            
+            // 如果启用了托盘功能且托盘图标可用，隐藏到托盘
+            if (settings != null && settings.MinimizeToTray && _notifyIcon != null && _notifyIcon.Visible)
+            {
+                HideWindow();
+            }
+            else
+            {
+                // 否则最小化到任务栏
+                WindowState = WindowState.Minimized;
+            }
+        }
+
+        /// <summary>
+        /// 最大化/还原窗口
+        /// </summary>
+        private void MaximizeWindow_Click(object sender, RoutedEventArgs e)
+        {
+            if (WindowState == WindowState.Maximized)
+            {
+                WindowState = WindowState.Normal;
+            }
+            else
+            {
+                WindowState = WindowState.Maximized;
+            }
+            UpdateMaximizeButton();
+        }
+
+        /// <summary>
+        /// 更新最大化按钮图标
+        /// </summary>
+        private void UpdateMaximizeButton()
+        {
+            if (MaximizeIcon != null)
+            {
+                MaximizeIcon.Text = WindowState == WindowState.Maximized ? "❐" : "□";
+                MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "还原" : "最大化";
+            }
+        }
+
+        /// <summary>
+        /// 关闭窗口
+        /// </summary>
+        private void CloseWindow_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        #endregion
+    }
+}
