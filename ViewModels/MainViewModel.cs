@@ -792,6 +792,7 @@ namespace AiCallPlatform.ViewModels
         {
             if (CurrentApiConfig == null || string.IsNullOrEmpty(CurrentApiConfig.Model))
             {
+                CurrentModelPriceDisplay = "";
                 CurrentModelPriceVisibility = System.Windows.Visibility.Collapsed;
                 return;
             }
@@ -802,11 +803,13 @@ namespace AiCallPlatform.ViewModels
 
             if (modelInfo != null)
             {
-                CurrentModelPriceDisplay = $"💰 输入:${modelInfo.InputPrice:F2} 输出:${modelInfo.OutputPrice:F2}/M tokens";
+                // 💎 精致简洁的价格显示（一体化小提示）
+                CurrentModelPriceDisplay = $"💰 ${modelInfo.InputPrice:F2} / ${modelInfo.OutputPrice:F2} 每百万tokens";
                 CurrentModelPriceVisibility = System.Windows.Visibility.Visible;
             }
             else
             {
+                CurrentModelPriceDisplay = "";
                 CurrentModelPriceVisibility = System.Windows.Visibility.Collapsed;
             }
         }
@@ -969,7 +972,7 @@ namespace AiCallPlatform.ViewModels
         }
 
         /// <summary>
-        /// 格式化费用显示（智能选择小数位数）
+        /// 格式化费用显示（智能选择小数位数，避免科学计数法）
         /// </summary>
         private string FormatCost(decimal cost)
         {
@@ -983,15 +986,15 @@ namespace AiCallPlatform.ViewModels
                 // 1分到1美元之间，显示4位小数
                 return $"${cost:F4}";
             }
-            else if (cost >= 0.0001m)
+            else if (cost >= 0.000001m)
             {
-                // 0.01分到1分之间，显示6位小数
-                return $"${cost:F6}";
+                // 0.000001 到 0.01 之间，显示8位小数
+                return $"${cost:F8}";
             }
             else if (cost > 0)
             {
-                // 小于0.01分，使用科学计数法
-                return $"${cost:E2}";
+                // 极小值，显示10位小数
+                return $"${cost:F10}";
             }
             else
             {
