@@ -848,9 +848,9 @@ namespace AiCallPlatform.ViewModels
                             {
                                 if (attachment.Type == ContentType.Image)
                                 {
-                                    // 根据OpenAI的规则，高分辨率图片（1024x1024）约765 tokens
-                                    // 这里使用保守估算：每张图片约765 tokens
-                                    tokenCount += 765;
+                                    // 使用OpenAI视觉规则估算图片token
+                                    // 假设标准图片尺寸为1024x1024，detail为high
+                                    tokenCount += TokenEstimatorService.EstimateImageTokens(1024, 1024, "high");
                                 }
                             }
                         }
@@ -873,59 +873,39 @@ namespace AiCallPlatform.ViewModels
 
             CurrentConversationCost = totalCost;
             
-            // 显示详细的 token 信息（用于调试）
-            if (CurrentConversation.TotalPromptTokens > 0 || CurrentConversation.TotalCompletionTokens > 0)
+            // 统一显示格式：横排展示token和计算过程
+            if (CurrentConversation.Messages.Count == 0)
             {
-                CurrentConversationCostDisplay = $"💵 本次对话费用：${totalCost:F6} " +
-                    $"(输入:{CurrentConversation.TotalPromptTokens}t 输出:{CurrentConversation.TotalCompletionTokens}t)";
+                // 空对话，不显示
+                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
+                return;
             }
-            else
-            {
-                CurrentConversationCostDisplay = $"💵 本次对话费用：${totalCost:F6}";
-            }
+            
+            // 计算各部分费用
+            decimal inputCost = (CurrentConversation.TotalPromptTokens / 1000000m) * modelInfo.InputPrice;
+            decimal outputCost = (CurrentConversation.TotalCompletionTokens / 1000000m) * modelInfo.OutputPrice;
+            
+            // 精致横排显示：使用更简洁的格式
+            CurrentConversationCostDisplay = 
+                $"输入 {CurrentConversation.TotalPromptTokens:N0} tokens × ${modelInfo.InputPrice:F2}/M = ${inputCost:F6}  ·  " +
+                $"输出 {CurrentConversation.TotalCompletionTokens:N0} tokens × ${modelInfo.OutputPrice:F2}/M = ${outputCost:F6}  ·  " +
+                $"总计 ${totalCost:F6}";
             
             CurrentConversationCostVisibility = System.Windows.Visibility.Visible;
         }
 
         /// <summary>
         /// 估算文本的token数量
-        /// 简单估算：1个中文字符约1.5个token，1个英文单词约1.3个token
-        /// 注意：图片的token需要在调用方单独计算（约765 tokens/图）
+        /// 使用TokenEstimatorService进行精确估算
         /// </summary>
         private int EstimateTokenCount(string text)
         {
             if (string.IsNullOrEmpty(text))
                 return 0;
 
-            int chineseCount = 0;
-            int englishWords = 0;
-            int otherChars = 0;
-
-            bool inWord = false;
-            foreach (char c in text)
-            {
-                if (c >= 0x4E00 && c <= 0x9FFF) // 中文字符范围
-                {
-                    chineseCount++;
-                    inWord = false;
-                }
-                else if (char.IsLetter(c))
-                {
-                    if (!inWord)
-                    {
-                        englishWords++;
-                        inWord = true;
-                    }
-                }
-                else
-                {
-                    inWord = false;
-                    otherChars++;
-                }
-            }
-
-            // 估算公式：中文字符*1.5 + 英文单词*1.3 + 其他字符*0.5
-            return (int)(chineseCount * 1.5 + englishWords * 1.3 + otherChars * 0.5);
+            // 使用当前模型名称进行精确估算
+            string modelName = CurrentApiConfig?.Model ?? "gpt-4o";
+            return TokenEstimatorService.EstimateTextTokens(text, modelName);
         }
     }
 }

@@ -12,7 +12,11 @@
         AllowsTransparency="True"
         WindowStyle="None"
         ResizeMode="NoResize"
-        MinWidth="800" MinHeight="500">
+        MinWidth="800" MinHeight="500"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
 
     <Window.Resources>
         <conv:MessageRoleToAlignmentConverter x:Key="RoleToAlignmentConverter"/>
@@ -593,62 +597,34 @@
                             FontSize="14"
                             Margin="0,0,0,10"/>
                     
-                    <Grid Grid.Row="1" Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        
-                        <!-- 多选按钮（左侧） -->
-                        <Button Grid.Column="0"
-                                x:Name="SelectModeButton"
-                                Content="🔲"
-                                Click="SelectMode_Click"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                Width="50"
-                                Height="36"
-                                FontSize="18"
-                                Margin="0,0,8,0"
-                                ToolTip="多选模式"
-                                VerticalAlignment="Center"/>
-                        
-                        <!-- 导出对话按钮（右侧） -->
-                        <Button Grid.Column="1"
-                                Content="📥 导出"
-                                Click="ExportConversation_Click"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                HorizontalAlignment="Stretch"
-                                Height="36"
-                                FontSize="13"/>
-                    </Grid>
+                    <!-- 导出对话按钮 -->
+                    <Button Grid.Row="1"
+                            Content="📥 导出"
+                            Click="ExportConversation_Click"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Height="36"
+                            FontSize="13"
+                            Margin="0,0,0,10"
+                            ToolTip="导出选中的对话（支持 Ctrl/Shift 多选）"/>
 
                     <ListBox x:Name="ConversationListBox"
                             Grid.Row="2"
                             ItemsSource="{Binding Conversations}"
                             SelectedItem="{Binding CurrentConversation}"
+                            SelectionMode="Extended"
                             BorderThickness="0"
                             Background="{DynamicResource SidebarBackgroundBrush}"
                             ItemContainerStyle="{StaticResource ListItemStyle}"
-                            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                            SelectionChanged="ConversationListBox_SelectionChanged">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Grid MouseLeftButtonDown="ConversationItem_MouseLeftButtonDown">
+                                <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    
-                                    <!-- 多选模式下的视觉提示 -->
-                                    <Grid.Style>
-                                        <Style TargetType="Grid">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding DataContext.IsSelectMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                                    <Setter Property="Cursor" Value="Hand"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Grid.Style>
 
                                     <!-- 右键菜单 -->
                                     <Grid.ContextMenu>
@@ -663,26 +639,7 @@
                                         </ContextMenu>
                                     </Grid.ContextMenu>
 
-                                    <!-- 多选CheckBox -->
-                                    <CheckBox Grid.Column="0"
-                                             x:Name="ConversationCheckBox"
-                                             IsChecked="{Binding IsSelected}"
-                                             VerticalAlignment="Center"
-                                             Margin="0,0,8,0"
-                                             IsHitTestVisible="False">
-                                        <CheckBox.Style>
-                                            <Style TargetType="CheckBox">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding DataContext.IsSelectMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </CheckBox.Style>
-                                    </CheckBox>
-
-                                    <StackPanel Grid.Column="1">
+                                    <StackPanel Grid.Column="0">
                                         <TextBlock Text="{Binding Title}" 
                                                   FontSize="14" 
                                                   FontWeight="SemiBold"
@@ -694,7 +651,7 @@
                                                   Margin="0,3,0,0"/>
                                     </StackPanel>
 
-                                    <Button Grid.Column="2"
+                                    <Button Grid.Column="1"
                                            x:Name="DeleteButton"
                                            Content="×"
                                            Command="{Binding DataContext.DeleteConversationCommand, 
@@ -797,25 +754,57 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- 折叠按钮 -->
+                    <!-- 折叠按钮 - 主题自适应版 -->
                     <Button Grid.Column="0"
                             x:Name="ToggleSidebarButton"
                             Click="ToggleSidebar_Click"
-                            Width="36" Height="36"
-                            Style="{StaticResource IconButtonStyle}"
+                            Width="32" Height="32"
                             ToolTip="显示/隐藏侧边栏"
-                            Margin="0,0,12,0">
-                        <TextBlock Text="☰" FontSize="20" FontWeight="Bold"/>
+                            Margin="0,0,12,0"
+                            Cursor="Hand"
+                            Background="Transparent"
+                            BorderThickness="0">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="border"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="6">
+                                    <TextBlock x:Name="icon"
+                                               Text="☰" 
+                                               FontSize="16" 
+                                               FontWeight="Normal"
+                                               Foreground="{DynamicResource TextBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               TextOptions.TextFormattingMode="Display"
+                                               TextOptions.TextRenderingMode="ClearType"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="border" Property="Background" Value="{DynamicResource ListItemSelectedBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
                     </Button>
 
                     <!-- 模型选择 -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="当前模型：" 
                                        FontSize="13" 
-                                   FontWeight="Bold"
+                                   FontWeight="SemiBold"
+                                   FontFamily="Segoe UI, Microsoft YaHei UI"
                                    Foreground="{DynamicResource TextBrush}"
                                        VerticalAlignment="Center"
-                                       Margin="0,0,8,0"/>
+                                       Margin="0,0,8,0"
+                                       TextOptions.TextFormattingMode="Display"
+                                       TextOptions.TextRenderingMode="ClearType"/>
                             <ComboBox ItemsSource="{Binding ApiConfigs}"
                                       SelectedItem="{Binding CurrentApiConfig}"
                                       DisplayMemberPath="Name"
@@ -823,29 +812,39 @@
                                       Height="34"
                                       Padding="10,6"
                                       FontSize="13"
-                                  FontWeight="SemiBold"
+                                  FontWeight="Normal"
+                                  FontFamily="Segoe UI, Microsoft YaHei UI"
                                   BorderThickness="1"
                                   BorderBrush="{DynamicResource ComboBoxBorderBrush}"
                                   Background="{DynamicResource InputBackgroundBrush}"
                                   Foreground="{DynamicResource TextBrush}"
-                                      VerticalAlignment="Center"/>
+                                      VerticalAlignment="Center"
+                                      TextOptions.TextFormattingMode="Display"
+                                      TextOptions.TextRenderingMode="ClearType"/>
                         </StackPanel>
                     
-                        <!-- 价格显示 -->
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0">
-                        <TextBlock x:Name="CurrentModelPrice"
-                                   Text="{Binding CurrentModelPriceDisplay}"
-                                   FontSize="11"
-                                   Foreground="#2196F3"
-                                   Visibility="{Binding CurrentModelPriceVisibility}"/>
+                        <!-- 费用显示 - 精致美化版 -->
+                    <Border Grid.Column="2" 
+                            VerticalAlignment="Center" 
+                            Margin="20,0,0,0"
+                            Background="{DynamicResource ContentBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,7"
+                            Visibility="{Binding CurrentConversationCostVisibility}">
                         <TextBlock x:Name="CurrentConversationCost"
                                    Text="{Binding CurrentConversationCostDisplay}"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Foreground="#FF5722"
-                                   Margin="0,4,0,0"
-                                   Visibility="{Binding CurrentConversationCostVisibility}"/>
-                    </StackPanel>
+                                   FontSize="11.5"
+                                   FontFamily="Segoe UI, Microsoft YaHei UI"
+                                   Foreground="{DynamicResource TextBrush}"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="900"
+                                   LineHeight="16"
+                                   TextOptions.TextFormattingMode="Display"
+                                   TextOptions.TextRenderingMode="ClearType"
+                                   Opacity="0.9"/>
+                    </Border>
                 </Grid>
             </Border>
 

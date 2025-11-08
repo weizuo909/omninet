@@ -516,64 +516,13 @@ namespace AiCallPlatform
         #region 多选导出功能
 
         /// <summary>
-        /// 切换多选模式
+        /// 对话列表选择变化事件
         /// </summary>
-        private void SelectMode_Click(object sender, RoutedEventArgs e)
+        private void ConversationListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            _viewModel.IsSelectMode = !_viewModel.IsSelectMode;
-            
-            // 更新按钮外观
-            if (_viewModel.IsSelectMode)
-            {
-                SelectModeButton.Content = "✓";
-                SelectModeButton.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // 绿色
-                SelectModeButton.Foreground = new SolidColorBrush(Colors.White);
-                SelectModeButton.FontWeight = FontWeights.Bold;
-                SelectModeButton.ToolTip = "退出多选 (绿色=已启用)";
-            }
-            else
-            {
-                SelectModeButton.Content = "🔲";
-                SelectModeButton.Background = (SolidColorBrush)FindResource("InputBackgroundBrush");
-                SelectModeButton.Foreground = (SolidColorBrush)FindResource("TextBrush");
-                SelectModeButton.FontWeight = FontWeights.Normal;
-                SelectModeButton.ToolTip = "进入多选模式";
-                
-                // 取消所有选择
-                foreach (var conv in _viewModel.Conversations)
-                {
-                    conv.IsSelected = false;
-                }
-            }
+            // ListBox 的 Extended 模式自动支持 Ctrl 和 Shift 多选
+            // 这里可以添加额外的逻辑，比如更新选中数量显示等
         }
-        
-        /// <summary>
-        /// 对话项点击事件 - 在多选模式下切换选中状态
-        /// </summary>
-        private void ConversationItem_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            if (!_viewModel.IsSelectMode) return;
-            
-            // 检查点击源是否为删除按钮或其子元素
-            var originalSource = e.OriginalSource as DependencyObject;
-            while (originalSource != null)
-            {
-                if (originalSource is Button button && button.Name == "DeleteButton")
-                {
-                    // 点击的是删除按钮，不处理选中切换
-                    return;
-                }
-                originalSource = VisualTreeHelper.GetParent(originalSource);
-            }
-            
-            var grid = sender as Grid;
-            if (grid?.DataContext is Conversation conversation)
-            {
-                conversation.IsSelected = !conversation.IsSelected;
-                e.Handled = true; // 阻止事件冒泡，避免触发ListBox的选中事件
-            }
-        }
-
 
         #endregion
 
@@ -691,25 +640,45 @@ namespace AiCallPlatform
             // 获取要导出的对话列表
             var conversationsToExport = new System.Collections.Generic.List<Conversation>();
             
-            if (_viewModel.IsSelectMode)
+            // 获取 ListBox 中选中的项
+            if (ConversationListBox.SelectedItems.Count > 0)
             {
-                // 多选模式：导出选中的对话
-                conversationsToExport = _viewModel.Conversations.Where(c => c.IsSelected).ToList();
+                // 多选：导出所有选中的对话
+                foreach (var item in ConversationListBox.SelectedItems)
+                {
+                    if (item is Conversation conv && conv.Messages.Count > 0)
+                    {
+                        conversationsToExport.Add(conv);
+                    }
+                }
+                
                 if (conversationsToExport.Count == 0)
                 {
-                    MessageBox.Show("请先选择要导出的对话", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("选中的对话为空，无法导出", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                
+                // 显示选中数量提示
+                string countInfo = conversationsToExport.Count == 1 
+                    ? "1 个对话" 
+                    : $"{conversationsToExport.Count} 个对话";
+                var confirmResult = MessageBox.Show(
+                    $"即将导出 {countInfo}，是否继续？", 
+                    "确认导出", 
+                    MessageBoxButton.YesNo, 
+                    MessageBoxImage.Question);
+                
+                if (confirmResult != MessageBoxResult.Yes)
+                {
                     return;
                 }
             }
             else
             {
-                // 单选模式：导出当前对话
-                if (_viewModel.CurrentConversation == null || _viewModel.CurrentConversation.Messages.Count == 0)
-                {
-                    MessageBox.Show("当前对话为空，无法导出", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                    return;
-                }
-                conversationsToExport.Add(_viewModel.CurrentConversation);
+                // 没有选中：提示用户
+                MessageBox.Show("请先选择要导出的对话\n\n提示：\n• 单击选择一个对话\n• 按住 Ctrl 点击可多选\n• 按住 Shift 点击可连续选择", 
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
             }
 
             // 显示导出选项对话框

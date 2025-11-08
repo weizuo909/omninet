@@ -8,7 +8,11 @@
         AllowsTransparency="True"
         WindowStyle="None"
         ResizeMode="NoResize"
-        MinWidth="700" MinHeight="500">
+        MinWidth="700" MinHeight="500"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
 
     <Window.Resources>
         <!-- 美化滚动条样式 -->
