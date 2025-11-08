@@ -270,43 +270,37 @@
         </Style>
     </Window.Resources>
 
-    <!-- 调整大小的边框容器 -->
-    <Grid>
-        <!-- 调整大小的边框 (8个方向) -->
-        <!-- 上边 -->
-        <Rectangle Fill="Transparent" Height="5" VerticalAlignment="Top" Cursor="SizeNS" 
-                   MouseLeftButtonDown="ResizeWindow" Tag="Top"/>
-        <!-- 下边 -->
-        <Rectangle Fill="Transparent" Height="5" VerticalAlignment="Bottom" Cursor="SizeNS" 
-                   MouseLeftButtonDown="ResizeWindow" Tag="Bottom"/>
-        <!-- 左边 -->
-        <Rectangle Fill="Transparent" Width="5" HorizontalAlignment="Left" Cursor="SizeWE" 
-                   MouseLeftButtonDown="ResizeWindow" Tag="Left"/>
-        <!-- 右边 -->
-        <Rectangle Fill="Transparent" Width="5" HorizontalAlignment="Right" Cursor="SizeWE" 
-                   MouseLeftButtonDown="ResizeWindow" Tag="Right"/>
-        <!-- 左上角 -->
-        <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" 
-                   Cursor="SizeNWSE" MouseLeftButtonDown="ResizeWindow" Tag="TopLeft"/>
-        <!-- 右上角 -->
-        <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" 
-                   Cursor="SizeNESW" MouseLeftButtonDown="ResizeWindow" Tag="TopRight"/>
-        <!-- 左下角 -->
-        <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" 
-                   Cursor="SizeNESW" MouseLeftButtonDown="ResizeWindow" Tag="BottomLeft"/>
-        <!-- 右下角 -->
-        <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" 
-                   Cursor="SizeNWSE" MouseLeftButtonDown="ResizeWindow" Tag="BottomRight"/>
-        
-        <!-- 主容器 - 带圆角和阴影 -->
-        <Border Background="{DynamicResource WindowBackgroundBrush}"
-                CornerRadius="12"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource BorderBrush}"
-                Margin="5">
-            <Border.Effect>
-                <DropShadowEffect Color="Black" BlurRadius="20" ShadowDepth="0" Opacity="0.3"/>
-            </Border.Effect>
+    <!-- 主容器 - 带圆角边框 -->
+    <Border Background="{DynamicResource WindowBackgroundBrush}"
+            CornerRadius="12"
+            BorderThickness="1"
+            BorderBrush="{DynamicResource BorderBrush}">
+        <Grid>
+            <!-- 调整大小的边框 (8个方向) - 放在内部 -->
+            <!-- 上边 -->
+            <Rectangle Fill="Transparent" Height="5" VerticalAlignment="Top" Cursor="SizeNS" 
+                       MouseLeftButtonDown="ResizeWindow" Tag="Top" Panel.ZIndex="999"/>
+            <!-- 下边 -->
+            <Rectangle Fill="Transparent" Height="5" VerticalAlignment="Bottom" Cursor="SizeNS" 
+                       MouseLeftButtonDown="ResizeWindow" Tag="Bottom" Panel.ZIndex="999"/>
+            <!-- 左边 -->
+            <Rectangle Fill="Transparent" Width="5" HorizontalAlignment="Left" Cursor="SizeWE" 
+                       MouseLeftButtonDown="ResizeWindow" Tag="Left" Panel.ZIndex="999"/>
+            <!-- 右边 -->
+            <Rectangle Fill="Transparent" Width="5" HorizontalAlignment="Right" Cursor="SizeWE" 
+                       MouseLeftButtonDown="ResizeWindow" Tag="Right" Panel.ZIndex="999"/>
+            <!-- 左上角 -->
+            <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" 
+                       Cursor="SizeNWSE" MouseLeftButtonDown="ResizeWindow" Tag="TopLeft" Panel.ZIndex="999"/>
+            <!-- 右上角 -->
+            <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" 
+                       Cursor="SizeNESW" MouseLeftButtonDown="ResizeWindow" Tag="TopRight" Panel.ZIndex="999"/>
+            <!-- 左下角 -->
+            <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" 
+                       Cursor="SizeNESW" MouseLeftButtonDown="ResizeWindow" Tag="BottomLeft" Panel.ZIndex="999"/>
+            <!-- 右下角 -->
+            <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" 
+                       Cursor="SizeNWSE" MouseLeftButtonDown="ResizeWindow" Tag="BottomRight" Panel.ZIndex="999"/>
             
             <Grid>
             <Grid.RowDefinitions>
@@ -670,7 +664,7 @@
                    HorizontalAlignment="Right"/>
         </Border>
             </Grid>
-        </Border>
-    </Grid>
+        </Grid>
+    </Border>
 </Window>
 
