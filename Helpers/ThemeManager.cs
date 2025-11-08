@@ -92,6 +92,11 @@ namespace AiCallPlatform.Helpers
                 resources["ListItemSelectedBrush"] = new SolidColorBrush(Color.FromRgb(25, 118, 210));      // 选中：蓝色
                 resources["MessageTextBrush"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));          // 消息文本：纯白
                 resources["AccentTextBrush"] = new SolidColorBrush(Color.FromRgb(255, 193, 7));             // 强调文本：金黄色
+                
+                // 滚动条颜色 - 暗夜模式
+                resources["ScrollBarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(30, 30, 30));     // 滚动条背景：深灰
+                resources["ScrollBarThumbBrush"] = new SolidColorBrush(Color.FromRgb(80, 80, 80));          // 滚动条滑块：中灰
+                resources["ScrollBarThumbHoverBrush"] = new SolidColorBrush(Color.FromRgb(100, 100, 100));  // 滚动条滑块悬停：浅灰
             }
             else
             {
@@ -110,6 +115,11 @@ namespace AiCallPlatform.Helpers
                 resources["ListItemSelectedBrush"] = new SolidColorBrush(Color.FromRgb(227, 242, 253));     // 选中：浅蓝
                 resources["MessageTextBrush"] = new SolidColorBrush(Color.FromRgb(51, 51, 51));             // 消息文本：深灰黑
                 resources["AccentTextBrush"] = new SolidColorBrush(Color.FromRgb(102, 102, 102));           // 强调文本：中灰
+                
+                // 滚动条颜色 - 明亮模式
+                resources["ScrollBarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(250, 250, 250));  // 滚动条背景：极浅灰
+                resources["ScrollBarThumbBrush"] = new SolidColorBrush(Color.FromRgb(200, 200, 200));       // 滚动条滑块：浅灰
+                resources["ScrollBarThumbHoverBrush"] = new SolidColorBrush(Color.FromRgb(170, 170, 170));  // 滚动条滑块悬停：中灰
             }
 
             // 强制刷新所有打开的窗口
