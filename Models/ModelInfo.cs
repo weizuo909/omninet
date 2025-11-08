@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AiCallPlatform.Models
 {
@@ -128,6 +129,14 @@ namespace AiCallPlatform.Models
                 "TTS",
                 "Audio"
             };
+        }
+
+        /// <summary>
+        /// 根据模型名称获取模型信息
+        /// </summary>
+        public static ModelInfo GetModelInfo(string modelName)
+        {
+            return GetAllModels().FirstOrDefault(m => m.Name == modelName);
         }
     }
 }

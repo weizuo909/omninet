@@ -13,11 +13,6 @@ namespace AiCallPlatform.Models
         
         // 托盘和快捷键设置
         public TraySettings TraySettings { get; set; }
-        
-        /// <summary>
-        /// 全局累计费用（美元）- 所有对话的总花费
-        /// </summary>
-        public decimal TotalCumulativeCost { get; set; }
 
         public AppData()
         {
@@ -25,7 +20,6 @@ namespace AiCallPlatform.Models
             Conversations = new List<Conversation>();
             Groups = new List<ConversationGroup>();
             TraySettings = new TraySettings();
-            TotalCumulativeCost = 0m;
         }
     }
 

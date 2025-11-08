@@ -811,7 +811,7 @@
                             Height="36"
                             Background="{DynamicResource InputBackgroundBrush}"
                             BorderBrush="{DynamicResource ComboBoxBorderBrush}"
-                            BorderThickness="1.5"
+                            BorderThickness="1"
                             CornerRadius="8"
                             VerticalAlignment="Center">
                         <Grid>
@@ -869,7 +869,7 @@
                                 Height="36"
                                 Background="{DynamicResource InputBackgroundBrush}"
                                 BorderBrush="#4CAF50"
-                                BorderThickness="1.5"
+                                BorderThickness="1"
                                 CornerRadius="8"
                                 Padding="14,6"
                                 Visibility="{Binding CurrentConversationCostVisibility}">
@@ -884,28 +884,27 @@
                             </Viewbox>
                         </Border>
                         
-                        <!-- 全局累计费用卡片 -->
+                        <!-- 当前对话列表总费用（人民币） -->
                         <Border Grid.Column="2"
                                 Height="36"
-                                MinWidth="160"
-                                MaxWidth="280"
+                                MinWidth="180"
                                 Background="Transparent"
                                 BorderBrush="#FF6B35"
-                                BorderThickness="2"
+                                BorderThickness="1"
                                 CornerRadius="8"
-                                Padding="16,6">
+                                Padding="18,6">
                             <Border.Effect>
                                 <DropShadowEffect Color="#FF6B35" BlurRadius="8" ShadowDepth="0" Opacity="0.35"/>
                             </Border.Effect>
                             <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding TotalCumulativeCostDisplay}"
-                                           FontSize="14"
-                                           FontWeight="Bold"
-                                           FontFamily="Segoe UI, Microsoft YaHei UI, SimHei"
+                                <TextBlock Text="{Binding CurrentGroupCostDisplayCNY}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           FontFamily="Consolas, Segoe UI, Microsoft YaHei UI"
                                            Foreground="#FF6B35"
                                            TextOptions.TextFormattingMode="Display"
                                            TextOptions.TextRenderingMode="ClearType"
-                                           ToolTip="自应用启动以来的累计花费"/>
+                                           ToolTip="当前分组所有对话的总花费（人民币）"/>
                             </Viewbox>
                         </Border>
                     </Grid>

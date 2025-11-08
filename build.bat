@@ -18,7 +18,7 @@ if exist obj (
 echo.
 
 echo [2/2] 编译项目...
-"C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe" AiCallPlatform.sln /t:Rebuild /p:Configuration=Release /v:minimal
+"C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" AiCallPlatform.sln /t:Rebuild /p:Configuration=Release /v:minimal
 
 if %errorlevel% equ 0 (
     echo.

@@ -138,21 +138,21 @@ namespace AiCallPlatform.ViewModels
             set => SetProperty(ref _currentConversationCostVisibility, value);
         }
 
-        // 全局累计费用
-        private decimal _totalCumulativeCost = 0m;
-        public decimal TotalCumulativeCost
+        // 当前分组总费用（人民币）
+        private decimal _currentGroupTotalCostUSD = 0m;
+        public decimal CurrentGroupTotalCostUSD
         {
-            get => _totalCumulativeCost;
+            get => _currentGroupTotalCostUSD;
             set
             {
-                if (SetProperty(ref _totalCumulativeCost, value))
+                if (SetProperty(ref _currentGroupTotalCostUSD, value))
                 {
-                    OnPropertyChanged(nameof(TotalCumulativeCostDisplay));
+                    OnPropertyChanged(nameof(CurrentGroupCostDisplayCNY));
                 }
             }
         }
 
-        public string TotalCumulativeCostDisplay => $"💰 总花费 {FormatCost(TotalCumulativeCost)}";
+        public string CurrentGroupCostDisplayCNY => ExchangeRateService.FormatAsCNYSync(CurrentGroupTotalCostUSD);
 
         // 临时附件列表（发送前暂存）
         private List<MessageAttachment> _pendingAttachments = new List<MessageAttachment>();
@@ -173,6 +173,8 @@ namespace AiCallPlatform.ViewModels
                 if (SetProperty(ref _selectedGroup, value))
                 {
                     LoadConversations();
+                    // 切换分组时重新计算总费用
+                    CalculateCurrentGroupTotalCost();
                 }
             }
         }
@@ -275,8 +277,8 @@ namespace AiCallPlatform.ViewModels
                 CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
                     ?? _appData.ApiConfigs.FirstOrDefault();
                 
-                // 加载全局累计费用
-                TotalCumulativeCost = _appData.TotalCumulativeCost;
+                // 初始化汇率服务
+                InitializeExchangeRate();
             }
             catch (Exception ex)
             {
@@ -436,19 +438,14 @@ namespace AiCallPlatform.ViewModels
                             (promptTokens / 1000000m) * modelInfo.InputPrice +
                             (completionTokens / 1000000m) * modelInfo.OutputPrice;
                         
-                        // 累加到全局费用
-                        TotalCumulativeCost += thisTurnCost;
-                        _appData.TotalCumulativeCost = TotalCumulativeCost;
-                        
-                        System.Diagnostics.Debug.WriteLine($"💰 本次对话费用: {FormatCost(thisTurnCost)}, 累计总费用: {FormatCost(TotalCumulativeCost)}");
-                        
-                        // 🔔 触发UI更新
-                        OnPropertyChanged(nameof(TotalCumulativeCost));
-                        OnPropertyChanged(nameof(TotalCumulativeCostDisplay));
+                        System.Diagnostics.Debug.WriteLine($"💰 本次对话费用: {FormatCost(thisTurnCost)}");
                     }
                     
                     // 重新计算对话费用（使用累计的真实 token 数据）
                     CalculateCurrentConversationCost();
+                    
+                    // 🔥 更新当前分组总费用
+                    CalculateCurrentGroupTotalCost();
                 });
 
                 // 更新对话标题（使用第一条用户消息）
@@ -729,6 +726,60 @@ namespace AiCallPlatform.ViewModels
             {
                 MessageBox.Show($"保存数据失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        /// <summary>
+        /// 初始化汇率服务
+        /// </summary>
+        private async void InitializeExchangeRate()
+        {
+            try
+            {
+                // 异步获取最新汇率
+                await ExchangeRateService.GetUSDToCNYRate();
+                
+                // 刷新显示
+                OnPropertyChanged(nameof(CurrentGroupCostDisplayCNY));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 初始化汇率失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 计算当前分组所有对话的总费用
+        /// </summary>
+        private void CalculateCurrentGroupTotalCost()
+        {
+            if (SelectedGroup == null)
+            {
+                CurrentGroupTotalCostUSD = 0m;
+                return;
+            }
+
+            decimal totalCost = 0m;
+
+            // 遍历当前分组的所有对话
+            foreach (var conversation in Conversations)
+            {
+                // 获取该对话使用的模型
+                var apiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.Id == conversation.ApiConfigId);
+                if (apiConfig == null) continue;
+
+                var modelInfo = ModelLibrary.GetModelInfo(apiConfig.Model);
+                if (modelInfo == null) continue;
+
+                // 计算该对话的费用
+                decimal conversationCost = 
+                    (conversation.TotalPromptTokens / 1000000m) * modelInfo.InputPrice +
+                    (conversation.TotalCompletionTokens / 1000000m) * modelInfo.OutputPrice;
+
+                totalCost += conversationCost;
+            }
+
+            CurrentGroupTotalCostUSD = totalCost;
+            System.Diagnostics.Debug.WriteLine($"💴 当前分组总费用: ${totalCost:F8} (约 {ExchangeRateService.FormatAsCNYSync(totalCost)})");
         }
 
         /// <summary>
