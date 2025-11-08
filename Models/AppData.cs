@@ -13,6 +13,12 @@ namespace AiCallPlatform.Models
         
         // 托盘和快捷键设置
         public TraySettings TraySettings { get; set; }
+        
+        // 用户个人信息配置
+        public UserProfile UserProfile { get; set; }
+        
+        // 快捷短语列表
+        public List<QuickPhrase> QuickPhrases { get; set; }
 
         public AppData()
         {
@@ -20,6 +26,8 @@ namespace AiCallPlatform.Models
             Conversations = new List<Conversation>();
             Groups = new List<ConversationGroup>();
             TraySettings = new TraySettings();
+            UserProfile = new UserProfile();
+            QuickPhrases = new List<QuickPhrase>();
         }
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -21,6 +22,7 @@ namespace AiCallPlatform.Views
     {
         private AppData _appData;
         private ApiConfig _currentConfig;
+        private QuickPhrase _currentPhrase;
         private List<ModelInfo> _allModels;
         private bool _isPasswordVisible = false;
 
@@ -40,13 +42,24 @@ namespace AiCallPlatform.Views
                 _allModels = new List<ModelInfo>();
             }
             
+            // 加载API配置列表
             ConfigListBox.ItemsSource = _appData.ApiConfigs;
-
             if (_appData.ApiConfigs.Count > 0)
             {
                 ConfigListBox.SelectedIndex = 0;
             }
+            
+            // 加载全局用户配置
+            LoadUserProfile();
+            
+            // 加载快捷短语列表
+            LoadQuickPhrases();
+            
+            // 加载图片库
+            LoadImageGallery();
         }
+
+        #region API配置管理
 
         private void LoadAllModels()
         {
@@ -59,7 +72,6 @@ namespace AiCallPlatform.Views
 
         private void CmbCategory_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            // 确保模型库已加载
             if (_allModels == null || _allModels.Count == 0)
                 return;
 
@@ -87,7 +99,6 @@ namespace AiCallPlatform.Views
 
         private void CmbModel_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            // 更新价格显示
             if (_allModels == null || _allModels.Count == 0)
                 return;
 
@@ -111,16 +122,6 @@ namespace AiCallPlatform.Views
             }
         }
 
-        private string ExtractModelName(string displayText)
-        {
-            // 从显示文本中提取真实模型名称
-            if (_allModels == null || _allModels.Count == 0)
-                return displayText;
-                
-            var model = _allModels.FirstOrDefault(m => m.DisplayName == displayText);
-            return model?.Name ?? displayText;
-        }
-
         private void ConfigListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (ConfigListBox.SelectedItem is ApiConfig config)
@@ -136,17 +137,14 @@ namespace AiCallPlatform.Views
             TxtName.Text = config.Name;
             CmbProvider.Text = config.Provider;
             
-            // 设置密钥到PasswordBox和TextBox
             PwdApiKey.Password = config.ApiKey;
             TxtApiKey.Text = config.ApiKey;
             
             TxtBaseUrl.Text = config.BaseUrl;
             
-            // 尝试找到匹配的模型并显示名称
             var modelInfo = _allModels?.FirstOrDefault(m => m.Name == config.Model);
             CmbModel.Text = modelInfo != null ? modelInfo.DisplayName : config.Model;
             
-            // 触发价格显示更新
             if (modelInfo != null)
             {
                 TxtInputPrice.Text = $"${modelInfo.InputPrice:F2}/M tokens";
@@ -167,13 +165,9 @@ namespace AiCallPlatform.Views
         {
             config.Name = TxtName.Text;
             config.Provider = CmbProvider.Text;
-            
-            // 从当前显示的控件获取密钥
             config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
-            
             config.BaseUrl = TxtBaseUrl.Text;
             
-            // 从显示名称中提取真实模型名称
             var displayText = CmbModel.Text;
             var modelInfo = _allModels?.FirstOrDefault(m => m.DisplayName == displayText);
             config.Model = modelInfo != null ? modelInfo.Name : displayText;
@@ -183,7 +177,6 @@ namespace AiCallPlatform.Views
 
             if (ChkIsDefault.IsChecked == true)
             {
-                // 取消其他配置的默认状态
                 foreach (var c in _appData.ApiConfigs)
                 {
                     c.IsDefault = false;
@@ -214,7 +207,7 @@ namespace AiCallPlatform.Views
                 return;
 
             if (string.IsNullOrWhiteSpace(TxtName.Text) ||
-                string.IsNullOrWhiteSpace(TxtApiKey.Text) ||
+                string.IsNullOrWhiteSpace((_isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password)) ||
                 string.IsNullOrWhiteSpace(TxtBaseUrl.Text) ||
                 string.IsNullOrWhiteSpace(CmbModel.Text))
             {
@@ -225,7 +218,6 @@ namespace AiCallPlatform.Views
             SaveConfigFromForm(_currentConfig);
             ConfigListBox.Items.Refresh();
             
-            // 保存数据
             var dataService = new Services.DataService();
             dataService.SaveData(_appData);
             
@@ -253,12 +245,17 @@ namespace AiCallPlatform.Views
                 {
                     ConfigPanel.IsEnabled = false;
                 }
+                
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
             }
         }
 
         private async void TestCurrentConfig_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(TxtApiKey.Text) ||
+            var apiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
+            
+            if (string.IsNullOrWhiteSpace(apiKey) ||
                 string.IsNullOrWhiteSpace(TxtBaseUrl.Text) ||
                 string.IsNullOrWhiteSpace(CmbModel.Text))
             {
@@ -274,9 +271,7 @@ namespace AiCallPlatform.Views
             try
             {
                 var baseUrl = TxtBaseUrl.Text.Trim();
-                var apiKey = TxtApiKey.Text.Trim();
                 
-                // 从显示名称中提取真实模型名称
                 var displayText = CmbModel.Text.Trim();
                 var modelInfo = _allModels?.FirstOrDefault(m => m.DisplayName == displayText);
                 var model = modelInfo != null ? modelInfo.Name : displayText;
@@ -356,7 +351,6 @@ namespace AiCallPlatform.Views
 
             if (_isPasswordVisible)
             {
-                // 显示密钥
                 TxtApiKey.Text = PwdApiKey.Password;
                 PwdApiKey.Visibility = Visibility.Collapsed;
                 TxtApiKey.Visibility = Visibility.Visible;
@@ -365,7 +359,6 @@ namespace AiCallPlatform.Views
             }
             else
             {
-                // 隐藏密钥
                 PwdApiKey.Password = TxtApiKey.Text;
                 TxtApiKey.Visibility = Visibility.Collapsed;
                 PwdApiKey.Visibility = Visibility.Visible;
@@ -374,18 +367,461 @@ namespace AiCallPlatform.Views
             }
         }
 
-        private void Close_Click(object sender, RoutedEventArgs e)
+        #endregion
+
+        #region 全局用户配置
+
+        private void LoadUserProfile()
         {
-            DialogResult = true;
-            Close();
+            var profile = _appData.UserProfile;
+            
+            ChkEnableUserProfile.IsChecked = profile.IsEnabled;
+            TxtUserName.Text = profile.Name ?? "";
+            TxtUserAge.Text = profile.Age?.ToString() ?? "";
+            TxtUserOccupation.Text = profile.Occupation ?? "";
+            TxtUserHobbies.Text = profile.Hobbies ?? "";
+            
+            var language = profile.PreferredLanguage ?? "中文";
+            foreach (ComboBoxItem item in CmbUserLanguage.Items)
+            {
+                if (item.Content.ToString() == language)
+                {
+                    item.IsSelected = true;
+                    break;
+                }
+            }
+            
+            UpdatePreview();
+            
+            ChkEnableUserProfile.Checked += (s, e) => UpdatePreview();
+            ChkEnableUserProfile.Unchecked += (s, e) => UpdatePreview();
+            TxtUserName.TextChanged += (s, e) => UpdatePreview();
+            TxtUserAge.TextChanged += (s, e) => UpdatePreview();
+            TxtUserOccupation.TextChanged += (s, e) => UpdatePreview();
+            TxtUserHobbies.TextChanged += (s, e) => UpdatePreview();
+            CmbUserLanguage.SelectionChanged += (s, e) => UpdatePreview();
         }
 
+        private void UpdatePreview()
+        {
+            var profile = new UserProfile
+            {
+                IsEnabled = ChkEnableUserProfile.IsChecked == true,
+                Name = TxtUserName.Text,
+                Age = int.TryParse(TxtUserAge.Text, out int age) ? age : (int?)null,
+                Occupation = TxtUserOccupation.Text,
+                Hobbies = TxtUserHobbies.Text,
+                PreferredLanguage = (CmbUserLanguage.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "中文"
+            };
+            
+            if (profile.IsEnabled)
+            {
+                TxtPreview.Text = profile.GenerateSystemPrompt();
+            }
+            else
+            {
+                TxtPreview.Text = "未启用全局配置，不会添加任何信息到对话中。";
+            }
+        }
 
-        #region 窗口控制功能
+        private void SaveGlobalConfig_Click(object sender, RoutedEventArgs e)
+        {
+            // 如果启用了全局配置，验证必填项
+            if (ChkEnableUserProfile.IsChecked == true)
+            {
+                if (string.IsNullOrWhiteSpace(TxtUserName.Text))
+                {
+                    MessageBox.Show("启用全局配置后，必须填写称呼/姓名！", "验证错误", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TxtUserName.Focus();
+                    return;
+                }
+                
+                if (string.IsNullOrWhiteSpace(TxtUserOccupation.Text))
+                {
+                    MessageBox.Show("启用全局配置后，必须填写职业！", "验证错误", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TxtUserOccupation.Focus();
+                    return;
+                }
+            }
+            
+            _appData.UserProfile.IsEnabled = ChkEnableUserProfile.IsChecked == true;
+            _appData.UserProfile.Name = TxtUserName.Text;
+            _appData.UserProfile.Age = int.TryParse(TxtUserAge.Text, out int age) ? age : (int?)null;
+            _appData.UserProfile.Occupation = TxtUserOccupation.Text;
+            _appData.UserProfile.Hobbies = TxtUserHobbies.Text;
+            _appData.UserProfile.PreferredLanguage = (CmbUserLanguage.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "中文";
+            
+            var dataService = new Services.DataService();
+            dataService.SaveData(_appData);
+            
+            MessageBox.Show("全局配置已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
 
+        #endregion
+
+        #region 快捷短语管理
+
+        private void LoadQuickPhrases()
+        {
+            QuickPhraseListBox.ItemsSource = _appData.QuickPhrases;
+            if (_appData.QuickPhrases.Count > 0)
+            {
+                QuickPhraseListBox.SelectedIndex = 0;
+            }
+        }
+
+        private void QuickPhraseListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (QuickPhraseListBox.SelectedItem is QuickPhrase phrase)
+            {
+                _currentPhrase = phrase;
+                LoadPhraseToForm(phrase);
+                QuickPhrasePanel.IsEnabled = true;
+            }
+        }
+
+        private void LoadPhraseToForm(QuickPhrase phrase)
+        {
+            TxtPhraseTitle.Text = phrase.Title;
+            CmbPhraseCategory.Text = phrase.Category;
+            TxtPhraseContent.Text = phrase.Content;
+            TxtPhraseStats.Text = $"使用次数：{phrase.UseCount}  |  创建于：{phrase.CreatedAt:yyyy-MM-dd}";
+        }
+
+        private void AddQuickPhrase_Click(object sender, RoutedEventArgs e)
+        {
+            var newPhrase = new QuickPhrase
+            {
+                Title = "新短语",
+                Category = "默认",
+                Content = ""
+            };
+
+            _appData.QuickPhrases.Add(newPhrase);
+            QuickPhraseListBox.Items.Refresh();
+            QuickPhraseListBox.SelectedItem = newPhrase;
+        }
+
+        private void SaveQuickPhrase_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPhrase == null)
+                return;
+
+            if (string.IsNullOrWhiteSpace(TxtPhraseTitle.Text) ||
+                string.IsNullOrWhiteSpace(TxtPhraseContent.Text))
+            {
+                MessageBox.Show("请填写标题和内容！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _currentPhrase.Title = TxtPhraseTitle.Text;
+            _currentPhrase.Category = CmbPhraseCategory.Text;
+            _currentPhrase.Content = TxtPhraseContent.Text;
+            
+            QuickPhraseListBox.Items.Refresh();
+            
+            var dataService = new Services.DataService();
+            dataService.SaveData(_appData);
+            
+            MessageBox.Show("快捷短语已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void DeleteQuickPhrase_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPhrase == null)
+                return;
+
+            var result = MessageBox.Show($"确定要删除短语 '{_currentPhrase.Title}' 吗？", 
+                "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                _appData.QuickPhrases.Remove(_currentPhrase);
+                QuickPhraseListBox.Items.Refresh();
+                
+                if (_appData.QuickPhrases.Count > 0)
+                {
+                    QuickPhraseListBox.SelectedIndex = 0;
+                }
+                else
+                {
+                    QuickPhrasePanel.IsEnabled = false;
+                }
+                
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+            }
+        }
+
+        #endregion
+
+        #region 图片库管理
+
+        private void LoadImageGallery()
+        {
+            try
+            {
+                var dataService = new Services.DataService();
+                var attachmentFolder = dataService.GetAttachmentFolder();
+                
+                if (!Directory.Exists(attachmentFolder))
+                {
+                    Directory.CreateDirectory(attachmentFolder);
+                }
+
+                var imageFiles = Directory.GetFiles(attachmentFolder, "*.*")
+                    .Where(f => f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                               f.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                               f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                               f.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                    .Select(f => new { 
+                        FilePath = f,
+                        // 使用BitmapImage并设置缓存选项来避免文件锁定
+                        ImageSource = CreateBitmapImage(f)
+                    })
+                    .ToList();
+
+                ImageGallery.ItemsSource = imageFiles;
+
+                // 计算总大小
+                long totalSize = 0;
+                foreach (var file in imageFiles)
+                {
+                    totalSize += new FileInfo(file.FilePath).Length;
+                }
+
+                TxtImageStats.Text = $"共 {imageFiles.Count} 张图片，占用空间：{FormatFileSize(totalSize)}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"加载图片库失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        
         /// <summary>
-        /// 标题栏拖动窗口
+        /// 创建不锁定文件的BitmapImage
         /// </summary>
+        private System.Windows.Media.Imaging.BitmapImage CreateBitmapImage(string filePath)
+        {
+            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bitmap.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache;
+            bitmap.UriSource = new Uri(filePath);
+            bitmap.EndInit();
+            bitmap.Freeze(); // 冻结以释放文件句柄
+            return bitmap;
+        }
+
+        private void ViewImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.Tag is string filePath)
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = filePath,
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"无法打开图片：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void DeleteImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.Tag is string filePath)
+            {
+                var result = MessageBox.Show("确定要删除这张图片吗？\n\n注意：如果图片正在被对话引用，删除可能失败。", 
+                    "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    try
+                    {
+                        // 先清空图片库显示，释放图片文件占用
+                        ImageGallery.ItemsSource = null;
+                        
+                        // 强制垃圾回收，释放图片资源
+                        GC.Collect();
+                        GC.WaitForPendingFinalizers();
+                        GC.Collect();
+                        
+                        // 尝试删除文件
+                        if (File.Exists(filePath))
+                        {
+                            // 检查是否被对话引用
+                            bool isUsed = false;
+                            foreach (var conversation in _appData.Conversations)
+                            {
+                                foreach (var message in conversation.Messages)
+                                {
+                                    if (message.Attachments != null)
+                                    {
+                                        if (message.Attachments.Any(a => a.FilePath == filePath))
+                                        {
+                                            isUsed = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (isUsed) break;
+                            }
+                            
+                            if (isUsed)
+                            {
+                                var confirm = MessageBox.Show(
+                                    "此图片正在被对话使用中！\n\n删除后，相关对话中将无法显示此图片。\n是否仍要删除？",
+                                    "警告",
+                                    MessageBoxButton.YesNo,
+                                    MessageBoxImage.Warning);
+                                
+                                if (confirm != MessageBoxResult.Yes)
+                                {
+                                    LoadImageGallery();
+                                    return;
+                                }
+                                
+                                // 从所有对话中移除此图片引用
+                                foreach (var conversation in _appData.Conversations)
+                                {
+                                    foreach (var message in conversation.Messages)
+                                    {
+                                        if (message.Attachments != null)
+                                        {
+                                            message.Attachments.RemoveAll(a => a.FilePath == filePath);
+                                        }
+                                    }
+                                }
+                                var dataService = new Services.DataService();
+                                dataService.SaveData(_appData);
+                            }
+                            
+                            File.Delete(filePath);
+                            MessageBox.Show("图片已删除！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                        }
+                        
+                        // 重新加载图片库
+                        LoadImageGallery();
+                    }
+                    catch (Exception ex)
+                    {
+                        LoadImageGallery();
+                        MessageBox.Show($"删除失败：{ex.Message}\n\n可能原因：\n• 文件正在被其他程序使用\n• 没有删除权限", 
+                            "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+            }
+        }
+
+        private void CleanUnusedImages_Click(object sender, RoutedEventArgs e)
+        {
+            var result = MessageBox.Show(
+                "此操作将删除未被任何对话引用的图片，确定继续吗？", 
+                "确认清理", 
+                MessageBoxButton.YesNo, 
+                MessageBoxImage.Warning);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    // 先清空图片库显示，释放图片文件占用
+                    ImageGallery.ItemsSource = null;
+                    
+                    // 强制垃圾回收，释放图片资源
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                    
+                    var dataService = new Services.DataService();
+                    var attachmentFolder = dataService.GetAttachmentFolder();
+                    
+                    // 获取所有对话中引用的图片
+                    var usedImages = new HashSet<string>();
+                    foreach (var conversation in _appData.Conversations)
+                    {
+                        foreach (var message in conversation.Messages)
+                        {
+                            if (message.Attachments != null)
+                            {
+                                foreach (var attachment in message.Attachments)
+                                {
+                                    usedImages.Add(attachment.FilePath);
+                                }
+                            }
+                        }
+                    }
+
+                    // 删除未使用的图片
+                    var allImages = Directory.GetFiles(attachmentFolder, "*.*")
+                        .Where(f => f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                                   f.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                                   f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                                   f.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    int deletedCount = 0;
+                    int failedCount = 0;
+                    foreach (var image in allImages)
+                    {
+                        if (!usedImages.Contains(image))
+                        {
+                            try
+                            {
+                                File.Delete(image);
+                                deletedCount++;
+                            }
+                            catch
+                            {
+                                failedCount++;
+                            }
+                        }
+                    }
+
+                    LoadImageGallery();
+                    
+                    string resultMessage = $"清理完成！已删除 {deletedCount} 张未使用的图片。";
+                    if (failedCount > 0)
+                    {
+                        resultMessage += $"\n\n{failedCount} 张图片删除失败（可能被其他程序占用）。";
+                    }
+                    
+                    MessageBox.Show(resultMessage, "清理结果", 
+                        MessageBoxButton.OK, 
+                        failedCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    LoadImageGallery();
+                    MessageBox.Show($"清理失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private string FormatFileSize(long bytes)
+        {
+            string[] sizes = { "B", "KB", "MB", "GB" };
+            double len = bytes;
+            int order = 0;
+            while (len >= 1024 && order < sizes.Length - 1)
+            {
+                order++;
+                len = len / 1024;
+            }
+            return $"{len:0.##} {sizes[order]}";
+        }
+
+        #endregion
+
+        #region 窗口控制
+
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             if (e.ClickCount == 1)
@@ -394,10 +830,13 @@ namespace AiCallPlatform.Views
             }
         }
 
-        /// <summary>
-        /// 关闭窗口
-        /// </summary>
         private void CloseWindow_Click(object sender, RoutedEventArgs e)
+        {
+            DialogResult = true;
+            Close();
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = true;
             Close();
@@ -405,17 +844,13 @@ namespace AiCallPlatform.Views
 
         #endregion
 
-        #region 可编辑ComboBox处理
+        #region ComboBox处理
 
-        /// <summary>
-        /// 可编辑文本框点击时打开下拉列表
-        /// </summary>
         private void EditableTextBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
             var textBox = sender as TextBox;
             if (textBox != null)
             {
-                // 查找父级ComboBox
                 var comboBox = FindParent<ComboBox>(textBox);
                 if (comboBox != null && !comboBox.IsDropDownOpen)
                 {
@@ -425,12 +860,9 @@ namespace AiCallPlatform.Views
             }
         }
 
-        /// <summary>
-        /// 查找父级控件
-        /// </summary>
         private T FindParent<T>(DependencyObject child) where T : DependencyObject
         {
-            var parent = System.Windows.Media.VisualTreeHelper.GetParent(child);
+            var parent = VisualTreeHelper.GetParent(child);
             if (parent == null) return null;
             
             if (parent is T typedParent)
@@ -439,10 +871,7 @@ namespace AiCallPlatform.Views
                 return FindParent<T>(parent);
         }
 
-        /// <summary>
-        /// 调整窗口大小
-        /// </summary>
-        private void ResizeWindow(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        private void ResizeWindow(object sender, MouseButtonEventArgs e)
         {
             var rectangle = sender as System.Windows.Shapes.Rectangle;
             if (rectangle != null)
@@ -466,9 +895,6 @@ namespace AiCallPlatform.Views
             }
         }
 
-        /// <summary>
-        /// 调整窗口大小辅助方法
-        /// </summary>
         private void ResizeWindowHelper(ResizeDirection direction)
         {
             try
@@ -476,15 +902,12 @@ namespace AiCallPlatform.Views
                 var hwndSource = System.Windows.PresentationSource.FromVisual(this) as System.Windows.Interop.HwndSource;
                 if (hwndSource != null)
                 {
-                    NativeMethods.SendMessage(hwndSource.Handle, 0x112, (System.IntPtr)(61440 + direction), System.IntPtr.Zero);
+                    NativeMethods.SendMessage(hwndSource.Handle, 0x112, (IntPtr)(61440 + direction), IntPtr.Zero);
                 }
             }
             catch { }
         }
 
-        /// <summary>
-        /// 窗口调整方向枚举
-        /// </summary>
         private enum ResizeDirection
         {
             Left = 1,
@@ -497,18 +920,12 @@ namespace AiCallPlatform.Views
             BottomRight = 8,
         }
 
-        /// <summary>
-        /// Windows API 调用
-        /// </summary>
         private static class NativeMethods
         {
             [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
-            public static extern System.IntPtr SendMessage(System.IntPtr hWnd, uint Msg, System.IntPtr wParam, System.IntPtr lParam);
+            public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
         }
 
         #endregion
     }
 }
-
-
-

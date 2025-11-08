@@ -2,13 +2,13 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AiCallPlatform.Views"
-        Title="API 设置" Height="600" Width="800"
+        Title="设置中心" Height="700" Width="1000"
         WindowStartupLocation="CenterOwner"
         Background="Transparent"
         AllowsTransparency="True"
         WindowStyle="None"
-        ResizeMode="NoResize"
-        MinWidth="700" MinHeight="500"
+        ResizeMode="CanResize"
+        MinWidth="800" MinHeight="600"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
         UseLayoutRounding="True"
@@ -132,7 +132,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
         
-        <!-- ComboBox完整样式 - 与主窗口一致 -->
+        <!-- ComboBox完整样式 -->
         <Style TargetType="ComboBox">
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -143,7 +143,6 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
                         <Grid>
-                            <!-- 整个区域可点击的ToggleButton -->
                             <ToggleButton x:Name="ToggleButton"
                                         Grid.ColumnSpan="2"
                                         Focusable="false"
@@ -167,7 +166,6 @@
                                                                 <ColumnDefinition Width="20"/>
                                                             </Grid.ColumnDefinitions>
                                                             
-                                                            <!-- 下拉箭头 -->
                                                             <Path Grid.Column="1"
                                                                 HorizontalAlignment="Center"
                                                                 VerticalAlignment="Center"
@@ -183,7 +181,6 @@
                                 </ToggleButton.Style>
                             </ToggleButton>
                             
-                            <!-- 可编辑文本框（IsEditable=True时显示） -->
                             <TextBox x:Name="PART_EditableTextBox"
                                    HorizontalAlignment="Stretch"
                                    VerticalAlignment="Center"
@@ -196,7 +193,6 @@
                                    Visibility="Hidden"
                                    PreviewMouseDown="EditableTextBox_PreviewMouseDown"/>
                             
-                            <!-- 显示选中项（IsEditable=False时显示） -->
                             <ContentPresenter x:Name="ContentSite"
                                             HorizontalAlignment="Left"
                                             VerticalAlignment="Center"
@@ -239,7 +235,6 @@
                             </Popup>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <!-- 可编辑模式：显示TextBox，隐藏ContentPresenter，文本框可接收点击 -->
                             <Trigger Property="IsEditable" Value="True">
                                 <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
                                 <Setter TargetName="PART_EditableTextBox" Property="IsHitTestVisible" Value="True"/>
@@ -267,12 +262,10 @@
                                         <ContentPresenter TextBlock.Foreground="{DynamicResource TextBrush}"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
-                                        <!-- 鼠标悬停时显示金边 -->
                                         <Trigger Property="IsHighlighted" Value="True">
                                             <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
                                             <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
                                         </Trigger>
-                                        <!-- 选中状态显示金边加粗 -->
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
                                             <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
@@ -287,33 +280,34 @@
             </Setter>
         </Style>
         
-        <!-- ComboBox下拉项独立样式（备用） -->
-        <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
-            <Setter Property="Padding" Value="10,8"/>
-            <Setter Property="FontWeight" Value="Medium"/>
+        <!-- TabControl样式 -->
+        <Style TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        
+        <Style TargetType="TabItem">
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ComboBoxItem">
+                    <ControlTemplate TargetType="TabItem">
                         <Border x:Name="Border"
-                                Background="{DynamicResource InputBackgroundBrush}"
+                                Background="Transparent" 
+                                BorderThickness="0,0,0,3"
                                 BorderBrush="Transparent"
-                                BorderThickness="2"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter TextBlock.Foreground="{DynamicResource TextBrush}"/>
+                                Padding="20,12"
+                                Margin="0,0,4,0">
+                            <ContentPresenter x:Name="ContentSite"
+                                            ContentSource="Header"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <!-- 鼠标悬停时显示金边 -->
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
-                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
-                            </Trigger>
-                            <!-- 选中状态显示金边加粗 -->
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
-                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#2196F3"/>
+                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -322,35 +316,27 @@
         </Style>
     </Window.Resources>
 
-    <!-- 主容器 - 带圆角边框 -->
+    <!-- 主容器 -->
     <Border Background="{DynamicResource WindowBackgroundBrush}"
             CornerRadius="12"
             BorderThickness="1"
             BorderBrush="{DynamicResource BorderBrush}">
         <Grid>
-            <!-- 调整大小的边框 (8个方向) - 放在内部 -->
-            <!-- 上边 -->
+            <!-- 调整大小的边框 (8个方向) -->
             <Rectangle Fill="Transparent" Height="5" VerticalAlignment="Top" Cursor="SizeNS" 
                        MouseLeftButtonDown="ResizeWindow" Tag="Top" Panel.ZIndex="999"/>
-            <!-- 下边 -->
             <Rectangle Fill="Transparent" Height="5" VerticalAlignment="Bottom" Cursor="SizeNS" 
                        MouseLeftButtonDown="ResizeWindow" Tag="Bottom" Panel.ZIndex="999"/>
-            <!-- 左边 -->
             <Rectangle Fill="Transparent" Width="5" HorizontalAlignment="Left" Cursor="SizeWE" 
                        MouseLeftButtonDown="ResizeWindow" Tag="Left" Panel.ZIndex="999"/>
-            <!-- 右边 -->
             <Rectangle Fill="Transparent" Width="5" HorizontalAlignment="Right" Cursor="SizeWE" 
                        MouseLeftButtonDown="ResizeWindow" Tag="Right" Panel.ZIndex="999"/>
-            <!-- 左上角 -->
             <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" 
                        Cursor="SizeNWSE" MouseLeftButtonDown="ResizeWindow" Tag="TopLeft" Panel.ZIndex="999"/>
-            <!-- 右上角 -->
             <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" 
                        Cursor="SizeNESW" MouseLeftButtonDown="ResizeWindow" Tag="TopRight" Panel.ZIndex="999"/>
-            <!-- 左下角 -->
             <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" 
                        Cursor="SizeNESW" MouseLeftButtonDown="ResizeWindow" Tag="BottomLeft" Panel.ZIndex="999"/>
-            <!-- 右下角 -->
             <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" 
                        Cursor="SizeNWSE" MouseLeftButtonDown="ResizeWindow" Tag="BottomRight" Panel.ZIndex="999"/>
             
@@ -378,7 +364,7 @@
                     <!-- 左侧 - 标题 -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="⚙" FontSize="22" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <TextBlock Text="API 配置管理" 
+                            <TextBlock Text="设置中心" 
                                   FontSize="16" 
                                   FontWeight="Bold" 
                                   Foreground="{DynamicResource TextBrush}"
@@ -420,8 +406,17 @@
                 </Grid>
             </Border>
 
-        <!-- 主内容 -->
-        <Grid Grid.Row="1" Margin="20">
+                <!-- 主内容 - TabControl -->
+                <TabControl Grid.Row="1" x:Name="MainTabControl" Margin="0">
+                    <!-- API配置 -->
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🔌" FontSize="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="API配置" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Grid Margin="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="200"/>
                 <ColumnDefinition Width="*"/>
@@ -440,13 +435,13 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-
+                    
                     <Button Grid.Row="0" 
                            Content="+ 新增配置" 
                            Click="AddConfig_Click"
-                           Style="{StaticResource ModernButtonStyle}"
+                                           Style="{StaticResource ModernButtonStyle}"
                            HorizontalAlignment="Stretch"
-                           Margin="0,0,0,10"/>
+                                           Margin="0,0,0,10"/>
 
                     <ListBox x:Name="ConfigListBox"
                             Grid.Row="1"
@@ -502,10 +497,7 @@
                             <ComboBox x:Name="CmbProvider" 
                                      Margin="0,0,0,15"
                                      Height="36"
-                                     BorderThickness="1"
-                                     BorderBrush="{DynamicResource ComboBoxBorderBrush}"
-                                     Background="{DynamicResource InputBackgroundBrush}"
-                                     Foreground="{DynamicResource TextBrush}">
+                                                     BorderThickness="1">
                                 <ComboBoxItem Content="OpenAI" IsSelected="True"/>
                                 <ComboBoxItem Content="Claude"/>
                                 <ComboBoxItem Content="Azure OpenAI"/>
@@ -522,22 +514,10 @@
                                 <PasswordBox x:Name="PwdApiKey" 
                                             Grid.Column="0"
                                             PasswordChar="●"
-                                            FontSize="13"
-                                            Padding="10,8"
-                                            Height="36"
-                                            BorderThickness="1"
-                                            BorderBrush="{DynamicResource ComboBoxBorderBrush}"
-                                            Background="{DynamicResource InputBackgroundBrush}"
-                                            Foreground="{DynamicResource TextBrush}"/>
+                                                            Height="36"/>
                                 <TextBox x:Name="TxtApiKey" 
                                         Grid.Column="0"
-                                        FontSize="13"
-                                        Padding="10,8"
                                         Height="36"
-                                        BorderThickness="1"
-                                        BorderBrush="{DynamicResource ComboBoxBorderBrush}"
-                                        Background="{DynamicResource InputBackgroundBrush}"
-                                        Foreground="{DynamicResource TextBrush}"
                                         Visibility="Collapsed"/>
                                 <Button Grid.Column="1"
                                        x:Name="BtnTogglePassword"
@@ -581,14 +561,7 @@
                                 <ComboBox x:Name="CmbCategory"
                                          Width="100"
                                          Height="40"
-                                         FontSize="13"
-                                         VerticalContentAlignment="Center"
-                                         Padding="8,6"
                                          Margin="0,0,10,0"
-                                         BorderThickness="1"
-                                         BorderBrush="{DynamicResource ComboBoxBorderBrush}"
-                                         Background="{DynamicResource InputBackgroundBrush}"
-                                         Foreground="{DynamicResource TextBrush}"
                                          SelectionChanged="CmbCategory_SelectionChanged">
                                     <ComboBoxItem Content="全部" IsSelected="True"/>
                                     <ComboBoxItem Content="Claude"/>
@@ -602,16 +575,8 @@
                                 
                                 <ComboBox x:Name="CmbModel" 
                                          IsEditable="True"
-                                         FontSize="14"
                                          Height="40"
                                          Width="300"
-                                         MaxWidth="400"
-                                         VerticalContentAlignment="Center"
-                                         Padding="10,8"
-                                         BorderThickness="1"
-                                         BorderBrush="{DynamicResource ComboBoxBorderBrush}"
-                                         Background="{DynamicResource InputBackgroundBrush}"
-                                         Foreground="{DynamicResource TextBrush}"
                                          SelectionChanged="CmbModel_SelectionChanged"/>
                             </StackPanel>
                             
@@ -651,14 +616,11 @@
                                        Maximum="2" 
                                        Value="0.7"
                                        TickFrequency="0.1"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,10,0"
-                                       Foreground="#2196F3"/>
+                                                       Margin="0,0,10,0"/>
                                 <TextBlock Grid.Column="1" 
                                           Text="{Binding Value, ElementName=SliderTemperature, StringFormat='{}{0:F1}'}"
                                           Foreground="{DynamicResource TextBrush}"
                                           FontWeight="Bold"
-                                          VerticalAlignment="Center"
                                           Width="30"/>
                             </Grid>
 
@@ -671,7 +633,6 @@
                             <!-- 设为默认 -->
                             <CheckBox x:Name="ChkIsDefault" 
                                      Content="设为默认配置"
-                                     Foreground="{DynamicResource TextBrush}"
                                      Margin="0,10,0,20"/>
                             
                         </StackPanel>
@@ -684,15 +645,274 @@
                             BorderThickness="0,1,0,0"
                             Padding="20,15">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Content="保存配置" 
-                                   Click="SaveConfig_Click"
+                                            <Button x:Name="BtnSaveConfig"
+                                                   Content="保存配置" 
+                                                   Click="SaveConfig_Click"
+                                                   Style="{StaticResource ModernButtonStyle}"
+                                                   Width="120"
+                                                   Height="40"
+                                                   FontSize="15"
+                                                   Margin="0,0,10,0"/>
+                                            <Button x:Name="BtnDeleteConfig"
+                                                   Content="删除配置" 
+                                                   Click="DeleteConfig_Click"
+                                                   Style="{StaticResource DangerButtonStyle}"
+                                                   Width="120"
+                                                   Height="40"
+                                                   FontSize="15"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- 全局配置 -->
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="👤" FontSize="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="全局配置" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Grid Margin="20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                                <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="20">
+                                    <TextBlock Text="👤 全局用户配置" 
+                                              FontSize="18" 
+                                              FontWeight="Bold"
+                                              Foreground="{DynamicResource TextBrush}"
+                                              Margin="0,0,0,15"/>
+                                    
+                                    <TextBlock Text="这些信息将在发送给AI之前自动附加，帮助AI更好地理解你的背景和需求。" 
+                                              FontSize="12" 
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              TextWrapping="Wrap"
+                                              Margin="0,0,0,20"/>
+
+                            <!-- 启用开关 -->
+                            <CheckBox x:Name="ChkEnableUserProfile" 
+                                     Content="启用全局用户配置（启用后必须填写完整才能发送消息）"
+                                     FontWeight="SemiBold"
+                                     Margin="0,0,0,20"/>
+
+                                    <!-- 称呼 -->
+                                    <TextBlock Text="称呼/姓名" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="TxtUserName" 
+                                            ToolTip="例如：小明、张老师"
+                                            Margin="0,0,0,15"/>
+
+                                    <!-- 年龄 -->
+                                    <TextBlock Text="年龄（选填）" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="TxtUserAge" 
+                                            ToolTip="例如：25"
+                                            Margin="0,0,0,15"/>
+
+                                    <!-- 职业 -->
+                                    <TextBlock Text="职业" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="TxtUserOccupation" 
+                                            ToolTip="例如：软件工程师、学生"
+                                            Margin="0,0,0,15"/>
+
+                                    <!-- 兴趣爱好 -->
+                                    <TextBlock Text="兴趣爱好" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="TxtUserHobbies" 
+                                            ToolTip="例如：编程、阅读、旅行"
+                                            AcceptsReturn="True"
+                                            TextWrapping="Wrap"
+                                            MinHeight="60"
+                                            Margin="0,0,0,15"/>
+
+                                    <!-- 首选语言 -->
+                                    <TextBlock Text="首选语言" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="CmbUserLanguage" 
+                                             Height="36"
+                                             Margin="0,0,0,15">
+                                        <ComboBoxItem Content="中文" IsSelected="True"/>
+                                        <ComboBoxItem Content="English"/>
+                                        <ComboBoxItem Content="日本語"/>
+                                        <ComboBoxItem Content="한국어"/>
+                                        <ComboBoxItem Content="Español"/>
+                                        <ComboBoxItem Content="Français"/>
+                                    </ComboBox>
+
+                                    <!-- 预览效果 -->
+                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="6"
+                                           Padding="15"
+                                           Margin="0,10,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="🔍 预览效果" 
+                                                      FontWeight="SemiBold" 
+                                                      Foreground="{DynamicResource TextBrush}"
+                                                      Margin="0,0,0,10"/>
+                                            <TextBlock x:Name="TxtPreview" 
+                                                      Text="启用后，这些信息将自动添加到每次对话中..."
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <Border Grid.Row="1" 
+                                    Background="{DynamicResource ContentBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="20,15">
+                            <Button x:Name="BtnSaveGlobalConfig"
+                                   Content="保存全局配置" 
+                                   Click="SaveGlobalConfig_Click"
+                                   Style="{StaticResource ModernButtonStyle}"
+                                   Width="140"
+                                   Height="40"
+                                   FontSize="15"
+                                       HorizontalAlignment="Right"/>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- 快捷短语 -->
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="💬" FontSize="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="快捷短语" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Grid Margin="20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="250"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 左侧列表 -->
+                            <Border Grid.Column="0" 
+                                   Background="{DynamicResource SidebarBackgroundBrush}" 
+                                   BorderBrush="{DynamicResource BorderBrush}" 
+                                   BorderThickness="1"
+                                   CornerRadius="6"
+                                   Padding="10"
+                                   Margin="0,0,10,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Button Grid.Row="0" 
+                                           Content="+ 新增短语" 
+                                           Click="AddQuickPhrase_Click"
+                                           Style="{StaticResource ModernButtonStyle}"
+                                           HorizontalAlignment="Stretch"
+                                           Margin="0,0,0,10"/>
+
+                                    <ListBox x:Name="QuickPhraseListBox"
+                                            Grid.Row="1"
+                                            BorderThickness="0"
+                                            Background="Transparent"
+                                            SelectionChanged="QuickPhraseListBox_SelectionChanged">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" 
+                                                              FontWeight="SemiBold"
+                                                              FontSize="13"
+                                                              Foreground="{DynamicResource TextBrush}"/>
+                                                    <TextBlock Text="{Binding Category}" 
+                                                              FontSize="11" 
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+
+                            <!-- 右侧编辑区域 -->
+                            <Border Grid.Column="1" 
+                                   Background="{DynamicResource ContentBackgroundBrush}" 
+                                   BorderBrush="{DynamicResource BorderBrush}" 
+                                   BorderThickness="1"
+                                   CornerRadius="6">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="20">
+                                        <StackPanel x:Name="QuickPhrasePanel" IsEnabled="False">
+                                            <TextBlock Text="快捷短语编辑" 
+                                                      FontSize="16" 
+                                                      FontWeight="Bold"
+                                                      Foreground="{DynamicResource TextBrush}"
+                                                      Margin="0,0,0,20"/>
+
+                                            <!-- 标题 -->
+                                            <TextBlock Text="短语标题" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                            <TextBox x:Name="TxtPhraseTitle" 
+                                                    ToolTip="例如：打招呼、请求帮助"
+                                                    Margin="0,0,0,15"/>
+
+                                            <!-- 分类 -->
+                                            <TextBlock Text="分类标签" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                            <ComboBox x:Name="CmbPhraseCategory" 
+                                                     IsEditable="True"
+                                                     Height="36"
+                                                     Margin="0,0,0,15">
+                                                <ComboBoxItem Content="默认"/>
+                                                <ComboBoxItem Content="问候"/>
+                                                <ComboBoxItem Content="请求"/>
+                                                <ComboBoxItem Content="感谢"/>
+                                                <ComboBoxItem Content="工作"/>
+                                                <ComboBoxItem Content="编程"/>
+                                            </ComboBox>
+
+                                            <!-- 内容 -->
+                                            <TextBlock Text="短语内容" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                            <TextBox x:Name="TxtPhraseContent" 
+                                                    AcceptsReturn="True"
+                                                    TextWrapping="Wrap"
+                                                    MinHeight="200"
+                                                    VerticalScrollBarVisibility="Auto"
+                                                    ToolTip="输入常用的短语内容"
+                                                    Margin="0,0,0,15"/>
+
+                                            <!-- 使用统计 -->
+                                            <TextBlock x:Name="TxtPhraseStats" 
+                                                      Text="使用次数：0"
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+
+                                    <Border Grid.Row="1" 
+                                            Background="{DynamicResource ContentBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="0,1,0,0"
+                                            Padding="20,15">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button x:Name="BtnSavePhrase"
+                                                   Content="保存短语" 
+                                                   Click="SaveQuickPhrase_Click"
                                    Style="{StaticResource ModernButtonStyle}"
                                    Width="120"
                                    Height="40"
                                    FontSize="15"
                                    Margin="0,0,10,0"/>
-                            <Button Content="删除配置" 
-                                   Click="DeleteConfig_Click"
+                                            <Button x:Name="BtnDeletePhrase"
+                                                   Content="删除短语" 
+                                                   Click="DeleteQuickPhrase_Click"
                                    Style="{StaticResource DangerButtonStyle}"
                                    Width="120"
                                    Height="40"
@@ -702,8 +922,200 @@
                 </Grid>
             </Border>
         </Grid>
+                    </TabItem>
 
-        <!-- 底部按钮 -->
+                    <!-- 图片管理 -->
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🖼" FontSize="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="图片库" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Grid Margin="20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- 顶部工具栏 -->
+                            <Border Grid.Row="0" 
+                                   Background="{DynamicResource SidebarBackgroundBrush}" 
+                                   BorderBrush="{DynamicResource BorderBrush}" 
+                                   BorderThickness="1"
+                                   CornerRadius="6"
+                                   Padding="15"
+                                   Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="图片库管理" 
+                                              FontSize="16" 
+                                              FontWeight="Bold"
+                                              Foreground="{DynamicResource TextBrush}"
+                                              Margin="0,0,0,10"/>
+                                    <TextBlock x:Name="TxtImageStats" 
+                                              Text="共 0 张图片，占用空间：0 MB"
+                                              FontSize="12"
+                                              Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 图片网格 -->
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="ImageGallery" Margin="10">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="150" 
+                                                   Height="150" 
+                                                   Margin="5"
+                                                   CornerRadius="8"
+                                                   BorderBrush="{DynamicResource BorderBrush}"
+                                                   BorderThickness="2"
+                                                   Background="{DynamicResource SidebarBackgroundBrush}">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="Black" BlurRadius="6" ShadowDepth="2" Opacity="0.2"/>
+                                                </Border.Effect>
+                                                <Grid>
+                                                    <Image Source="{Binding ImageSource}" 
+                                                          Stretch="UniformToFill"
+                                                          ClipToBounds="True"
+                                                          Margin="0">
+                                                        <Image.Clip>
+                                                            <RectangleGeometry Rect="0,0,150,150" RadiusX="6" RadiusY="6"/>
+                                                        </Image.Clip>
+                                                    </Image>
+                                                    
+                                    <!-- 悬停工具栏 - 优化样式 -->
+                                    <Border x:Name="ImageHoverPanel"
+                                           Background="#E6000000"
+                                           VerticalAlignment="Bottom"
+                                           Padding="8"
+                                           CornerRadius="0,0,8,8"
+                                           Opacity="0">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border, AncestorLevel=2}}" Value="True">
+                                                        <DataTrigger.EnterActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2"/>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </DataTrigger.EnterActions>
+                                                        <DataTrigger.ExitActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </DataTrigger.ExitActions>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button Content="👁 查看"
+                                                   Width="65"
+                                                   Height="32"
+                                                   Margin="3"
+                                                   ToolTip="在默认程序中打开"
+                                                   Tag="{Binding FilePath}"
+                                                   Click="ViewImage_Click"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Cursor="Hand">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Background" Value="#2196F3"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="{TemplateBinding Background}"
+                                                                            CornerRadius="4"
+                                                                            Padding="8,5">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="#1976D2"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            <Button Content="🗑 删除"
+                                                   Width="65"
+                                                   Height="32"
+                                                   Margin="3"
+                                                   ToolTip="永久删除此图片"
+                                                   Tag="{Binding FilePath}"
+                                                   Click="DeleteImage_Click"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Cursor="Hand">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Background" Value="#DC3545"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="{TemplateBinding Background}"
+                                                                            CornerRadius="4"
+                                                                            Padding="8,5">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="#C82333"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+
+                            <!-- 底部操作栏 -->
+                            <Border Grid.Row="2" 
+                                   Background="{DynamicResource ContentBackgroundBrush}"
+                                   BorderBrush="{DynamicResource BorderBrush}"
+                                   BorderThickness="0,1,0,0"
+                                   Padding="20,15">
+                                <Button Content="🗑 清理未使用的图片" 
+                                       Click="CleanUnusedImages_Click"
+                                       Style="{StaticResource DangerButtonStyle}"
+                                       Width="180"
+                                       Height="40"
+                                       FontSize="14"
+                                       HorizontalAlignment="Right"/>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+
+                <!-- 底部关闭按钮 -->
         <Border Grid.Row="2" 
                Background="{DynamicResource ContentBackgroundBrush}" 
                BorderBrush="{DynamicResource BorderBrush}" 
@@ -719,4 +1131,3 @@
         </Grid>
     </Border>
 </Window>
-

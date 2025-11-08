@@ -459,7 +459,12 @@
                                 Width="46" Height="45"
                                 Style="{StaticResource IconButtonStyle}"
                                 ToolTip="最小化">
-                            <TextBlock Text="─" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,-3,0,0"/>
+                            <TextBlock Text="─" 
+                                      FontSize="20" 
+                                      FontWeight="Bold"
+                                      VerticalAlignment="Center" 
+                                      HorizontalAlignment="Center" 
+                                      Margin="0,-6,0,0"/>
                         </Button>
                         
                         <!-- 最大化/还原 -->
@@ -468,7 +473,13 @@
                                 Width="46" Height="45"
                                 Style="{StaticResource IconButtonStyle}"
                                 ToolTip="最大化">
-                            <TextBlock x:Name="MaximizeIcon" Text="□" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="MaximizeIcon" 
+                                      Text="□" 
+                                      FontSize="20" 
+                                      FontWeight="Normal"
+                                      VerticalAlignment="Center" 
+                                      HorizontalAlignment="Center"
+                                      Margin="0,-4,0,0"/>
                         </Button>
                         
                         <!-- 关闭 -->
@@ -500,7 +511,12 @@
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <TextBlock Text="✕" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            <TextBlock Text="✕" 
+                                      FontSize="20" 
+                                      FontWeight="Normal"
+                                      VerticalAlignment="Center" 
+                                      HorizontalAlignment="Center"
+                                      Margin="0,-2,0,0"/>
                         </Button>
                         </StackPanel>
                     </Grid>
@@ -1019,6 +1035,15 @@
                                                 Padding="0"
                                                 IsTabStop="False"
                                                 Cursor="IBeam">
+                                            <!-- 右键菜单 -->
+                                            <TextBox.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="📋 复制消息" Click="CopyMessage_Click" Tag="{Binding}"/>
+                                                    <MenuItem Header="📑 复制为引用" Click="CopyAsQuote_Click" Tag="{Binding}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="💬 添加为快捷短语" Click="AddToQuickPhrase_Click" Tag="{Binding}"/>
+                                                </ContextMenu>
+                                            </TextBox.ContextMenu>
                                             <TextBox.Style>
                                                 <Style TargetType="TextBox">
                                                     <Setter Property="Template">
@@ -1094,7 +1119,24 @@
                                Command="{Binding UploadImageCommand}"
                                Style="{StaticResource SecondaryButtonStyle}"
                                Padding="12,6"
-                               FontSize="13"/>
+                               FontSize="13"
+                               Margin="0,0,8,0"/>
+                        
+                        <!-- 快捷短语按钮 -->
+                        <Button x:Name="QuickPhraseButton"
+                               Content="💬 快捷短语"
+                               Click="QuickPhrase_Click"
+                               Style="{StaticResource SecondaryButtonStyle}"
+                               Padding="12,6"
+                               FontSize="13">
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="QuickPhraseMenu" 
+                                            Placement="Bottom"
+                                            StaysOpen="False">
+                                    <!-- 快捷短语会动态添加到这里 -->
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
                     </StackPanel>
 
                     <!-- 图片预览区域 -->

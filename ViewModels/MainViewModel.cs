@@ -356,6 +356,25 @@ namespace AiCallPlatform.ViewModels
             if (string.IsNullOrWhiteSpace(InputText) || CurrentApiConfig == null)
                 return;
 
+            // 验证全局配置
+            if (_appData.UserProfile.IsEnabled)
+            {
+                if (string.IsNullOrWhiteSpace(_appData.UserProfile.Name) || 
+                    string.IsNullOrWhiteSpace(_appData.UserProfile.Occupation))
+                {
+                    MessageBox.Show(
+                        "您已启用全局用户配置，但未填写完整！\n\n" +
+                        "请前往【设置 → 全局配置】填写必填项：\n" +
+                        "• 称呼/姓名\n" +
+                        "• 职业\n\n" +
+                        "或者关闭全局配置功能。",
+                        "配置验证失败",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
+            }
+
             // 如果没有当前对话，创建新对话
             if (CurrentConversation == null)
             {
@@ -857,8 +876,64 @@ namespace AiCallPlatform.ViewModels
 
             if (result == MessageBoxResult.Yes)
             {
+                // 检查是否有图片附件
+                bool hasImages = false;
+                var imagePaths = new List<string>();
+                foreach (var message in conversation.Messages)
+                {
+                    if (message.Attachments != null)
+                    {
+                        var images = message.Attachments.Where(a => a.Type == ContentType.Image).ToList();
+                        if (images.Count > 0)
+                        {
+                            hasImages = true;
+                            imagePaths.AddRange(images.Select(a => a.FilePath));
+                        }
+                    }
+                }
+                
+                // 如果有图片，询问是否删除
+                if (hasImages)
+                {
+                    var imageResult = MessageBox.Show(
+                        $"此对话包含 {imagePaths.Count} 张图片。\n\n是否同时删除这些图片？\n\n" +
+                        "• 点击【是】：删除对话和图片\n" +
+                        "• 点击【否】：只删除对话，保留图片",
+                        "删除图片确认",
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Question);
+                    
+                    if (imageResult == MessageBoxResult.Cancel)
+                    {
+                        return; // 取消删除
+                    }
+                    
+                    if (imageResult == MessageBoxResult.Yes)
+                    {
+                        // 删除图片文件
+                        foreach (var imagePath in imagePaths.Distinct())
+                        {
+                            try
+                            {
+                                if (System.IO.File.Exists(imagePath))
+                                {
+                                    System.IO.File.Delete(imagePath);
+                                }
+                            }
+                            catch
+                            {
+                                // 忽略删除失败的图片
+                            }
+                        }
+                    }
+                }
+                
                 _appData.Conversations.Remove(conversation);
                 Conversations.Remove(conversation);
+                
+                // 🔥 重要：删除对话后重新计算总费用
+                CalculateCurrentGroupTotalCost();
+                
                 SaveData();
             }
         }
@@ -931,6 +1006,22 @@ namespace AiCallPlatform.ViewModels
 
             // 创建副本，避免修改原始数据
             var messagesToSend = new List<Message>();
+            
+            // 🔥 如果启用了全局用户配置，在消息最前面添加系统提示词
+            if (_appData?.UserProfile?.IsEnabled == true)
+            {
+                var systemPrompt = _appData.UserProfile.GenerateSystemPrompt();
+                if (!string.IsNullOrWhiteSpace(systemPrompt))
+                {
+                    messagesToSend.Add(new Message
+                    {
+                        Role = MessageRole.System,
+                        Content = systemPrompt,
+                        Timestamp = DateTime.Now
+                    });
+                    System.Diagnostics.Debug.WriteLine($"✅ 已添加全局用户配置到消息中");
+                }
+            }
             
             for (int i = 0; i < recentMessages.Count; i++)
             {

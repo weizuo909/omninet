@@ -1570,8 +1570,22 @@ namespace AiCallPlatform
         {
             if (MaximizeIcon != null)
             {
-                MaximizeIcon.Text = WindowState == WindowState.Maximized ? "❐" : "□";
-                MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "还原" : "最大化";
+                if (WindowState == WindowState.Maximized)
+                {
+                    // 最大化状态 - 使用双框图标
+                    MaximizeIcon.Text = "❐";
+                    MaximizeIcon.FontSize = 18;
+                    MaximizeIcon.Margin = new Thickness(0, -3, 0, 0);
+                    MaximizeButton.ToolTip = "还原";
+                }
+                else
+                {
+                    // 正常状态 - 使用单框图标
+                    MaximizeIcon.Text = "□";
+                    MaximizeIcon.FontSize = 20;
+                    MaximizeIcon.Margin = new Thickness(0, -4, 0, 0);
+                    MaximizeButton.ToolTip = "最大化";
+                }
             }
         }
 
@@ -1648,6 +1662,211 @@ namespace AiCallPlatform
         {
             [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
             public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+        }
+
+        #endregion
+
+        #region 消息操作功能
+
+        /// <summary>
+        /// 复制消息
+        /// </summary>
+        private void CopyMessage_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var message = menuItem?.Tag as Models.Message;
+
+            if (message != null && !string.IsNullOrEmpty(message.Content))
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetText(message.Content);
+                    // 可选：显示提示
+                    // MessageBox.Show("消息已复制到剪贴板", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"复制失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 复制为引用格式
+        /// </summary>
+        private void CopyAsQuote_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var message = menuItem?.Tag as Models.Message;
+
+            if (message != null && !string.IsNullOrEmpty(message.Content))
+            {
+                try
+                {
+                    var roleText = message.Role == Models.MessageRole.User ? "用户" : "AI助手";
+                    var quotedText = $"【引用 - {roleText} {message.Timestamp:MM-dd HH:mm}】\n{message.Content}";
+                    System.Windows.Clipboard.SetText(quotedText);
+                    // MessageBox.Show("引用已复制到剪贴板", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"复制失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 添加为快捷短语
+        /// </summary>
+        private void AddToQuickPhrase_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var message = menuItem?.Tag as Models.Message;
+
+            if (message != null && !string.IsNullOrEmpty(message.Content))
+            {
+                // 打开输入对话框让用户设置标题
+                var dialog = new InputDialog("添加快捷短语", "请为这条消息设置一个标题：", "");
+                if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
+                {
+                    var newPhrase = new Models.QuickPhrase
+                    {
+                        Title = dialog.InputText,
+                        Content = message.Content,
+                        Category = "默认",
+                        Order = _viewModel.AppData.QuickPhrases.Count
+                    };
+
+                    _viewModel.AppData.QuickPhrases.Add(newPhrase);
+                    _viewModel.SaveData();
+
+                    MessageBox.Show($"已添加快捷短语：{newPhrase.Title}", "成功", 
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+        }
+
+        #endregion
+
+        #region 快捷短语功能
+
+        /// <summary>
+        /// 快捷短语按钮点击
+        /// </summary>
+        private void QuickPhrase_Click(object sender, RoutedEventArgs e)
+        {
+            // 清空现有菜单项
+            QuickPhraseMenu.Items.Clear();
+
+            // 加载快捷短语
+            var phrases = _viewModel.AppData.QuickPhrases;
+
+            if (phrases == null || phrases.Count == 0)
+            {
+                var emptyItem = new MenuItem
+                {
+                    Header = "暂无快捷短语",
+                    IsEnabled = false
+                };
+                QuickPhraseMenu.Items.Add(emptyItem);
+
+                var sep = new Separator();
+                QuickPhraseMenu.Items.Add(sep);
+
+                var addItem = new MenuItem
+                {
+                    Header = "📝 在设置中添加",
+                    FontWeight = FontWeights.SemiBold
+                };
+                addItem.Click += (s, args) => {
+                    _viewModel.OpenSettingsCommand.Execute(null);
+                };
+                QuickPhraseMenu.Items.Add(addItem);
+            }
+            else
+            {
+                // 按分类分组
+                var categories = phrases.GroupBy(p => p.Category).OrderBy(g => g.Key);
+
+                foreach (var category in categories)
+                {
+                    // 添加分类标题（如果有多个分类）
+                    if (categories.Count() > 1)
+                    {
+                        var categoryHeader = new MenuItem
+                        {
+                            Header = $"📁 {category.Key}",
+                            IsEnabled = false,
+                            FontWeight = FontWeights.Bold
+                        };
+                        QuickPhraseMenu.Items.Add(categoryHeader);
+                    }
+
+                    // 添加该分类下的短语
+                    foreach (var phrase in category.OrderBy(p => p.Order))
+                    {
+                        var menuItem = new MenuItem
+                        {
+                            Header = phrase.Title,
+                            Tag = phrase
+                        };
+                        menuItem.Click += QuickPhraseItem_Click;
+                        QuickPhraseMenu.Items.Add(menuItem);
+                    }
+
+                    // 添加分隔符（最后一个分类除外）
+                    if (category != categories.Last())
+                    {
+                        QuickPhraseMenu.Items.Add(new Separator());
+                    }
+                }
+
+                // 添加底部选项
+                QuickPhraseMenu.Items.Add(new Separator());
+
+                var manageItem = new MenuItem
+                {
+                    Header = "⚙ 管理快捷短语",
+                    FontWeight = FontWeights.SemiBold
+                };
+                manageItem.Click += (s, args) => {
+                    _viewModel.OpenSettingsCommand.Execute(null);
+                };
+                QuickPhraseMenu.Items.Add(manageItem);
+            }
+
+            // 显示菜单
+            QuickPhraseMenu.PlacementTarget = QuickPhraseButton;
+            QuickPhraseMenu.IsOpen = true;
+        }
+
+        /// <summary>
+        /// 快捷短语菜单项点击
+        /// </summary>
+        private void QuickPhraseItem_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var phrase = menuItem?.Tag as Models.QuickPhrase;
+
+            if (phrase != null)
+            {
+                // 将短语内容插入到输入框
+                if (!string.IsNullOrEmpty(_viewModel.InputText))
+                {
+                    _viewModel.InputText += "\n" + phrase.Content;
+                }
+                else
+                {
+                    _viewModel.InputText = phrase.Content;
+                }
+
+                // 更新使用次数
+                phrase.UseCount++;
+                _viewModel.SaveData();
+
+                // 聚焦到输入框
+                InputTextBox.Focus();
+            }
         }
 
         #endregion
