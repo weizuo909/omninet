@@ -439,6 +439,73 @@ namespace AiCallPlatform.Views
                 return FindParent<T>(parent);
         }
 
+        /// <summary>
+        /// 调整窗口大小
+        /// </summary>
+        private void ResizeWindow(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            var rectangle = sender as System.Windows.Shapes.Rectangle;
+            if (rectangle != null)
+            {
+                var direction = rectangle.Tag.ToString();
+                ResizeDirection resizeDirection = ResizeDirection.Right;
+
+                switch (direction)
+                {
+                    case "Top": resizeDirection = ResizeDirection.Top; break;
+                    case "Bottom": resizeDirection = ResizeDirection.Bottom; break;
+                    case "Left": resizeDirection = ResizeDirection.Left; break;
+                    case "Right": resizeDirection = ResizeDirection.Right; break;
+                    case "TopLeft": resizeDirection = ResizeDirection.TopLeft; break;
+                    case "TopRight": resizeDirection = ResizeDirection.TopRight; break;
+                    case "BottomLeft": resizeDirection = ResizeDirection.BottomLeft; break;
+                    case "BottomRight": resizeDirection = ResizeDirection.BottomRight; break;
+                }
+
+                ResizeWindowHelper(resizeDirection);
+            }
+        }
+
+        /// <summary>
+        /// 调整窗口大小辅助方法
+        /// </summary>
+        private void ResizeWindowHelper(ResizeDirection direction)
+        {
+            try
+            {
+                var hwndSource = System.Windows.PresentationSource.FromVisual(this) as System.Windows.Interop.HwndSource;
+                if (hwndSource != null)
+                {
+                    NativeMethods.SendMessage(hwndSource.Handle, 0x112, (System.IntPtr)(61440 + direction), System.IntPtr.Zero);
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// 窗口调整方向枚举
+        /// </summary>
+        private enum ResizeDirection
+        {
+            Left = 1,
+            Right = 2,
+            Top = 3,
+            TopLeft = 4,
+            TopRight = 5,
+            Bottom = 6,
+            BottomLeft = 7,
+            BottomRight = 8,
+        }
+
+        /// <summary>
+        /// Windows API 调用
+        /// </summary>
+        private static class NativeMethods
+        {
+            [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
+            public static extern System.IntPtr SendMessage(System.IntPtr hWnd, uint Msg, System.IntPtr wParam, System.IntPtr lParam);
+        }
+
         #endregion
     }
 }
