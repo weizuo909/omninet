@@ -677,13 +677,20 @@
                             </StackPanel>
                         </TabItem.Header>
                         <Grid Margin="20">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="350"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- 左侧：用户配置 -->
+                            <Grid Grid.Column="0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
 
-                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-                                <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="20">
+                                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="20">
                                     <TextBlock Text="👤 全局用户配置" 
                                               FontSize="18" 
                                               FontWeight="Bold"
@@ -761,22 +768,188 @@
                                                       TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
-                                </StackPanel>
-                            </ScrollViewer>
+                                    </StackPanel>
+                                </ScrollViewer>
 
-                            <Border Grid.Row="1" 
-                                    Background="{DynamicResource ContentBackgroundBrush}"
+                                <Border Grid.Row="1" 
+                                        Background="{DynamicResource ContentBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="20,15">
+                                    <Button x:Name="BtnSaveGlobalConfig"
+                                           Content="保存全局配置" 
+                                           Click="SaveGlobalConfig_Click"
+                                           Style="{StaticResource ModernButtonStyle}"
+                                           Width="140"
+                                           Height="40"
+                                           FontSize="15"
+                                           HorizontalAlignment="Right"/>
+                                </Border>
+                            </Grid>
+                            
+                            <!-- 右侧：快捷方式管理 -->
+                            <Border Grid.Column="1" 
+                                    Background="{DynamicResource SidebarBackgroundBrush}"
                                     BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="0,1,0,0"
-                                    Padding="20,15">
-                            <Button x:Name="BtnSaveGlobalConfig"
-                                   Content="保存全局配置" 
-                                   Click="SaveGlobalConfig_Click"
-                                   Style="{StaticResource ModernButtonStyle}"
-                                   Width="140"
-                                   Height="40"
-                                   FontSize="15"
-                                       HorizontalAlignment="Right"/>
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="20"
+                                    Margin="20,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="🔗 快捷方式管理" 
+                                              FontSize="16" 
+                                              FontWeight="Bold"
+                                              Foreground="{DynamicResource TextBrush}"
+                                              Margin="0,0,0,10"/>
+                                    
+                                    <TextBlock Text="实时生效，无需保存" 
+                                              FontSize="11" 
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              Margin="0,0,0,20"/>
+
+                                    <!-- 桌面快捷方式 -->
+                                    <CheckBox x:Name="ChkDesktopShortcut"
+                                             Content="✅ 创建桌面快捷方式"
+                                             FontSize="13"
+                                             FontWeight="Medium"
+                                             Margin="0,0,0,15"
+                                             Checked="DesktopShortcut_Checked"
+                                             Unchecked="DesktopShortcut_Unchecked"/>
+
+                                    <!-- 开始菜单 -->
+                                    <CheckBox x:Name="ChkStartMenuShortcut"
+                                             Content="✅ 添加到开始菜单"
+                                             FontSize="13"
+                                             FontWeight="Medium"
+                                             Margin="0,0,0,15"
+                                             Checked="StartMenuShortcut_Checked"
+                                             Unchecked="StartMenuShortcut_Unchecked"/>
+
+                                    <!-- 开机启动 -->
+                                    <CheckBox x:Name="ChkStartupShortcut"
+                                             Content="✅ 添加到开机启动项"
+                                             FontSize="13"
+                                             FontWeight="Medium"
+                                             Margin="0,0,0,20"
+                                             Checked="StartupShortcut_Checked"
+                                             Unchecked="StartupShortcut_Unchecked"/>
+
+                                    <!-- 分隔线 -->
+                                    <Border Height="1" 
+                                           Background="{DynamicResource BorderBrush}" 
+                                           Margin="0,10,0,20"/>
+
+                                    <!-- 快捷方式路径说明 -->
+                                    <TextBlock Text="📍 快捷方式位置" 
+                                              FontSize="12" 
+                                              FontWeight="SemiBold"
+                                              Foreground="{DynamicResource TextBrush}"
+                                              Margin="0,0,0,10"/>
+
+                                    <TextBlock FontSize="11" 
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              TextWrapping="Wrap"
+                                              Margin="0,0,0,8">
+                                        <Run Text="🖥️ 桌面：" FontWeight="SemiBold"/><LineBreak/>
+                                        <Run Text="OMNINET-万智天网.lnk"/>
+                                    </TextBlock>
+
+                                    <TextBlock FontSize="11" 
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              TextWrapping="Wrap"
+                                              Margin="0,0,0,8">
+                                        <Run Text="📂 开始菜单：" FontWeight="SemiBold"/><LineBreak/>
+                                        <Run Text="程序 → OMNINET"/>
+                                    </TextBlock>
+
+                                    <TextBlock FontSize="11" 
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              TextWrapping="Wrap"
+                                              Margin="0,0,0,20">
+                                        <Run Text="🚀 开机启动：" FontWeight="SemiBold"/><LineBreak/>
+                                        <Run Text="Startup 文件夹"/>
+                                    </TextBlock>
+
+                                    <!-- 一键操作按钮 -->
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                                        <Button x:Name="BtnAddAllShortcuts"
+                                               Content="✅ 一键添加"
+                                               Click="AddAllShortcuts_Click"
+                                               Width="140"
+                                               Height="40"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,10,0"
+                                               Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Background" Value="#4CAF50"/>
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}"
+                                                                       CornerRadius="6"
+                                                                       BorderThickness="{TemplateBinding BorderThickness}"
+                                                                       BorderBrush="{TemplateBinding BorderBrush}">
+                                                                    <ContentPresenter HorizontalAlignment="Center"
+                                                                                    VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#45A049"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsPressed" Value="True">
+                                                            <Setter Property="Background" Value="#3D8B40"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+
+                                        <Button x:Name="BtnRemoveAllShortcuts"
+                                               Content="❌ 一键移除"
+                                               Click="RemoveAllShortcuts_Click"
+                                               Width="140"
+                                               Height="40"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Background" Value="#F44336"/>
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}"
+                                                                       CornerRadius="6"
+                                                                       BorderThickness="{TemplateBinding BorderThickness}"
+                                                                       BorderBrush="{TemplateBinding BorderBrush}">
+                                                                    <ContentPresenter HorizontalAlignment="Center"
+                                                                                    VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#E53935"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsPressed" Value="True">
+                                                            <Setter Property="Background" Value="#C62828"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
                             </Border>
                         </Grid>
                     </TabItem>

@@ -60,6 +60,9 @@ namespace AiCallPlatform.Views
             
             // 加载图片库
             LoadImageGallery();
+            
+            // 加载快捷方式状态
+            LoadShortcutStatus();
         }
         
         /// <summary>
@@ -938,6 +941,385 @@ namespace AiCallPlatform.Views
         {
             [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
             public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+        }
+
+        #endregion
+
+        #region 快捷方式管理
+
+        /// <summary>
+        /// 加载快捷方式状态
+        /// </summary>
+        private void LoadShortcutStatus()
+        {
+            try
+            {
+                var exePath = System.Reflection.Assembly.GetExecutingAssembly().Location.Replace(".dll", ".exe");
+                if (!File.Exists(exePath))
+                {
+                    exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                }
+
+                // 检查桌面快捷方式
+                var desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                var desktopShortcut = Path.Combine(desktop, "OMNINET-万智天网.lnk");
+                ChkDesktopShortcut.IsChecked = File.Exists(desktopShortcut);
+
+                // 检查开始菜单快捷方式
+                var startMenu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                var startMenuShortcut = Path.Combine(startMenu, "OMNINET", "OMNINET-万智天网.lnk");
+                ChkStartMenuShortcut.IsChecked = File.Exists(startMenuShortcut);
+
+                // 检查开机启动快捷方式
+                var startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+                var startupShortcut = Path.Combine(startup, "OMNINET-万智天网.lnk");
+                ChkStartupShortcut.IsChecked = File.Exists(startupShortcut);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"加载快捷方式状态失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 桌面快捷方式 - 选中事件
+        /// </summary>
+        private void DesktopShortcut_Checked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var exePath = System.Reflection.Assembly.GetExecutingAssembly().Location.Replace(".dll", ".exe");
+                if (!File.Exists(exePath))
+                {
+                    exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                }
+
+                bool success = Helpers.ShortcutHelper.CreateDesktopShortcut(exePath);
+                
+                if (!success)
+                {
+                    MessageBox.Show("创建桌面快捷方式失败", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ChkDesktopShortcut.IsChecked = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"创建桌面快捷方式时出错：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                ChkDesktopShortcut.IsChecked = false;
+            }
+        }
+
+        /// <summary>
+        /// 桌面快捷方式 - 取消选中事件
+        /// </summary>
+        private void DesktopShortcut_Unchecked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                var shortcutPath = Path.Combine(desktop, "OMNINET-万智天网.lnk");
+
+                if (File.Exists(shortcutPath))
+                {
+                    File.Delete(shortcutPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"删除桌面快捷方式时出错：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                ChkDesktopShortcut.IsChecked = true;
+            }
+        }
+
+        /// <summary>
+        /// 开始菜单快捷方式 - 选中事件
+        /// </summary>
+        private void StartMenuShortcut_Checked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var exePath = System.Reflection.Assembly.GetExecutingAssembly().Location.Replace(".dll", ".exe");
+                if (!File.Exists(exePath))
+                {
+                    exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                }
+
+                bool success = Helpers.ShortcutHelper.CreateStartMenuShortcut(exePath);
+                
+                if (!success)
+                {
+                    MessageBox.Show("添加到开始菜单失败", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ChkStartMenuShortcut.IsChecked = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"添加到开始菜单时出错：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                ChkStartMenuShortcut.IsChecked = false;
+            }
+        }
+
+        /// <summary>
+        /// 开始菜单快捷方式 - 取消选中事件
+        /// </summary>
+        private void StartMenuShortcut_Unchecked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var startMenu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                var appFolder = Path.Combine(startMenu, "OMNINET");
+                var shortcutPath = Path.Combine(appFolder, "OMNINET-万智天网.lnk");
+
+                if (File.Exists(shortcutPath))
+                {
+                    File.Delete(shortcutPath);
+                }
+
+                // 如果文件夹为空，删除文件夹
+                if (Directory.Exists(appFolder) && Directory.GetFiles(appFolder).Length == 0)
+                {
+                    Directory.Delete(appFolder);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"从开始菜单移除时出错：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                ChkStartMenuShortcut.IsChecked = true;
+            }
+        }
+
+        /// <summary>
+        /// 开机启动 - 选中事件
+        /// </summary>
+        private void StartupShortcut_Checked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                bool success = Helpers.ShortcutHelper.AddToStartup();
+                
+                if (!success)
+                {
+                    MessageBox.Show("添加到开机启动失败", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ChkStartupShortcut.IsChecked = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"添加到开机启动时出错：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                ChkStartupShortcut.IsChecked = false;
+            }
+        }
+
+        /// <summary>
+        /// 开机启动 - 取消选中事件
+        /// </summary>
+        private void StartupShortcut_Unchecked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                bool success = Helpers.ShortcutHelper.RemoveFromStartup();
+                
+                if (!success)
+                {
+                    MessageBox.Show("从开机启动移除失败", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ChkStartupShortcut.IsChecked = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"从开机启动移除时出错：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                ChkStartupShortcut.IsChecked = true;
+            }
+        }
+
+        /// <summary>
+        /// 一键添加所有快捷方式
+        /// </summary>
+        private void AddAllShortcuts_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var exePath = System.Reflection.Assembly.GetExecutingAssembly().Location.Replace(".dll", ".exe");
+                if (!File.Exists(exePath))
+                {
+                    exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                }
+
+                int successCount = 0;
+                int totalCount = 3;
+
+                // 1. 创建桌面快捷方式
+                if (Helpers.ShortcutHelper.CreateDesktopShortcut(exePath))
+                {
+                    ChkDesktopShortcut.IsChecked = true;
+                    successCount++;
+                }
+
+                // 2. 创建开始菜单快捷方式
+                if (Helpers.ShortcutHelper.CreateStartMenuShortcut(exePath))
+                {
+                    ChkStartMenuShortcut.IsChecked = true;
+                    successCount++;
+                }
+
+                // 3. 添加到开机启动
+                if (Helpers.ShortcutHelper.AddToStartup())
+                {
+                    ChkStartupShortcut.IsChecked = true;
+                    successCount++;
+                }
+
+                // 显示结果
+                if (successCount == totalCount)
+                {
+                    MessageBox.Show(
+                        "✅ 所有快捷方式创建成功！\n\n" +
+                        "• 桌面快捷方式\n" +
+                        "• 开始菜单\n" +
+                        "• 开机启动项",
+                        "成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+                else if (successCount > 0)
+                {
+                    MessageBox.Show(
+                        $"⚠️ 部分快捷方式创建成功（{successCount}/{totalCount}）\n\n" +
+                        "请检查失败的项目。",
+                        "部分成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning
+                    );
+                }
+                else
+                {
+                    MessageBox.Show(
+                        "❌ 创建快捷方式失败\n\n请检查程序权限。",
+                        "失败",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"一键添加时发生错误：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 一键移除所有快捷方式
+        /// </summary>
+        private void RemoveAllShortcuts_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 确认对话框
+                var result = MessageBox.Show(
+                    "确定要移除所有快捷方式吗？\n\n" +
+                    "将删除：\n" +
+                    "• 桌面快捷方式\n" +
+                    "• 开始菜单快捷方式\n" +
+                    "• 开机启动项",
+                    "确认移除",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question
+                );
+
+                if (result != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+
+                int successCount = 0;
+                int totalCount = 3;
+
+                // 1. 删除桌面快捷方式
+                try
+                {
+                    var desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                    var shortcutPath = Path.Combine(desktop, "OMNINET-万智天网.lnk");
+                    if (File.Exists(shortcutPath))
+                    {
+                        File.Delete(shortcutPath);
+                    }
+                    ChkDesktopShortcut.IsChecked = false;
+                    successCount++;
+                }
+                catch { }
+
+                // 2. 删除开始菜单快捷方式
+                try
+                {
+                    var startMenu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                    var appFolder = Path.Combine(startMenu, "OMNINET");
+                    var shortcutPath = Path.Combine(appFolder, "OMNINET-万智天网.lnk");
+
+                    if (File.Exists(shortcutPath))
+                    {
+                        File.Delete(shortcutPath);
+                    }
+
+                    if (Directory.Exists(appFolder) && Directory.GetFiles(appFolder).Length == 0)
+                    {
+                        Directory.Delete(appFolder);
+                    }
+                    ChkStartMenuShortcut.IsChecked = false;
+                    successCount++;
+                }
+                catch { }
+
+                // 3. 移除开机启动
+                if (Helpers.ShortcutHelper.RemoveFromStartup())
+                {
+                    ChkStartupShortcut.IsChecked = false;
+                    successCount++;
+                }
+
+                // 显示结果
+                if (successCount == totalCount)
+                {
+                    MessageBox.Show(
+                        "✅ 所有快捷方式已移除",
+                        "成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+                else if (successCount > 0)
+                {
+                    MessageBox.Show(
+                        $"⚠️ 部分快捷方式已移除（{successCount}/{totalCount}）",
+                        "部分成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning
+                    );
+                }
+                else
+                {
+                    MessageBox.Show(
+                        "❌ 移除快捷方式失败",
+                        "失败",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"一键移除时发生错误：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
         }
 
         #endregion
