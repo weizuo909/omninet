@@ -3,16 +3,19 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using AiCallPlatform.Models;
 using Markdig;
+using PuppeteerSharp;
+using PuppeteerSharp.Media;
 
-// 注意：需要安装 itext7 NuGet包
-// Install-Package itext7
+// 注意：需要安装 PuppeteerSharp NuGet包
+// Install-Package PuppeteerSharp
 namespace AiCallPlatform.Services
 {
     /// <summary>
     /// PDF导出服务
-    /// 使用itext7生成专业的PDF文档
+    /// 使用PuppeteerSharp（Chrome Headless）生成真正的高质量PDF文档
     /// </summary>
     public class PdfExportService
     {
@@ -26,16 +29,15 @@ namespace AiCallPlatform.Services
         }
 
         /// <summary>
-        /// 导出对话为PDF文档
-        /// 直接生成优化的HTML用于打印为PDF（最稳定的方案）
+        /// 导出对话为真正的PDF文档
+        /// 使用Chrome Headless直接生成高质量PDF
         /// </summary>
         public void ExportToPDF(List<Conversation> conversations, ExportOptions options)
         {
             try
             {
-                // 直接使用HTML方案 - 最稳定、最兼容、效果最好
-                // 不依赖LaTeX，用户可以通过浏览器轻松打印为PDF
-                ExportViaHTML(conversations, options);
+                // 异步方法需要同步调用
+                ExportToPDFAsync(conversations, options).Wait();
             }
             catch (Exception ex)
             {
@@ -44,14 +46,73 @@ namespace AiCallPlatform.Services
         }
 
         /// <summary>
-        /// 通过HTML导出（主要方案）
-        /// 生成优化的HTML，完美适配打印为PDF
+        /// 异步导出PDF
         /// </summary>
-        private void ExportViaHTML(List<Conversation> conversations, ExportOptions options)
+        private async Task ExportToPDFAsync(List<Conversation> conversations, ExportOptions options)
         {
-            var html = GeneratePrintablePDF_HTML(conversations, options);
-            File.WriteAllText(options.FilePath, html, Encoding.UTF8);
+            // 1. 生成优化的HTML内容
+            var htmlContent = GeneratePrintablePDF_HTML(conversations, options);
+
+            // 2. 创建临时HTML文件
+            var tempHtmlPath = Path.GetTempFileName() + ".html";
+            File.WriteAllText(tempHtmlPath, htmlContent, Encoding.UTF8);
+
+            try
+            {
+                // 3. 下载Chromium（首次使用时）
+                var browserFetcher = new BrowserFetcher();
+                await browserFetcher.DownloadAsync();
+
+                // 4. 启动浏览器
+                var browser = await Puppeteer.LaunchAsync(new LaunchOptions
+                {
+                    Headless = true,
+                    Args = new[] { "--no-sandbox", "--disable-setuid-sandbox" }
+                });
+
+                // 5. 打开页面
+                var page = await browser.NewPageAsync();
+                await page.GoToAsync($"file:///{tempHtmlPath.Replace("\\", "/")}");
+
+                // 6. 生成PDF
+                await page.PdfAsync(options.FilePath, new PdfOptions
+                {
+                    Format = PaperFormat.A4,
+                    PrintBackground = true,
+                    MarginOptions = new MarginOptions
+                    {
+                        Top = "20mm",
+                        Right = "15mm",
+                        Bottom = "20mm",
+                        Left = "15mm"
+                    },
+                    DisplayHeaderFooter = true,
+                    HeaderTemplate = "<div style='font-size: 9px; width: 100%; text-align: center; color: #999;'></div>",
+                    FooterTemplate = @"
+                        <div style='font-size: 9px; width: 100%; padding: 0 15mm; display: flex; justify-content: space-between; color: #95a5a6; border-top: 1px solid #ecf0f1; padding-top: 5mm;'>
+                            <span>OMNINET · 万智天网</span>
+                            <span class='pageNumber'></span>
+                            <span class='date'></span>
+                        </div>
+                    ",
+                    PreferCSSPageSize = false
+                });
+
+                // 7. 关闭浏览器
+                await browser.CloseAsync();
+            }
+            finally
+            {
+                // 8. 清理临时文件
+                try
+                {
+                    if (File.Exists(tempHtmlPath))
+                        File.Delete(tempHtmlPath);
+                }
+                catch { }
+            }
         }
+
 
         /// <summary>
         /// 生成适合打印为PDF的HTML文档
@@ -78,6 +139,7 @@ namespace AiCallPlatform.Services
             html.AppendLine("        <div class='cover-logo'>🤖</div>");
             html.AppendLine("        <h1 class='cover-title'>AI 对话导出文档</h1>");
             html.AppendLine($"        <p class='cover-subtitle'>共 {conversations.Count} 个对话</p>");
+            html.AppendLine($"        <p class='cover-subtitle'>共 {conversations.Sum(c => c.Messages.Count)} 条消息</p>");
             html.AppendLine($"        <div class='cover-meta'>");
             html.AppendLine($"            <p>导出时间：{DateTime.Now:yyyy年MM月dd日 HH:mm:ss}</p>");
             html.AppendLine($"            <p>OMNINET · 万智天网</p>");
@@ -106,34 +168,36 @@ namespace AiCallPlatform.Services
             html.AppendLine("    </div>");
             html.AppendLine("</div>");
 
-            // 对话内容页
+            // 对话内容页 - 改进版：支持跨页，每页显示对话标题
             for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
             {
                 var conversation = conversations[convIndex];
-
-                html.AppendLine("<div class='page content-page'>");
-                html.AppendLine("    <div class='page-header'>");
+                
+                // 每个对话开始一个新的section（不是page），允许自然分页
+                html.AppendLine($"<div class='conversation-section' data-conversation-title='{HtmlEncode(conversation.Title)}'>");
+                
+                // 对话标题和元数据（作为第一页的标题）
+                html.AppendLine("    <div class='conversation-header'>");
                 html.AppendLine($"        <h2 class='conversation-title'>{HtmlEncode(conversation.Title)}</h2>");
                 html.AppendLine("        <div class='conversation-meta'>");
                 html.AppendLine($"            <span>📅 {conversation.CreatedAt:yyyy-MM-dd HH:mm}</span>");
                 html.AppendLine($"            <span>🔄 {conversation.UpdatedAt:yyyy-MM-dd HH:mm}</span>");
-                html.AppendLine($"            <span>💬 {conversation.Messages.Count} 条</span>");
+                html.AppendLine($"            <span>💬 {conversation.Messages.Count} 条消息</span>");
                 html.AppendLine("        </div>");
                 html.AppendLine("    </div>");
 
-                html.AppendLine("    <div class='messages-container'>");
-
+                // 消息列表
                 foreach (var message in conversation.Messages)
                 {
                     var messageClass = message.Role == MessageRole.User ? "user-message" : "ai-message";
                     var roleIcon = message.Role == MessageRole.User ? "👤" : "🤖";
                     var roleText = message.Role == MessageRole.User ? "用户" : "AI助手";
 
-                    html.AppendLine($"        <div class='message {messageClass}'>");
-                    html.AppendLine($"            <div class='message-header'>");
-                    html.AppendLine($"                <span class='message-role'>{roleIcon} {roleText}</span>");
-                    html.AppendLine($"                <span class='message-time'>{message.Timestamp:yyyy-MM-dd HH:mm:ss}</span>");
-                    html.AppendLine($"            </div>");
+                    html.AppendLine($"    <div class='message {messageClass}'>");
+                    html.AppendLine($"        <div class='message-header'>");
+                    html.AppendLine($"            <span class='message-role'>{roleIcon} {roleText}</span>");
+                    html.AppendLine($"            <span class='message-time'>{message.Timestamp:yyyy-MM-dd HH:mm:ss}</span>");
+                    html.AppendLine($"        </div>");
 
                     // 图片
                     if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)
@@ -149,10 +213,10 @@ namespace AiCallPlatform.Services
                                     var ext = Path.GetExtension(attachment.FilePath).ToLower();
                                     var mimeType = ext == ".png" ? "image/png" : 
                                                    ext == ".gif" ? "image/gif" : "image/jpeg";
-                                    html.AppendLine($"            <div class='message-image'>");
-                                    html.AppendLine($"                <img src='data:{mimeType};base64,{base64}' alt='{HtmlEncode(attachment.FileName)}' />");
-                                    html.AppendLine($"                <p class='image-caption'>📷 {HtmlEncode(attachment.FileName)}</p>");
-                                    html.AppendLine($"            </div>");
+                                    html.AppendLine($"        <div class='message-image'>");
+                                    html.AppendLine($"            <img src='data:{mimeType};base64,{base64}' alt='{HtmlEncode(attachment.FileName)}' />");
+                                    html.AppendLine($"            <p class='image-caption'>📷 {HtmlEncode(attachment.FileName)}</p>");
+                                    html.AppendLine($"        </div>");
                                 }
                                 catch { }
                             }
@@ -160,88 +224,28 @@ namespace AiCallPlatform.Services
                     }
 
                     // 消息内容
-                    html.AppendLine($"            <div class='message-content'>");
+                    html.AppendLine($"        <div class='message-content'>");
                     if (options.RenderMarkdown && !string.IsNullOrEmpty(message.Content))
                     {
                         var renderedHtml = Markdown.ToHtml(message.Content, _markdownPipeline);
-                        html.AppendLine($"                {renderedHtml}");
+                        html.AppendLine($"            {renderedHtml}");
                     }
                     else
                     {
-                        html.AppendLine($"                <p>{HtmlEncode(message.Content).Replace("\n", "<br/>")}</p>");
+                        html.AppendLine($"            <p>{HtmlEncode(message.Content).Replace("\n", "<br/>")}</p>");
                     }
-                    html.AppendLine($"            </div>");
                     html.AppendLine($"        </div>");
+                    html.AppendLine($"    </div>");
                 }
 
-                html.AppendLine("    </div>");
-
-                // 页脚
-                html.AppendLine("    <div class='page-footer'>");
-                html.AppendLine($"        <span>第 {convIndex + 3} 页</span>");
-                html.AppendLine($"        <span>OMNINET · 万智天网</span>");
-                html.AppendLine($"        <span>{DateTime.Now:yyyy-MM-dd}</span>");
-                html.AppendLine("    </div>");
-
                 html.AppendLine("</div>");
+                
+                // 每个对话后强制分页（下一个对话从新页开始）
+                if (convIndex < conversations.Count - 1)
+                {
+                    html.AppendLine("<div style='page-break-after: always;'></div>");
+                }
             }
-
-            // 提示页（仅在浏览器中显示，打印时隐藏）
-            html.AppendLine("<div class='page print-instruction-page no-print'>");
-            html.AppendLine("    <div class='print-instruction'>");
-            html.AppendLine("        <div class='instruction-header'>");
-            html.AppendLine("            <div class='instruction-icon'>📄</div>");
-            html.AppendLine("            <h2>如何将此文档保存为PDF</h2>");
-            html.AppendLine("        </div>");
-            html.AppendLine("        <div class='instruction-steps'>");
-            html.AppendLine("            <div class='step'>");
-            html.AppendLine("                <div class='step-number'>1</div>");
-            html.AppendLine("                <div class='step-content'>");
-            html.AppendLine("                    <h3>打开打印对话框</h3>");
-            html.AppendLine("                    <p>按键盘快捷键：</p>");
-            html.AppendLine("                    <ul>");
-            html.AppendLine("                        <li><kbd>Ctrl</kbd> + <kbd>P</kbd> (Windows)</li>");
-            html.AppendLine("                        <li><kbd>Cmd</kbd> + <kbd>P</kbd> (Mac)</li>");
-            html.AppendLine("                    </ul>");
-            html.AppendLine("                </div>");
-            html.AppendLine("            </div>");
-            html.AppendLine("            <div class='step'>");
-            html.AppendLine("                <div class='step-number'>2</div>");
-            html.AppendLine("                <div class='step-content'>");
-            html.AppendLine("                    <h3>选择「另存为PDF」</h3>");
-            html.AppendLine("                    <p>在目标打印机下拉菜单中选择：</p>");
-            html.AppendLine("                    <ul>");
-            html.AppendLine("                        <li>Windows: <strong>Microsoft Print to PDF</strong></li>");
-            html.AppendLine("                        <li>Chrome: <strong>另存为 PDF</strong></li>");
-            html.AppendLine("                        <li>Edge: <strong>Microsoft Print to PDF</strong></li>");
-            html.AppendLine("                    </ul>");
-            html.AppendLine("                </div>");
-            html.AppendLine("            </div>");
-            html.AppendLine("            <div class='step'>");
-            html.AppendLine("                <div class='step-number'>3</div>");
-            html.AppendLine("                <div class='step-content'>");
-            html.AppendLine("                    <h3>调整打印设置（可选）</h3>");
-            html.AppendLine("                    <ul>");
-            html.AppendLine("                        <li>页面大小：A4</li>");
-            html.AppendLine("                        <li>页边距：默认</li>");
-            html.AppendLine("                        <li>背景图形：建议打开（保留渐变背景）</li>");
-            html.AppendLine("                    </ul>");
-            html.AppendLine("                </div>");
-            html.AppendLine("            </div>");
-            html.AppendLine("            <div class='step'>");
-            html.AppendLine("                <div class='step-number'>4</div>");
-            html.AppendLine("                <div class='step-content'>");
-            html.AppendLine("                    <h3>保存PDF文件</h3>");
-            html.AppendLine("                    <p>点击「保存」或「打印」按钮，选择保存位置。</p>");
-            html.AppendLine("                </div>");
-            html.AppendLine("            </div>");
-            html.AppendLine("        </div>");
-            html.AppendLine("        <div class='instruction-note'>");
-            html.AppendLine("            <p>💡 <strong>提示</strong>：此说明页面在打印时会自动隐藏，不会出现在PDF中。</p>");
-            html.AppendLine("            <p>✨ 生成的PDF将包含精美的封面、目录和完整的对话内容。</p>");
-            html.AppendLine("        </div>");
-            html.AppendLine("    </div>");
-            html.AppendLine("</div>");
 
             html.AppendLine("</body>");
             html.AppendLine("</html>");
@@ -258,29 +262,19 @@ namespace AiCallPlatform.Services
 * { margin: 0; padding: 0; box-sizing: border-box; }
 @page {
     size: A4;
-    margin: 0;
+    margin: 20mm 15mm;
 }
 body {
     font-family: 'Microsoft YaHei', 'Segoe UI', 'PingFang SC', Arial, sans-serif;
     line-height: 1.7;
     color: #2c3e50;
     background: white;
-}
-.page {
-    width: 210mm;
-    min-height: 297mm;
-    padding: 20mm;
-    margin: 0 auto;
-    background: white;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-    position: relative;
-    page-break-after: always;
+    counter-reset: page;
 }
 @media print {
-    .page {
-        box-shadow: none;
+    body {
         margin: 0;
-        page-break-after: always;
+        padding: 0;
     }
     .print-instruction-page {
         display: none;
@@ -293,9 +287,16 @@ body {
     justify-content: center;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: white;
+    min-height: 257mm; /* A4高度减去上下边距 (297mm - 40mm) */
+    width: 100%;
+    page-break-after: always;
+    border-radius: 8px;
+    margin: 0;
+    padding: 40px;
 }
 .cover-content {
     text-align: center;
+    max-width: 600px;
 }
 .cover-logo {
     font-size: 80px;
@@ -305,22 +306,27 @@ body {
     font-size: 48px;
     font-weight: 700;
     margin-bottom: 20px;
+    letter-spacing: 2px;
 }
 .cover-subtitle {
-    font-size: 24px;
-    margin-bottom: 60px;
+    font-size: 20px;
+    margin-bottom: 15px;
     opacity: 0.9;
 }
 .cover-meta {
     font-size: 16px;
     opacity: 0.8;
+    margin-top: 60px;
 }
 .cover-meta p {
     margin: 8px 0;
 }
 /* 目录页 */
 .toc-page {
-    padding-top: 30mm;
+    width: 100%;
+    min-height: 257mm; /* 内容区域高度 */
+    page-break-after: always;
+    background: white;
 }
 .toc-title {
     font-size: 32px;
@@ -329,6 +335,9 @@ body {
     margin-bottom: 30px;
     border-bottom: 3px solid #667eea;
     padding-bottom: 15px;
+}
+.toc-content {
+    background: white;
 }
 .toc-table {
     width: 100%;
@@ -361,18 +370,24 @@ body {
     font-weight: 600;
     color: #7f8c8d;
 }
-/* 内容页 */
-.content-page {
-    display: flex;
-    flex-direction: column;
+/* 对话内容区域 - 新布局 */
+.conversation-section {
+    width: 100%;
+    background: white;
+    page-break-before: always;
 }
-.page-header {
-    margin-bottom: 20px;
-    padding-bottom: 15px;
-    border-bottom: 2px solid #667eea;
+.conversation-section:first-of-type {
+    page-break-before: auto;
+}
+.conversation-header {
+    padding: 0 0 20px 0;
+    border-bottom: 3px solid #667eea;
+    margin-bottom: 30px;
+    background: white;
+    page-break-after: avoid;
 }
 .conversation-title {
-    font-size: 24px;
+    font-size: 26px;
     font-weight: 700;
     color: #2c3e50;
     margin-bottom: 10px;
@@ -382,15 +397,18 @@ body {
     gap: 20px;
     font-size: 12px;
     color: #7f8c8d;
-}
-.messages-container {
-    flex: 1;
+    flex-wrap: wrap;
 }
 .message {
-    margin-bottom: 20px;
+    margin-bottom: 25px;
     padding: 15px;
     border-radius: 8px;
+    /* 移除page-break-inside: avoid，允许长消息跨页 */
+    /* 但保持小消息不跨页的体验 */
+}
+.message.short-message {
     page-break-inside: avoid;
+    break-inside: avoid;
 }
 .user-message {
     background: #e3f2fd;
@@ -417,20 +435,30 @@ body {
     color: #95a5a6;
 }
 .message-image {
-    margin: 12px 0;
+    margin: 20px 0;
+    padding: 15px;
     text-align: center;
     page-break-inside: avoid;
+    break-inside: avoid;
+    background: #fafafa;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    page-break-before: auto;
+    page-break-after: auto;
 }
 .message-image img {
     max-width: 100%;
-    max-height: 300px;
+    max-height: 200px; /* 减小高度，避免跨页 */
     border-radius: 4px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    display: block;
+    margin: 0 auto;
 }
 .image-caption {
-    margin-top: 6px;
+    margin-top: 10px;
     font-size: 11px;
     color: #7f8c8d;
+    font-style: italic;
 }
 .message-content {
     font-size: 12px;
@@ -439,15 +467,51 @@ body {
 }
 .message-content h1,
 .message-content h2,
-.message-content h3 {
-    margin: 12px 0 8px 0;
+.message-content h3,
+.message-content h4,
+.message-content h5,
+.message-content h6 {
+    margin: 20px 0 12px 0;
     font-weight: 600;
+    page-break-after: avoid;
+    break-after: avoid;
+    page-break-inside: avoid;
+    break-inside: avoid;
 }
-.message-content h1 { font-size: 18px; }
-.message-content h2 { font-size: 16px; }
-.message-content h3 { font-size: 14px; }
+.message-content h1 { 
+    font-size: 18px; 
+    color: #2c3e50;
+    border-bottom: 2px solid #667eea;
+    padding-bottom: 8px;
+    margin-top: 25px;
+}
+.message-content h2 { 
+    font-size: 16px; 
+    color: #34495e;
+    margin-top: 22px;
+}
+.message-content h3 { 
+    font-size: 14px; 
+    color: #34495e;
+    margin-top: 20px;
+}
+.message-content h4 { 
+    font-size: 13px;
+    margin-top: 18px;
+}
+.message-content h5 { 
+    font-size: 12px;
+    margin-top: 16px;
+}
+.message-content h6 { 
+    font-size: 12px;
+    margin-top: 16px;
+}
 .message-content p {
-    margin: 8px 0;
+    margin: 12px 0;
+    orphans: 3;
+    widows: 3;
+    line-height: 1.8;
 }
 .message-content code {
     background: #f8f9fa;
@@ -463,13 +527,21 @@ body {
     padding: 12px;
     border-radius: 4px;
     overflow-x: auto;
-    margin: 10px 0;
+    margin: 15px 0;
+    font-size: 10px;
+    line-height: 1.5;
+    max-height: 180mm; /* 限制最大高度，避免超出页面 */
+    overflow-y: auto;
+}
+.message-content pre.short-code {
     page-break-inside: avoid;
+    break-inside: avoid;
 }
 .message-content pre code {
     background: none;
     padding: 0;
     color: #ecf0f1;
+    display: block;
 }
 .message-content ul,
 .message-content ol {
@@ -479,21 +551,48 @@ body {
 .message-content li {
     margin: 5px 0;
 }
+.message-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    /* 允许表格跨页，但保持表头重复 */
+}
+.message-content table.small-table {
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.message-content table th,
+.message-content table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+.message-content table thead {
+    display: table-header-group; /* 跨页时重复表头 */
+}
+.message-content table tbody {
+    display: table-row-group;
+}
+.message-content table th {
+    background-color: #667eea;
+    color: white;
+    font-weight: 600;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.message-content table tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+.message-content table tr:nth-child(even) {
+    background-color: #f8f9fa;
+}
 .message-content blockquote {
     border-left: 4px solid #667eea;
     padding-left: 16px;
     margin: 10px 0;
     color: #7f8c8d;
     font-style: italic;
-}
-.page-footer {
-    display: flex;
-    justify-content: space-between;
-    margin-top: auto;
-    padding-top: 15px;
-    border-top: 1px solid #ecf0f1;
-    font-size: 11px;
-    color: #95a5a6;
 }
 /* 打印说明页 */
 .print-instruction-page {

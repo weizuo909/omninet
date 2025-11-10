@@ -1058,8 +1058,8 @@ namespace AiCallPlatform
                 if (isPdf)
                 {
                     format = Services.ExportFormat.PDF;
-                    extension = ".html"; // PDF导出为HTML格式，方便打印为PDF
-                    filterText = "PDF预览文档（HTML）|*.html|所有文件|*.*";
+                    extension = ".pdf"; // 直接导出为真正的PDF
+                    filterText = "PDF文档|*.pdf|所有文件|*.*";
                 }
                 else if (isWord)
                 {
@@ -1142,74 +1142,152 @@ namespace AiCallPlatform
                         exportOptions.RenderMarkdown = false;
                     }
 
-                    // 执行导出
-                    var exportService = new Services.ExportService();
-                    exportService.Export(conversations, exportOptions);
-
-                    // 根据文件扩展名和 Pandoc 状态生成相应的提示信息
-                    string successMessage = $"✅ 对话已成功导出到：\n{exportOptions.FilePath}";
+                    // 执行导出（异步，避免阻塞UI）
+                    string successMessage = "";
                     string usageHint = "";
                     
-                    if (isPdf)
+                    // 显示进度提示
+                    var progressDialog = new Window
                     {
-                        // PDF统一使用HTML方案，提供详细指引
-                        usageHint = "\n\n✨ 已生成PDF预览文档（HTML格式）！\n\n" +
-                                   "📄 如何保存为PDF：\n" +
-                                   "1. 双击打开导出的文件（会在浏览器中打开）\n" +
-                                   "2. 按 Ctrl+P（Windows）或 Cmd+P（Mac）\n" +
-                                   "3. 选择「另存为PDF」或「Microsoft Print to PDF」\n" +
-                                   "4. 点击「保存」按钮\n\n" +
-                                   "💡 优势：\n" +
-                                   "• 精美的封面和目录\n" +
-                                   "• 完整的格式和样式\n" +
-                                   "• 包含详细的使用说明\n" +
-                                   "• 打印时自动隐藏说明页\n\n" +
-                                   "提示：文档中已包含详细的图文说明，请参考最后一页。";
-                    }
-                    else if (isWord)
+                        Title = "导出中",
+                        Width = 400,
+                        Height = 180,
+                        WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                        Owner = this,
+                        ResizeMode = ResizeMode.NoResize,
+                        WindowStyle = WindowStyle.ToolWindow,
+                        Content = new StackPanel
+                        {
+                            Margin = new Thickness(20),
+                            Children =
+                            {
+                                new TextBlock
+                                {
+                                    Text = isPdf ? "🚀 正在生成PDF文档..." : 
+                                           isWord ? "📝 正在生成Word文档..." :
+                                           isPpt ? "📊 正在生成PowerPoint文档..." : "⏳ 正在导出...",
+                                    FontSize = 16,
+                                    FontWeight = FontWeights.Bold,
+                                    Margin = new Thickness(0, 0, 0, 15)
+                                },
+                                new TextBlock
+                                {
+                                    Text = isPdf && !System.IO.File.Exists(System.IO.Path.Combine(
+                                        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), 
+                                        ".local-chromium")) 
+                                        ? "首次使用需要下载Chrome引擎（约150MB）\n可能需要2-5分钟，请耐心等待..." 
+                                        : "正在处理中，请稍候...",
+                                    FontSize = 14,
+                                    TextWrapping = TextWrapping.Wrap,
+                                    Foreground = new SolidColorBrush(Color.FromRgb(100, 100, 100)),
+                                    Margin = new Thickness(0, 0, 0, 15)
+                                },
+                                new ProgressBar
+                                {
+                                    Height = 20,
+                                    IsIndeterminate = true
+                                }
+                            }
+                        }
+                    };
+
+                    progressDialog.Show();
+
+                    // 在后台线程执行导出
+                    var exportTask = System.Threading.Tasks.Task.Run(() =>
                     {
-                        if (pandocInstalled && (selectedExtension == ".docx" || selectedExtension == ".doc"))
+                        try
                         {
-                            usageHint = "\n\n✨ 已生成标准 Word 文档！\n" +
-                                       "可直接用 Microsoft Word 或 WPS 打开编辑。";
+                            var exportService = new Services.ExportService();
+                            exportService.Export(conversations, exportOptions);
+                            return true;
                         }
-                        else if (selectedExtension == ".html")
+                        catch (Exception ex)
                         {
-                            usageHint = "\n\n💡 使用说明（HTML转Word）：\n" +
-                                       "1. 用 Microsoft Word 打开此HTML文件\n" +
-                                       "2. Word会自动识别并显示内容\n" +
-                                       "3. 点击「文件」→「另存为」\n" +
-                                       "4. 选择「Word文档 (*.docx)」格式保存\n\n" +
-                                       "💡 提示：安装 Pandoc 可直接导出 DOCX。";
+                            Dispatcher.Invoke(() =>
+                            {
+                                progressDialog.Close();
+                                MessageBox.Show($"导出失败：{ex.Message}\n\n{ex.StackTrace}", "错误", 
+                                    MessageBoxButton.OK, MessageBoxImage.Error);
+                            });
+                            return false;
                         }
-                    }
-                    else if (isPpt)
+                    });
+
+                    // 等待导出完成
+                    exportTask.ContinueWith(task =>
                     {
-                        if (pandocInstalled && (selectedExtension == ".pptx" || selectedExtension == ".ppt"))
+                        Dispatcher.Invoke(() =>
                         {
-                            usageHint = "\n\n✨ 已生成标准 PowerPoint 文档！\n" +
-                                       "可直接用 PowerPoint 或 WPS 演示打开编辑。";
-                        }
-                        else if (selectedExtension == ".html")
-                        {
-                            usageHint = "\n\n💡 使用说明（HTML交互演示）：\n" +
-                                       "1. 在浏览器中打开查看演示\n" +
-                                       "2. 使用方向键（← →）切换幻灯片\n" +
-                                       "3. 按 F11 进入全屏演示模式\n\n" +
-                                       "💡 提示：安装 Pandoc 可直接导出 PPTX。";
-                        }
-                    }
+                            progressDialog.Close();
+
+                            if (!task.Result)
+                            {
+                                return; // 已经显示了错误消息
+                            }
+
+                            // 根据文件扩展名和 Pandoc 状态生成相应的提示信息
+                            successMessage = $"✅ 对话已成功导出到：\n{exportOptions.FilePath}";
                     
-                    successMessage += usageHint;
-                    successMessage += "\n\n是否立即打开文件？";
+                            if (isPdf)
+                            {
+                                // PDF直接生成真实的PDF文件
+                                usageHint = "\n\n✨ 已成功生成专业PDF文档！\n\n" +
+                                           "🎉 特性：\n" +
+                                           "• 真正的PDF文件（非HTML）\n" +
+                                           "• 基于Chrome引擎生成\n" +
+                                           "• 精美的封面和目录\n" +
+                                           "• 完整保留所有格式\n" +
+                                           "• 可直接用PDF阅读器打开\n\n" +
+                                           "💡 提示：\n" +
+                                           "文件可以直接使用任何PDF阅读器查看、打印或分享。";
+                            }
+                            else if (isWord)
+                            {
+                                if (pandocInstalled && (selectedExtension == ".docx" || selectedExtension == ".doc"))
+                                {
+                                    usageHint = "\n\n✨ 已生成标准 Word 文档！\n" +
+                                               "可直接用 Microsoft Word 或 WPS 打开编辑。";
+                                }
+                                else if (selectedExtension == ".html")
+                                {
+                                    usageHint = "\n\n💡 使用说明（HTML转Word）：\n" +
+                                               "1. 用 Microsoft Word 打开此HTML文件\n" +
+                                               "2. Word会自动识别并显示内容\n" +
+                                               "3. 点击「文件」→「另存为」\n" +
+                                               "4. 选择「Word文档 (*.docx)」格式保存\n\n" +
+                                               "💡 提示：安装 Pandoc 可直接导出 DOCX。";
+                                }
+                            }
+                            else if (isPpt)
+                            {
+                                if (pandocInstalled && (selectedExtension == ".pptx" || selectedExtension == ".ppt"))
+                                {
+                                    usageHint = "\n\n✨ 已生成标准 PowerPoint 文档！\n" +
+                                               "可直接用 PowerPoint 或 WPS 演示打开编辑。";
+                                }
+                                else if (selectedExtension == ".html")
+                                {
+                                    usageHint = "\n\n💡 使用说明（HTML交互演示）：\n" +
+                                               "1. 在浏览器中打开查看演示\n" +
+                                               "2. 使用方向键（← →）切换幻灯片\n" +
+                                               "3. 按 F11 进入全屏演示模式\n\n" +
+                                               "💡 提示：安装 Pandoc 可直接导出 PPTX。";
+                                }
+                            }
+                    
+                            successMessage += usageHint;
+                            successMessage += "\n\n是否立即打开文件？";
 
-                    var result = MessageBox.Show(successMessage, "导出成功", 
-                        MessageBoxButton.YesNo, MessageBoxImage.Information);
+                            var result = MessageBox.Show(successMessage, "导出成功", 
+                                MessageBoxButton.YesNo, MessageBoxImage.Information);
 
-                    if (result == MessageBoxResult.Yes)
-                    {
-                        System.Diagnostics.Process.Start(exportOptions.FilePath);
-                    }
+                            if (result == MessageBoxResult.Yes)
+                            {
+                                System.Diagnostics.Process.Start(exportOptions.FilePath);
+                            }
+                        });
+                    });
                 }
             }
             catch (Exception ex)
