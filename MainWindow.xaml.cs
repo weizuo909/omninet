@@ -21,7 +21,8 @@ namespace AiCallPlatform
         private bool _isSidebarCollapsed = false;
         private MainViewModel _viewModel;
         private System.Windows.Forms.NotifyIcon _notifyIcon;
-        private HotKeyHelper _hotKeyHelper;
+        private HotKeyHelper _hotKeyHelper; // 用户自定义热键
+        private HotKeyHelper _altSpaceHotKey; // Alt+Space 全局切换热键
         private bool _isReallyClosing = false;
         private bool _isHiding = false; // 防抖标志
         private bool _hasShownTrayTip = false; // 是否已显示过托盘提示
@@ -52,6 +53,9 @@ namespace AiCallPlatform
             // 监听窗口状态变化
             StateChanged += MainWindow_StateChanged;
             Closing += MainWindow_Closing;
+            
+            // ✅ 添加窗口快捷键支持
+            KeyDown += MainWindow_KeyDown;
             
             // 初始化主题
             InitializeTheme();
@@ -230,6 +234,64 @@ namespace AiCallPlatform
             });
         }
 
+        /// <summary>
+        /// 窗口快捷键处理
+        /// </summary>
+        private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            // Ctrl + Shift + O：打开新聊天
+            if (e.Key == Key.O && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                _viewModel.NewConversationCommand?.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            
+            // Ctrl + Shift + S：切换边栏
+            if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                ToggleSidebar_Click(null, null);
+                e.Handled = true;
+                return;
+            }
+            
+            // Ctrl + Shift + Backspace：删除当前聊天
+            if (e.Key == Key.Back && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                if (_viewModel.CurrentConversation != null)
+                {
+                    // 直接调用删除方法，内部会弹出确认对话框，避免重复弹窗
+                    _viewModel.DeleteConversation(_viewModel.CurrentConversation);
+                }
+                e.Handled = true;
+                return;
+            }
+            
+            // ✅ Ctrl + Shift + I：打开设置（全局配置）
+            if (e.Key == Key.I && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                _viewModel.OpenSettingsCommand?.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            
+            // ✅ Shift + Esc：聚焦聊天输入框
+            if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.Shift)
+            {
+                InputTextBox?.Focus();
+                e.Handled = true;
+                return;
+            }
+            
+            // ✅ Ctrl + /：显示快捷键列表
+            if (e.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.Control) // OemQuestion = /
+            {
+                ShowKeyboardShortcuts();
+                e.Handled = true;
+                return;
+            }
+        }
+        
         private void Messages_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
             // 当添加新消息时，监听其属性变化
@@ -1302,12 +1364,17 @@ namespace AiCallPlatform
         /// </summary>
         private void InitializeHotKey()
         {
-            _hotKeyHelper = new HotKeyHelper(this);
+            // 用户自定义热键
+            _hotKeyHelper = new HotKeyHelper(this, 9000);
             RegisterHotKey();
+            
+            // ✅ Alt+Space 全局切换热键（固定）
+            _altSpaceHotKey = new HotKeyHelper(this, 9001);
+            RegisterAltSpaceHotKey();
         }
 
         /// <summary>
-        /// 注册热键（静默模式，失败不弹窗）
+        /// 注册用户自定义热键（静默模式，失败不弹窗）
         /// </summary>
         public void RegisterHotKey()
         {
@@ -1329,12 +1396,40 @@ namespace AiCallPlatform
             catch (Exception ex)
             {
                 // 静默捕获异常，不弹窗
-                System.Diagnostics.Debug.WriteLine($"热键注册失败：{ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"用户热键注册失败：{ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 注册 Alt+Space 全局切换热键（固定）
+        /// </summary>
+        private void RegisterAltSpaceHotKey()
+        {
+            try
+            {
+                if (_altSpaceHotKey != null)
+                {
+                    _altSpaceHotKey.Unregister();
+                    bool success = _altSpaceHotKey.Register("Alt", "Space", ToggleWindow);
+                    
+                    if (success)
+                    {
+                        System.Diagnostics.Debug.WriteLine("✓ Alt+Space 全局快捷键注册成功");
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine("✗ Alt+Space 全局快捷键注册失败（可能被其他程序占用）");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Alt+Space 热键注册异常：{ex.Message}");
             }
         }
 
         /// <summary>
-        /// 切换窗口显示/隐藏
+        /// 切换窗口显示/隐藏（支持全局快捷键 Alt+Space）
         /// </summary>
         private void ToggleWindow()
         {
@@ -1348,12 +1443,17 @@ namespace AiCallPlatform
                 }
             }
             
+            // 判断当前窗口状态
             if (IsVisible && WindowState != WindowState.Minimized)
             {
+                // 窗口可见 → 隐藏到托盘
+                System.Diagnostics.Debug.WriteLine("快捷键触发：隐藏窗口到托盘");
                 HideWindow();
             }
             else
             {
+                // 窗口隐藏 → 显示到桌面
+                System.Diagnostics.Debug.WriteLine("快捷键触发：显示窗口到桌面");
                 ShowWindow();
             }
         }
@@ -1560,6 +1660,7 @@ namespace AiCallPlatform
                 try
                 {
                     _hotKeyHelper?.Unregister();
+                    _altSpaceHotKey?.Unregister(); // ✅ 注销 Alt+Space 热键
                 }
                 catch { }
                 
@@ -1752,6 +1853,411 @@ namespace AiCallPlatform
             dialog.ShowDialog();
             
             return selectedAction;
+        }
+
+        /// <summary>
+        /// 显示快捷键列表对话框（跟随主题的无边框设计）
+        /// </summary>
+        private void ShowKeyboardShortcuts()
+        {
+            var dialog = new Window
+            {
+                Width = 650,
+                Height = 540,  // 增加高度，确保提示完整显示
+                MinWidth = 550,  // 最小宽度
+                MinHeight = 450, // 最小高度
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.CanResize,  // ✅ 允许调整大小
+                WindowStyle = WindowStyle.None,  // 无边框
+                AllowsTransparency = true,       // 透明
+                Background = Brushes.Transparent // 透明背景
+            };
+            
+            // ESC 键关闭对话框
+            dialog.KeyDown += (s, args) =>
+            {
+                if (args.Key == Key.Escape)
+                {
+                    dialog.Close();
+                }
+            };
+            
+            // ✅ 创建圆角边框容器（跟随主题）
+            var mainBorder = new Border
+            {
+                Background = (SolidColorBrush)this.TryFindResource("WindowBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(255, 255, 255)),
+                BorderBrush = (SolidColorBrush)this.TryFindResource("BorderBrush") ?? new SolidColorBrush(Color.FromRgb(220, 220, 220)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12)
+            };
+            
+            var containerGrid = new Grid();
+            
+            // ✅ 添加调整大小的拖拽区域（8个方向）
+            AddResizeBorders(containerGrid, dialog);
+            
+            // 添加自定义标题栏（可拖动）- ⭐ 设置高层级确保可点击
+            var titleBar = new Border
+            {
+                Height = 50,
+                Background = (SolidColorBrush)this.TryFindResource("SidebarBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(250, 250, 250)),
+                BorderBrush = (SolidColorBrush)this.TryFindResource("BorderBrush") ?? new SolidColorBrush(Color.FromRgb(220, 220, 220)),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                CornerRadius = new CornerRadius(12, 12, 0, 0),
+                VerticalAlignment = VerticalAlignment.Top
+            };
+            Panel.SetZIndex(titleBar, 10); // ⭐ 设置最高层级
+            
+            // 标题栏内容
+            var titleGrid = new Grid();
+            
+            // 标题文字
+            var titleText = new TextBlock
+            {
+                Text = "⌨️ 键盘快捷方式",
+                FontSize = 16,
+                FontWeight = FontWeights.Bold,
+                Foreground = (SolidColorBrush)this.TryFindResource("TextBrush") ?? new SolidColorBrush(Color.FromRgb(51, 51, 51)),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(20, 0, 0, 0)
+            };
+            titleGrid.Children.Add(titleText);
+            
+            // 关闭按钮（修复点击事件）
+            var closeButton = new Button
+            {
+                Content = "✕",
+                Width = 40,
+                Height = 40,
+                FontSize = 18,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Foreground = (SolidColorBrush)this.TryFindResource("TextSecondaryBrush") ?? new SolidColorBrush(Color.FromRgb(128, 128, 128)),
+                Cursor = Cursors.Hand
+            };
+            
+            // ✅ 修复：使用强引用，确保事件不会失效
+            closeButton.Click += (s, e) => 
+            {
+                e.Handled = true;
+                dialog.Close();
+            };
+            
+            // 鼠标悬停效果
+            closeButton.MouseEnter += (s, e) =>
+            {
+                ((Button)s).Background = new SolidColorBrush(Color.FromRgb(232, 17, 35));
+                ((Button)s).Foreground = Brushes.White;
+            };
+            closeButton.MouseLeave += (s, e) =>
+            {
+                ((Button)s).Background = Brushes.Transparent;
+                ((Button)s).Foreground = (SolidColorBrush)this.TryFindResource("TextSecondaryBrush") ?? new SolidColorBrush(Color.FromRgb(128, 128, 128));
+            };
+            
+            titleGrid.Children.Add(closeButton);
+            titleBar.Child = titleGrid;
+            
+            // 标题栏可拖动
+            titleBar.MouseLeftButtonDown += (s, e) =>
+            {
+                if (e.ClickCount == 1)
+                {
+                    dialog.DragMove();
+                }
+            };
+            
+            containerGrid.Children.Add(titleBar);
+            
+            // 主内容区域
+            var mainPanel = new StackPanel
+            {
+                Margin = new Thickness(25, 15, 25, 25) // ⭐ 左右下留边距，顶部小边距（ScrollViewer已留出标题栏空间）
+            };
+            
+            // 创建快捷键列表
+            var shortcuts = new[]
+            {
+                new { Category = "对话管理", Items = new[]
+                    {
+                        new { Keys = "Ctrl + Shift + O", Description = "打开新聊天" },
+                        new { Keys = "Ctrl + Shift + Backspace", Description = "删除当前聊天" }
+                    }
+                },
+                new { Category = "界面操作", Items = new[]
+                    {
+                        new { Keys = "Ctrl + Shift + S", Description = "切换边栏显示/隐藏" },
+                        new { Keys = "Shift + Esc", Description = "聚焦到输入框" }
+                    }
+                },
+                new { Category = "设置与帮助", Items = new[]
+                    {
+                        new { Keys = "Ctrl + Shift + I", Description = "打开设置" },
+                        new { Keys = "Ctrl + /", Description = "显示快捷键列表" }
+                    }
+                },
+                new { Category = "全局快捷键", Items = new[]
+                    {
+                        new { Keys = "Alt + Space", Description = "切换窗口显示/隐藏到托盘" }
+                    }
+                }
+            };
+            
+            // 渲染快捷键列表（跟随主题，紧凑布局）
+            bool isFirst = true;
+            foreach (var category in shortcuts)
+            {
+                // 分类标题（跟随主题颜色）
+                var categoryTitle = new TextBlock
+                {
+                    Text = category.Category,
+                    FontSize = 15,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(33, 150, 243)), // 保持蓝色强调
+                    Margin = isFirst ? new Thickness(0, 0, 0, 8) : new Thickness(0, 12, 0, 8) // 第一个分类上边距为0
+                };
+                isFirst = false;
+                mainPanel.Children.Add(categoryTitle);
+                
+                // 分类下的快捷键项
+                foreach (var item in category.Items)
+                {
+                    var itemGrid = new Grid
+                    {
+                        Margin = new Thickness(0, 4, 0, 4) // 紧凑间距
+                    };
+                    itemGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+                    itemGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    
+                    // 快捷键
+                    var keysPanel = new StackPanel
+                    {
+                        Orientation = System.Windows.Controls.Orientation.Horizontal
+                    };
+                    
+                    foreach (var key in item.Keys.Split(new[] { " + " }, StringSplitOptions.None))
+                    {
+                        if (keysPanel.Children.Count > 0)
+                        {
+                            keysPanel.Children.Add(new TextBlock
+                            {
+                                Text = "+",
+                                Margin = new Thickness(5, 0, 5, 0),
+                                VerticalAlignment = VerticalAlignment.Center,
+                                Foreground = (SolidColorBrush)this.TryFindResource("TextSecondaryBrush") ?? new SolidColorBrush(Color.FromRgb(128, 128, 128))
+                            });
+                        }
+                        
+                        var keyBorder = new Border
+                        {
+                            Background = (SolidColorBrush)this.TryFindResource("InputBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(255, 255, 255)),
+                            BorderBrush = (SolidColorBrush)this.TryFindResource("BorderBrush") ?? new SolidColorBrush(Color.FromRgb(200, 200, 200)),
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(4),
+                            Padding = new Thickness(8, 4, 8, 4),
+                            Child = new TextBlock
+                            {
+                                Text = key.Trim(),
+                                FontSize = 12,
+                                FontWeight = FontWeights.Medium,
+                                Foreground = (SolidColorBrush)this.TryFindResource("TextBrush") ?? new SolidColorBrush(Color.FromRgb(51, 51, 51))
+                            }
+                        };
+                        keysPanel.Children.Add(keyBorder);
+                    }
+                    
+                    Grid.SetColumn(keysPanel, 0);
+                    itemGrid.Children.Add(keysPanel);
+                    
+                    // 描述（跟随主题颜色）
+                    var description = new TextBlock
+                    {
+                        Text = item.Description,
+                        FontSize = 14,
+                        Foreground = (SolidColorBrush)this.TryFindResource("TextBrush") ?? new SolidColorBrush(Color.FromRgb(85, 85, 85)),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    Grid.SetColumn(description, 1);
+                    itemGrid.Children.Add(description);
+                    
+                    mainPanel.Children.Add(itemGrid);
+                }
+            }
+            
+            // 底部提示（跟随主题颜色）
+            // ⭐ 判断当前是暗黑还是明亮模式
+            var windowBg = (SolidColorBrush)this.TryFindResource("WindowBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(255, 255, 255));
+            bool isDarkMode = windowBg.Color.R < 128; // 简单判断：背景色较暗则为暗黑模式
+            
+            var tipBorder = new Border
+            {
+                Background = isDarkMode 
+                    ? new SolidColorBrush(Color.FromArgb(80, 33, 150, 243))  // 暗黑模式：半透明蓝色
+                    : new SolidColorBrush(Color.FromRgb(232, 240, 254)),     // 明亮模式：浅蓝色
+                BorderBrush = isDarkMode
+                    ? new SolidColorBrush(Color.FromRgb(70, 130, 200))       // 暗黑模式：深蓝色边框
+                    : new SolidColorBrush(Color.FromRgb(33, 150, 243)),      // 明亮模式：蓝色边框
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(12, 8, 12, 8),
+                Margin = new Thickness(0, 15, 0, 0)
+            };
+            
+            var tipText = new TextBlock
+            {
+                Text = "💡 提示：按 Esc 键或点击右上角 ✕ 关闭窗口",
+                FontSize = 12,
+                Foreground = isDarkMode
+                    ? new SolidColorBrush(Color.FromRgb(120, 180, 255))  // 暗黑模式：浅蓝色文字
+                    : new SolidColorBrush(Color.FromRgb(33, 150, 243))   // 明亮模式：蓝色文字
+            };
+            tipBorder.Child = tipText;
+            mainPanel.Children.Add(tipBorder);
+            
+            // ✅ 使用 ScrollViewer 包裹内容（窗口变小时可以滚动）
+            var scrollViewer = new ScrollViewer
+            {
+                Content = mainPanel,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Margin = new Thickness(0, 50, 0, 0) // ⭐ 从标题栏下方开始，不覆盖标题栏
+            };
+            Panel.SetZIndex(scrollViewer, 0); // ⭐ 设置低层级，避免覆盖标题栏
+            
+            containerGrid.Children.Add(scrollViewer);
+            mainBorder.Child = containerGrid;
+            dialog.Content = mainBorder;
+            dialog.ShowDialog();
+        }
+        
+        /// <summary>
+        /// 为对话框添加调整大小的边框（8个方向）
+        /// </summary>
+        private void AddResizeBorders(Grid grid, Window window)
+        {
+            const int resizeBorderThickness = 5;
+            
+            // 上边
+            var topBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Height = resizeBorderThickness,
+                VerticalAlignment = VerticalAlignment.Top,
+                Cursor = Cursors.SizeNS
+            };
+            Panel.SetZIndex(topBorder, 5); // ⭐ 设置较高层级，确保可以拖动调整大小
+            topBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.Top);
+            grid.Children.Add(topBorder);
+            
+            // 下边
+            var bottomBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Height = resizeBorderThickness,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Cursor = Cursors.SizeNS
+            };
+            Panel.SetZIndex(bottomBorder, 5);
+            bottomBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.Bottom);
+            grid.Children.Add(bottomBorder);
+            
+            // 左边
+            var leftBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Width = resizeBorderThickness,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Cursor = Cursors.SizeWE
+            };
+            Panel.SetZIndex(leftBorder, 5);
+            leftBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.Left);
+            grid.Children.Add(leftBorder);
+            
+            // 右边
+            var rightBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Width = resizeBorderThickness,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Cursor = Cursors.SizeWE
+            };
+            Panel.SetZIndex(rightBorder, 5);
+            rightBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.Right);
+            grid.Children.Add(rightBorder);
+            
+            // 左上角
+            var topLeftBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Width = 8,
+                Height = 8,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Cursor = Cursors.SizeNWSE
+            };
+            Panel.SetZIndex(topLeftBorder, 5);
+            topLeftBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.TopLeft);
+            grid.Children.Add(topLeftBorder);
+            
+            // 右上角
+            var topRightBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Width = 8,
+                Height = 8,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Cursor = Cursors.SizeNESW
+            };
+            Panel.SetZIndex(topRightBorder, 5);
+            topRightBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.TopRight);
+            grid.Children.Add(topRightBorder);
+            
+            // 左下角
+            var bottomLeftBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Width = 8,
+                Height = 8,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Cursor = Cursors.SizeNESW
+            };
+            Panel.SetZIndex(bottomLeftBorder, 5);
+            bottomLeftBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.BottomLeft);
+            grid.Children.Add(bottomLeftBorder);
+            
+            // 右下角
+            var bottomRightBorder = new Border
+            {
+                Background = Brushes.Transparent,
+                Width = 8,
+                Height = 8,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Cursor = Cursors.SizeNWSE
+            };
+            Panel.SetZIndex(bottomRightBorder, 5);
+            bottomRightBorder.MouseLeftButtonDown += (s, e) => ResizeDialogWindow(window, ResizeDirection.BottomRight);
+            grid.Children.Add(bottomRightBorder);
+        }
+        
+        /// <summary>
+        /// 调整对话框窗口大小
+        /// </summary>
+        private void ResizeDialogWindow(Window window, ResizeDirection direction)
+        {
+            try
+            {
+                var hwndSource = System.Windows.PresentationSource.FromVisual(window) as System.Windows.Interop.HwndSource;
+                if (hwndSource != null)
+                {
+                    NativeMethods.SendMessage(hwndSource.Handle, 0x112, (IntPtr)(61440 + direction), IntPtr.Zero);
+                }
+            }
+            catch { }
         }
 
         #endregion

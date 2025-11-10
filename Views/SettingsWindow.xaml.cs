@@ -31,6 +31,9 @@ namespace AiCallPlatform.Views
             InitializeComponent();
             _appData = appData;
             
+            // ✅ 添加 ESC 键关闭功能
+            KeyDown += SettingsWindow_KeyDown;
+            
             try
             {
                 _allModels = ModelLibrary.GetAllModels();
@@ -57,6 +60,17 @@ namespace AiCallPlatform.Views
             
             // 加载图片库
             LoadImageGallery();
+        }
+        
+        /// <summary>
+        /// 窗口快捷键处理（ESC 键关闭）
+        /// </summary>
+        private void SettingsWindow_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                Close();
+            }
         }
 
         #region API配置管理
