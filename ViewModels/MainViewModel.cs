@@ -220,6 +220,14 @@ namespace AiCallPlatform.ViewModels
             get => _isSelectMode;
             set => SetProperty(ref _isSelectMode, value);
         }
+        
+        // ⭐ 引用消息属性（用于类似ChatGPT的引用功能）
+        private Message _quotedMessage;
+        public Message QuotedMessage
+        {
+            get => _quotedMessage;
+            set => SetProperty(ref _quotedMessage, value);
+        }
 
         #endregion
 
@@ -381,10 +389,19 @@ namespace AiCallPlatform.ViewModels
                 CreateNewConversation();
             }
 
+            // ⭐ 如果有引用消息，添加引用前缀
+            string messageContent = InputText.Trim();
+            if (QuotedMessage != null)
+            {
+                var roleText = QuotedMessage.Role == MessageRole.User ? "用户" : "AI助手";
+                var quotedText = $"【引用 - {roleText} {QuotedMessage.Timestamp:MM-dd HH:mm}】\n> {QuotedMessage.Content.Replace("\n", "\n> ")}\n\n{messageContent}";
+                messageContent = quotedText;
+            }
+
             var userMessage = new Message
             {
                 Role = MessageRole.User,
-                Content = InputText.Trim(),
+                Content = messageContent,
                 Attachments = new List<MessageAttachment>(_pendingAttachments) // 添加附件
             };
 
@@ -395,6 +412,7 @@ namespace AiCallPlatform.ViewModels
             InputText = string.Empty;
             _pendingAttachments.Clear(); // 清空临时附件
             PreviewImages.Clear(); // 清空预览图
+            QuotedMessage = null; // ⭐ 清空引用消息
             IsSending = true;
 
             // 创建助手消息

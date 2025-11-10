@@ -36,6 +36,19 @@ namespace AiCallPlatform
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
             
+            // ⭐ 监听QuotedMessage变化，自动隐藏引用预览
+            _viewModel.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == nameof(_viewModel.QuotedMessage))
+                {
+                    // 当QuotedMessage被清空时，隐藏引用预览框
+                    if (_viewModel.QuotedMessage == null)
+                    {
+                        QuotePreviewBorder.Visibility = Visibility.Collapsed;
+                    }
+                }
+            };
+            
             // 监听窗口状态变化以更新最大化按钮图标
             this.StateChanged += (s, e) => UpdateMaximizeButton();
 
@@ -388,7 +401,10 @@ namespace AiCallPlatform
             if (conversation == null)
                 return;
 
-            var dialog = new InputDialog("重命名对话", "请输入新的对话标题：", conversation.Title);
+            var dialog = new InputDialog("重命名对话", "请输入新的对话标题：", conversation.Title)
+            {
+                Owner = this
+            };
             if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
             {
                 conversation.Title = dialog.InputText;
@@ -2565,7 +2581,7 @@ namespace AiCallPlatform
         #region 消息操作功能
 
         /// <summary>
-        /// 复制消息
+        /// 复制消息（带重试机制，修复剪贴板错误）
         /// </summary>
         private void CopyMessage_Click(object sender, RoutedEventArgs e)
         {
@@ -2574,21 +2590,47 @@ namespace AiCallPlatform
 
             if (message != null && !string.IsNullOrEmpty(message.Content))
             {
-                try
+                // 使用重试机制避免剪贴板被占用的错误
+                bool success = false;
+                int retryCount = 3;
+                
+                for (int i = 0; i < retryCount; i++)
                 {
-                    System.Windows.Clipboard.SetText(message.Content);
-                    // 可选：显示提示
-                    // MessageBox.Show("消息已复制到剪贴板", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    try
+                    {
+                        // 先清空剪贴板
+                        System.Windows.Clipboard.Clear();
+                        System.Threading.Thread.Sleep(50);
+                        
+                        // 设置文本
+                        System.Windows.Clipboard.SetText(message.Content);
+                        success = true;
+                        break;
+                    }
+                    catch (System.Runtime.InteropServices.COMException)
+                    {
+                        // 剪贴板被占用，等待后重试
+                        System.Threading.Thread.Sleep(100);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (i == retryCount - 1)
+                        {
+                            MessageBox.Show($"复制失败：{ex.Message}\n\n提示：请稍后重试", "错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
+                    }
                 }
-                catch (Exception ex)
+                
+                if (success)
                 {
-                    MessageBox.Show($"复制失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    // 显示简短的成功提示
+                    System.Diagnostics.Debug.WriteLine("✓ 消息已复制到剪贴板");
                 }
             }
         }
 
         /// <summary>
-        /// 复制为引用格式
+        /// 复制为引用格式（显示引用预览框，类似ChatGPT样式）
         /// </summary>
         private void CopyAsQuote_Click(object sender, RoutedEventArgs e)
         {
@@ -2599,16 +2641,37 @@ namespace AiCallPlatform
             {
                 try
                 {
+                    // 保存引用的消息到ViewModel
+                    _viewModel.QuotedMessage = message;
+                    
+                    // 更新引用预览框的内容
                     var roleText = message.Role == Models.MessageRole.User ? "用户" : "AI助手";
-                    var quotedText = $"【引用 - {roleText} {message.Timestamp:MM-dd HH:mm}】\n{message.Content}";
-                    System.Windows.Clipboard.SetText(quotedText);
-                    // MessageBox.Show("引用已复制到剪贴板", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    QuoteHeaderText.Text = $"引用 - {roleText} {message.Timestamp:MM-dd HH:mm}";
+                    QuoteContentText.Text = message.Content;
+                    
+                    // 显示引用预览框
+                    QuotePreviewBorder.Visibility = Visibility.Visible;
+                    
+                    // 聚焦到输入框
+                    InputTextBox?.Focus();
+                    
+                    System.Diagnostics.Debug.WriteLine("✓ 引用预览已显示");
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"复制失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show($"添加引用失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
+        }
+        
+        /// <summary>
+        /// 关闭引用预览
+        /// </summary>
+        private void CloseQuotePreview_Click(object sender, RoutedEventArgs e)
+        {
+            _viewModel.QuotedMessage = null;
+            // QuotePreviewBorder.Visibility 会通过PropertyChanged自动更新
+            System.Diagnostics.Debug.WriteLine("✓ 引用预览已关闭");
         }
 
         /// <summary>
@@ -2622,7 +2685,10 @@ namespace AiCallPlatform
             if (message != null && !string.IsNullOrEmpty(message.Content))
             {
                 // 打开输入对话框让用户设置标题
-                var dialog = new InputDialog("添加快捷短语", "请为这条消息设置一个标题：", "");
+                var dialog = new InputDialog("添加快捷短语", "请为这条消息设置一个标题：", "")
+                {
+                    Owner = this
+                };
                 if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
                 {
                     var newPhrase = new Models.QuickPhrase

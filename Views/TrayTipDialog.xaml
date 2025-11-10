@@ -9,7 +9,7 @@
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
-        FontFamily="Microsoft YaHei, Microsoft YaHei UI">
+        FontFamily="Segoe UI Emoji, Microsoft YaHei, Microsoft YaHei UI">
     
     <Border Background="{DynamicResource ContentBackgroundBrush}" 
             BorderBrush="{DynamicResource BorderBrush}" 

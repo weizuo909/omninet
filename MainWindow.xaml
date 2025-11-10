@@ -13,7 +13,7 @@
         WindowStyle="None"
         ResizeMode="NoResize"
         MinWidth="800" MinHeight="500"
-        FontFamily="Microsoft YaHei, Microsoft YaHei UI"
+        FontFamily="Segoe UI Emoji, Microsoft YaHei, Microsoft YaHei UI"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
         UseLayoutRounding="True"
@@ -1117,6 +1117,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 工具栏 -->
@@ -1211,8 +1212,87 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
+                    <!-- ⭐ 引用预览区域（类似ChatGPT样式） -->
+                    <Border x:Name="QuotePreviewBorder"
+                           Grid.Row="2"
+                           Background="{DynamicResource SidebarBackgroundBrush}"
+                           BorderBrush="{DynamicResource BorderBrush}"
+                           BorderThickness="1"
+                           CornerRadius="8"
+                           Padding="12"
+                           Margin="0,0,0,10"
+                           Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- 左侧返回箭头图标 -->
+                            <TextBlock Grid.Column="0"
+                                      Text="↵"
+                                      FontSize="18"
+                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                      VerticalAlignment="Top"
+                                      Margin="0,0,10,0"/>
+                            
+                            <!-- 引用内容 -->
+                            <StackPanel Grid.Column="1">
+                                <TextBlock x:Name="QuoteHeaderText"
+                                          Text="引用 - 用户"
+                                          FontSize="12"
+                                          FontWeight="SemiBold"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
+                                          Margin="0,0,0,4"/>
+                                <TextBlock x:Name="QuoteContentText"
+                                          Text="引用的消息内容..."
+                                          FontSize="13"
+                                          Foreground="{DynamicResource TextBrush}"
+                                          TextTrimming="CharacterEllipsis"
+                                          MaxHeight="60"
+                                          TextWrapping="Wrap"/>
+                            </StackPanel>
+                            
+                            <!-- 右侧关闭按钮 -->
+                            <Button Grid.Column="2"
+                                   Content="✕"
+                                   Click="CloseQuotePreview_Click"
+                                   Width="24"
+                                   Height="24"
+                                   FontSize="16"
+                                   Background="Transparent"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   BorderThickness="0"
+                                   Cursor="Hand"
+                                   VerticalAlignment="Top"
+                                   ToolTip="取消引用">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}"
+                                                           CornerRadius="4">
+                                                        <ContentPresenter HorizontalAlignment="Center"
+                                                                         VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </Grid>
+                    </Border>
+
                     <!-- 输入框和发送按钮 -->
-                    <Grid Grid.Row="2">
+                    <Grid Grid.Row="3">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -1252,7 +1332,7 @@
                     </Grid>
 
                     <!-- 版权信息 -->
-                    <TextBlock Grid.Row="3"
+                    <TextBlock Grid.Row="4"
                               Text="v3.5.1 ©WeiZuo"
                               FontSize="11"
                               Foreground="{DynamicResource TextSecondaryBrush}"

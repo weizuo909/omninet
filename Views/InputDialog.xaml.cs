@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 
 namespace AiCallPlatform.Views
 {
@@ -15,8 +16,39 @@ namespace AiCallPlatform.Views
             TxtTitle.Text = title;
             TxtPrompt.Text = prompt;
             TxtInput.Text = defaultValue;
-            TxtInput.Focus();
-            TxtInput.SelectAll();
+            
+            // ⭐ 如果没有设置 Owner，自动使用主窗口作为 Owner
+            if (Owner == null && Application.Current.MainWindow != null)
+            {
+                Owner = Application.Current.MainWindow;
+            }
+            
+            // ⭐ 加载完成后聚焦输入框
+            Loaded += (s, e) =>
+            {
+                TxtInput.Focus();
+                TxtInput.SelectAll();
+            };
+        }
+
+        /// <summary>
+        /// 标题栏拖动
+        /// </summary>
+        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 1)
+            {
+                DragMove();
+            }
+        }
+
+        /// <summary>
+        /// 关闭按钮
+        /// </summary>
+        private void Close_Click(object sender, RoutedEventArgs e)
+        {
+            DialogResult = false;
+            Close();
         }
 
         private void OK_Click(object sender, RoutedEventArgs e)

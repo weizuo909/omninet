@@ -9,7 +9,7 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         MinWidth="800" MinHeight="600"
-        FontFamily="Microsoft YaHei, Microsoft YaHei UI"
+        FontFamily="Segoe UI Emoji, Microsoft YaHei, Microsoft YaHei UI"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
         UseLayoutRounding="True"

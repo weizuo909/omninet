@@ -6,7 +6,7 @@
              mc:Ignorable="d" 
              d:DesignHeight="40" d:DesignWidth="400"
              Focusable="True"
-             FontFamily="Microsoft YaHei, Microsoft YaHei UI">
+             FontFamily="Segoe UI Emoji, Microsoft YaHei, Microsoft YaHei UI">
     <Border x:Name="MainBorder"
             BorderBrush="#B0BEC5" 
             BorderThickness="1.5" 
