@@ -177,29 +177,190 @@ namespace AiCallPlatform.Helpers
                 ? string.Join("\n", fenced.Lines)
                 : codeBlock.Lines.ToString();
 
-            var run = new Run(code)
-            {
-                Foreground = isDarkMode 
-                    ? new SolidColorBrush(Color.FromRgb(230, 230, 230))  // ⭐ 暗夜：浅灰色文本
-                    : new SolidColorBrush(Color.FromRgb(51, 51, 51))     // ⭐ 明亮：深色文本
-            };
+            // 获取语言标识（如果有）
+            var language = codeBlock is FencedCodeBlock fencedBlock ? fencedBlock.Info : string.Empty;
 
-            var para = new Paragraph
+            // 创建包含代码块和复制按钮的容器
+            var containerBorder = new Border
             {
                 Margin = new Thickness(0, 0, 0, 12),
-                Padding = new Thickness(12),
                 Background = isDarkMode 
-                    ? new SolidColorBrush(Color.FromRgb(45, 45, 48))     // ⭐ 暗夜：深灰背景
-                    : new SolidColorBrush(Color.FromRgb(246, 248, 250)),  // ⭐ 明亮：浅灰背景
+                    ? new SolidColorBrush(Color.FromRgb(45, 45, 48))     // 暗夜：深灰背景
+                    : new SolidColorBrush(Color.FromRgb(246, 248, 250)),  // 明亮：浅灰背景
                 BorderBrush = isDarkMode 
-                    ? new SolidColorBrush(Color.FromRgb(70, 70, 70))      // ⭐ 暗夜：中灰边框
-                    : new SolidColorBrush(Color.FromRgb(200, 200, 200)),  // ⭐ 明亮：浅灰边框
+                    ? new SolidColorBrush(Color.FromRgb(70, 70, 70))      // 暗夜：中灰边框
+                    : new SolidColorBrush(Color.FromRgb(200, 200, 200)),  // 明亮：浅灰边框
                 BorderThickness = new Thickness(1),
-                FontFamily = new FontFamily("Consolas, Courier New")
+                CornerRadius = new CornerRadius(6),
+                IsHitTestVisible = true  // 允许接收鼠标事件
             };
 
-            para.Inlines.Add(run);
-            doc.Blocks.Add(para);
+            var mainGrid = new Grid();
+            mainGrid.IsHitTestVisible = true;  // 允许接收鼠标事件
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // 顶部工具栏（包含语言标识和复制按钮）
+            var toolbarBorder = new Border
+            {
+                Background = isDarkMode
+                    ? new SolidColorBrush(Color.FromRgb(35, 35, 38))
+                    : new SolidColorBrush(Color.FromRgb(240, 242, 245)),
+                BorderBrush = isDarkMode
+                    ? new SolidColorBrush(Color.FromRgb(70, 70, 70))
+                    : new SolidColorBrush(Color.FromRgb(200, 200, 200)),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(12, 6, 8, 6),
+                IsHitTestVisible = true  // 允许接收鼠标事件
+            };
+
+            var toolbarGrid = new Grid();
+            toolbarGrid.IsHitTestVisible = true;  // 允许接收鼠标事件
+            toolbarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            toolbarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            // 语言标识
+            if (!string.IsNullOrEmpty(language))
+            {
+                var languageText = new TextBlock
+                {
+                    Text = language,
+                    FontSize = 11,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = isDarkMode
+                        ? new SolidColorBrush(Color.FromRgb(160, 160, 160))
+                        : new SolidColorBrush(Color.FromRgb(100, 100, 100)),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 8, 0)
+                };
+                Grid.SetColumn(languageText, 0);
+                toolbarGrid.Children.Add(languageText);
+            }
+
+            // 复制按钮
+            var copyButton = new Button
+            {
+                Content = "📋 复制代码",
+                FontSize = 11,
+                Padding = new Thickness(8, 4, 8, 4),
+                Background = Brushes.Transparent,
+                Foreground = isDarkMode
+                    ? new SolidColorBrush(Color.FromRgb(180, 180, 180))
+                    : new SolidColorBrush(Color.FromRgb(80, 80, 80)),
+                BorderBrush = isDarkMode
+                    ? new SolidColorBrush(Color.FromRgb(90, 90, 90))
+                    : new SolidColorBrush(Color.FromRgb(180, 180, 180)),
+                BorderThickness = new Thickness(1),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = "复制代码块内容",
+                Tag = code,  // 将代码内容存储在 Tag 中
+                IsHitTestVisible = true,  // 允许接收鼠标事件
+                Focusable = true  // 允许获得焦点
+            };
+
+            // 设置按钮样式
+            var buttonStyle = new Style(typeof(Border));
+            var template = new ControlTemplate(typeof(Button));
+            var templateBorder = new FrameworkElementFactory(typeof(Border));
+            templateBorder.Name = "border";
+            templateBorder.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+            templateBorder.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
+            templateBorder.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
+            templateBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+            templateBorder.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
+            
+            var contentPresenter = new FrameworkElementFactory(typeof(ContentPresenter));
+            contentPresenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            contentPresenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            templateBorder.AppendChild(contentPresenter);
+            
+            template.VisualTree = templateBorder;
+
+            // 添加鼠标悬停效果
+            var hoverTrigger = new System.Windows.Trigger { Property = Button.IsMouseOverProperty, Value = true };
+            hoverTrigger.Setters.Add(new Setter(Button.BackgroundProperty, 
+                isDarkMode 
+                    ? new SolidColorBrush(Color.FromRgb(60, 60, 65))
+                    : new SolidColorBrush(Color.FromRgb(230, 232, 235))));
+            template.Triggers.Add(hoverTrigger);
+
+            copyButton.Template = template;
+
+            // 复制按钮点击事件
+            copyButton.Click += (sender, e) =>
+            {
+                try
+                {
+                    var btn = sender as Button;
+                    if (btn?.Tag is string codeContent)
+                    {
+                        Clipboard.SetText(codeContent);
+                        // 修改按钮文本以提供反馈
+                        var originalContent = btn.Content;
+                        btn.Content = "✓ 已复制";
+                        btn.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));  // 绿色
+                        
+                        // 2秒后恢复原始文本
+                        var timer = new System.Windows.Threading.DispatcherTimer
+                        {
+                            Interval = TimeSpan.FromSeconds(2)
+                        };
+                        timer.Tick += (s, args) =>
+                        {
+                            btn.Content = originalContent;
+                            btn.Foreground = isDarkMode
+                                ? new SolidColorBrush(Color.FromRgb(180, 180, 180))
+                                : new SolidColorBrush(Color.FromRgb(80, 80, 80));
+                            timer.Stop();
+                        };
+                        timer.Start();
+                    }
+                }
+                catch
+                {
+                    // 复制失败时静默处理
+                }
+            };
+
+            Grid.SetColumn(copyButton, 1);
+            toolbarGrid.Children.Add(copyButton);
+            toolbarBorder.Child = toolbarGrid;
+            Grid.SetRow(toolbarBorder, 0);
+            mainGrid.Children.Add(toolbarBorder);
+
+            // 代码内容区域
+            var codeTextBox = new TextBox
+            {
+                Text = code,
+                IsReadOnly = true,
+                FontFamily = new FontFamily("Consolas, Courier New"),
+                FontSize = 13,
+                Foreground = isDarkMode 
+                    ? new SolidColorBrush(Color.FromRgb(230, 230, 230))
+                    : new SolidColorBrush(Color.FromRgb(51, 51, 51)),
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(12),
+                TextWrapping = TextWrapping.NoWrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                IsTabStop = false,
+                Cursor = System.Windows.Input.Cursors.IBeam
+            };
+
+            Grid.SetRow(codeTextBox, 1);
+            mainGrid.Children.Add(codeTextBox);
+
+            containerBorder.Child = mainGrid;
+
+            // 使用 BlockUIContainer 将整个容器添加到 FlowDocument
+            var blockContainer = new BlockUIContainer(containerBorder)
+            {
+                Margin = new Thickness(0),
+                IsEnabled = true  // 确保容器已启用
+            };
+
+            doc.Blocks.Add(blockContainer);
         }
 
         private static void AddList(FlowDocument doc, ListBlock list, bool isDarkMode)

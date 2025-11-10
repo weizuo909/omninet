@@ -1037,6 +1037,7 @@
                                         <!-- ⭐ 支持Markdown渲染的富文本框 -->
                                         <RichTextBox helpers:FlowDocumentBehavior.MarkdownText="{Binding Content}"
                                                     IsReadOnly="True"
+                                                    IsDocumentEnabled="True"
                                                     BorderThickness="0"
                                                     Background="Transparent"
                                                     Padding="0"
