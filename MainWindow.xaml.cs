@@ -62,12 +62,21 @@ namespace AiCallPlatform
         }
         
         /// <summary>
-        /// 初始化主题
+        /// 初始化主题（从保存的设置中加载）
         /// </summary>
         private void InitializeTheme()
         {
-            // 默认使用系统主题
-            ApplyTheme(Helpers.ThemeMode.Auto);
+            // ⭐ 从保存的设置中加载主题模式
+            Helpers.ThemeMode savedTheme = Helpers.ThemeMode.Auto; // 默认跟随系统
+            
+            if (_viewModel?.AppData?.TraySettings != null)
+            {
+                int themeValue = _viewModel.AppData.TraySettings.ThemeMode;
+                savedTheme = (Helpers.ThemeMode)themeValue;
+            }
+            
+            // 应用保存的主题
+            ApplyTheme(savedTheme);
             
             // 开始监听系统主题变化
             Helpers.ThemeManager.StartMonitoringSystemTheme();
@@ -92,13 +101,32 @@ namespace AiCallPlatform
         private Helpers.ThemeMode _currentTheme = Helpers.ThemeMode.Light;
         
         /// <summary>
-        /// 应用主题
+        /// 应用主题（并自动保存设置）
         /// </summary>
         private void ApplyTheme(Helpers.ThemeMode mode)
         {
             _currentTheme = mode;
             Helpers.ThemeManager.ApplyTheme(this, mode);
             UpdateThemeButton(mode);
+            
+            // ⭐ 保存主题设置到配置文件
+            if (_viewModel?.AppData?.TraySettings != null)
+            {
+                _viewModel.AppData.TraySettings.ThemeMode = (int)mode;
+                
+                // 异步保存，不阻塞UI
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try
+                    {
+                        _viewModel.SaveData();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"保存主题设置失败：{ex.Message}");
+                    }
+                });
+            }
             
             // 强制刷新对话消息列表，确保主题立即生效
             RefreshMessageList();
@@ -1333,6 +1361,18 @@ namespace AiCallPlatform
             var exitItem = new System.Windows.Forms.ToolStripMenuItem("❌ 退出程序");
             exitItem.Click += (s, e) => {
                 _isReallyClosing = true;
+                
+                // ⭐ 退出前保存所有配置
+                try
+                {
+                    _viewModel?.SaveData();
+                    System.Diagnostics.Debug.WriteLine("✓ 配置已保存（从托盘退出）");
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"✗ 保存配置失败：{ex.Message}");
+                }
+                
                 Application.Current.Shutdown();
             };
             contextMenu.Items.Add(exitItem);
@@ -1641,8 +1681,20 @@ namespace AiCallPlatform
                         break;
                         
                     case CloseAction.Exit:
-                        // 彻底退出
+                        // ⭐ 彻底退出前先保存所有配置
                         _isReallyClosing = true;
+                        
+                        // 同步保存数据（确保配置不丢失）
+                        try
+                        {
+                            _viewModel?.SaveData();
+                            System.Diagnostics.Debug.WriteLine("✓ 配置已保存（含主题设置）");
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"✗ 保存配置失败：{ex.Message}");
+                        }
+                        
                         Application.Current.Shutdown();
                         break;
                         

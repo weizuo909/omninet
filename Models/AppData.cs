@@ -55,6 +55,11 @@ namespace AiCallPlatform.Models
         /// 最小化到托盘
         /// </summary>
         public bool MinimizeToTray { get; set; }
+        
+        /// <summary>
+        /// 主题模式：0=明亮模式(Light), 1=暗夜模式(Dark), 2=跟随系统(Auto)
+        /// </summary>
+        public int ThemeMode { get; set; }
 
         public TraySettings()
         {
@@ -62,6 +67,7 @@ namespace AiCallPlatform.Models
             HotKey = "Q";
             ShowTrayTip = true;
             MinimizeToTray = true;
+            ThemeMode = 2; // 默认跟随系统
         }
     }
 }
