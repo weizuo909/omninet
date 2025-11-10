@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:AiCallPlatform"
         xmlns:conv="clr-namespace:AiCallPlatform.Converters"
+        xmlns:helpers="clr-namespace:AiCallPlatform.Helpers"
         mc:Ignorable="d"
         Title="OMNINET（万智天网） v3.5.2 ©WeiZuo" Height="750" Width="1200"
         WindowStartupLocation="CenterScreen"
@@ -951,14 +952,16 @@
                             <Grid Margin="0,0,0,20">
                                 <Border HorizontalAlignment="{Binding Role, Converter={StaticResource RoleToAlignmentConverter}}"
                                        MaxWidth="700"
+                                       MinWidth="120"
                                        Padding="15,12"
                                        CornerRadius="12"
                                        Background="{Binding Role, Converter={StaticResource RoleToBackgroundConverter}}">
-                                    <StackPanel>
+                                    <StackPanel Width="Auto" MaxWidth="670">
                                         <TextBlock FontWeight="SemiBold" 
                                                   FontSize="13"
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                  Margin="0,0,0,8">
+                                                  Margin="0,0,0,8"
+                                                  TextWrapping="NoWrap">
                                             <TextBlock.Text>
                                                 <MultiBinding StringFormat="{}{0} · {1:HH:mm:ss}">
                                                     <Binding Path="Role"/>
@@ -1031,41 +1034,34 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
 
-                                        <!-- 可选择复制的文本 -->
-                                        <TextBox Text="{Binding Content, Mode=OneWay}" 
-                                                TextWrapping="Wrap"
-                                                FontSize="14"
-                                                Foreground="{DynamicResource MessageTextBrush}"
-                                                IsReadOnly="True"
-                                                BorderThickness="0"
-                                                Background="Transparent"
-                                                Padding="0"
-                                                IsTabStop="False"
-                                                Cursor="IBeam">
+                                        <!-- ⭐ 支持Markdown渲染的富文本框 -->
+                                        <RichTextBox helpers:FlowDocumentBehavior.MarkdownText="{Binding Content}"
+                                                    IsReadOnly="True"
+                                                    BorderThickness="0"
+                                                    Background="Transparent"
+                                                    Padding="0"
+                                                    IsTabStop="False"
+                                                    Cursor="IBeam"
+                                                    VerticalScrollBarVisibility="Disabled"
+                                                    HorizontalScrollBarVisibility="Disabled"
+                                                    Width="Auto"
+                                                    HorizontalAlignment="Stretch">
                                             <!-- 右键菜单 -->
-                                            <TextBox.ContextMenu>
+                                            <RichTextBox.ContextMenu>
                                                 <ContextMenu>
                                                     <MenuItem Header="📋 复制消息" Click="CopyMessage_Click" Tag="{Binding}"/>
                                                     <MenuItem Header="📑 复制为引用" Click="CopyAsQuote_Click" Tag="{Binding}"/>
                                                     <Separator/>
                                                     <MenuItem Header="💬 添加为快捷短语" Click="AddToQuickPhrase_Click" Tag="{Binding}"/>
                                                 </ContextMenu>
-                                            </TextBox.ContextMenu>
-                                            <TextBox.Style>
-                                                <Style TargetType="TextBox">
-                                                    <Setter Property="Template">
-                                                        <Setter.Value>
-                                                            <ControlTemplate TargetType="TextBox">
-                                                                <ScrollViewer x:Name="PART_ContentHost" 
-                                                                            Focusable="False"
-                                                                            HorizontalScrollBarVisibility="Hidden"
-                                                                            VerticalScrollBarVisibility="Hidden"/>
-                                                            </ControlTemplate>
-                                                        </Setter.Value>
-                                                    </Setter>
+                                            </RichTextBox.ContextMenu>
+                                            <!-- 移除默认样式边框 -->
+                                            <RichTextBox.Resources>
+                                                <Style TargetType="{x:Type Paragraph}">
+                                                    <Setter Property="Margin" Value="0"/>
                                                 </Style>
-                                            </TextBox.Style>
-                                        </TextBox>
+                                            </RichTextBox.Resources>
+                                        </RichTextBox>
 
                                         <!-- 流式响应指示器 -->
                                         <StackPanel Orientation="Horizontal" 

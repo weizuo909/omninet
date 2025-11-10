@@ -153,6 +153,18 @@ namespace AiCallPlatform
         {
             Dispatcher.InvokeAsync(() =>
             {
+                // ⭐ 强制刷新所有消息的 Markdown 渲染（触发重新渲染以应用新主题）
+                if (_viewModel?.Messages != null)
+                {
+                    foreach (var message in _viewModel.Messages)
+                    {
+                        // 通过重新设置 Content 来触发 FlowDocumentBehavior 重新渲染
+                        var content = message.Content;
+                        message.Content = null;
+                        message.Content = content;
+                    }
+                }
+                
                 // 强制刷新消息列表 ItemsControl
                 if (MessagesControl != null)
                 {
