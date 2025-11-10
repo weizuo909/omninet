@@ -4,7 +4,8 @@
         Title="输入" Height="280" Width="500"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackgroundBrush}"
-        ResizeMode="NoResize">
+        ResizeMode="NoResize"
+        FontFamily="Microsoft YaHei, Microsoft YaHei UI">
 
     <Window.Resources>
         <Style x:Key="ModernButtonStyle" TargetType="Button">

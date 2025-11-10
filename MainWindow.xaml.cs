@@ -28,6 +28,7 @@ namespace AiCallPlatform
         private bool _hasShownTrayTip = false; // 是否已显示过托盘提示
         private bool _isMinimizeButtonClicked = false; // 标记是否是点击最小化按钮触发的
         private bool _isFromCloseDialog = false; // 标记是否来自关闭确认对话框
+        private Window _shortcutsWindow = null; // 快捷键列表窗口实例
 
         public MainWindow()
         {
@@ -311,10 +312,10 @@ namespace AiCallPlatform
                 return;
             }
             
-            // ✅ Ctrl + /：显示快捷键列表
+            // ✅ Ctrl + /：切换快捷键列表显示/隐藏
             if (e.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.Control) // OemQuestion = /
             {
-                ShowKeyboardShortcuts();
+                ToggleKeyboardShortcuts();
                 e.Handled = true;
                 return;
             }
@@ -1908,6 +1909,23 @@ namespace AiCallPlatform
         }
 
         /// <summary>
+        /// 切换快捷键列表显示/隐藏
+        /// </summary>
+        private void ToggleKeyboardShortcuts()
+        {
+            // 如果窗口已经打开，关闭它
+            if (_shortcutsWindow != null)
+            {
+                _shortcutsWindow.Close();
+                _shortcutsWindow = null;
+                return;
+            }
+            
+            // 否则，显示快捷键列表
+            ShowKeyboardShortcuts();
+        }
+        
+        /// <summary>
         /// 显示快捷键列表对话框（跟随主题的无边框设计）
         /// </summary>
         private void ShowKeyboardShortcuts()
@@ -1926,12 +1944,33 @@ namespace AiCallPlatform
                 Background = Brushes.Transparent // 透明背景
             };
             
-            // ESC 键关闭对话框
+            // 保存窗口实例引用
+            _shortcutsWindow = dialog;
+            
+            // 监听窗口关闭事件，清理引用
+            dialog.Closed += (s, e) =>
+            {
+                if (_shortcutsWindow == dialog)
+                {
+                    _shortcutsWindow = null;
+                }
+            };
+            
+            // ESC 键或 Ctrl + / 关闭对话框
             dialog.KeyDown += (s, args) =>
             {
+                // ESC 键关闭
                 if (args.Key == Key.Escape)
                 {
                     dialog.Close();
+                    args.Handled = true;
+                }
+                
+                // Ctrl + / 切换关闭
+                if (args.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    dialog.Close();
+                    args.Handled = true;
                 }
             };
             
@@ -2047,7 +2086,7 @@ namespace AiCallPlatform
                 new { Category = "设置与帮助", Items = new[]
                     {
                         new { Keys = "Ctrl + Shift + I", Description = "打开设置" },
-                        new { Keys = "Ctrl + /", Description = "显示快捷键列表" }
+                        new { Keys = "Ctrl + /", Description = "显示或隐藏快捷键列表" }
                     }
                 },
                 new { Category = "全局快捷键", Items = new[]
@@ -2181,7 +2220,10 @@ namespace AiCallPlatform
             containerGrid.Children.Add(scrollViewer);
             mainBorder.Child = containerGrid;
             dialog.Content = mainBorder;
-            dialog.ShowDialog();
+            
+            // ⭐ 使用 Show() 而不是 ShowDialog()，让窗口变成非模态
+            // 这样主窗口才能接收 Ctrl + / 来关闭快捷键列表
+            dialog.Show();
         }
         
         /// <summary>

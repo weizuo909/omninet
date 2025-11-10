@@ -5,7 +5,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
              d:DesignHeight="40" d:DesignWidth="400"
-             Focusable="True">
+             Focusable="True"
+             FontFamily="Microsoft YaHei, Microsoft YaHei UI">
     <Border x:Name="MainBorder"
             BorderBrush="#B0BEC5" 
             BorderThickness="1.5" 

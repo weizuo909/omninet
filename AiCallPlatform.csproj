@@ -149,6 +149,8 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="app_icon.ico" />
+    <Resource Include="app_logo.png" />
+    <Resource Include="app_logo_small.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

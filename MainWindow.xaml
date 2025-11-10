@@ -6,13 +6,14 @@
         xmlns:local="clr-namespace:AiCallPlatform"
         xmlns:conv="clr-namespace:AiCallPlatform.Converters"
         mc:Ignorable="d"
-        Title="AI调用平台 v3.5.1 ©WeiZuo" Height="750" Width="1200"
+        Title="OMNINET（万智天网） v3.5.1 ©WeiZuo" Height="750" Width="1200"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
         AllowsTransparency="True"
         WindowStyle="None"
         ResizeMode="NoResize"
         MinWidth="800" MinHeight="500"
+        FontFamily="Microsoft YaHei, Microsoft YaHei UI"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
         UseLayoutRounding="True"
@@ -438,8 +439,14 @@
                     
                     <!-- 左侧 - Logo和标题 -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="🤖" FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <TextBlock Text="AI 调用平台" 
+                        <!-- ⭐ 使用PNG格式的专业AI图标（完美显示蓝色渐变） -->
+                        <Image Source="app_logo_small.png" 
+                               Width="28" 
+                               Height="28" 
+                               VerticalAlignment="Center" 
+                               Margin="0,0,10,0"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <TextBlock Text="OMNINET（万智天网）" 
                                   FontSize="15" 
                                            FontWeight="Bold" 
                                   Foreground="{DynamicResource TextBrush}"
