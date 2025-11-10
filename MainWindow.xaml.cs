@@ -5,6 +5,7 @@ using System.Collections.Specialized;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Threading.Tasks;
 using AiCallPlatform.ViewModels;
 using AiCallPlatform.Models;
 using AiCallPlatform.Views;
@@ -22,6 +23,10 @@ namespace AiCallPlatform
         private System.Windows.Forms.NotifyIcon _notifyIcon;
         private HotKeyHelper _hotKeyHelper;
         private bool _isReallyClosing = false;
+        private bool _isHiding = false; // 防抖标志
+        private bool _hasShownTrayTip = false; // 是否已显示过托盘提示
+        private bool _isMinimizeButtonClicked = false; // 标记是否是点击最小化按钮触发的
+        private bool _isFromCloseDialog = false; // 标记是否来自关闭确认对话框
 
         public MainWindow()
         {
@@ -185,39 +190,44 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 窗口加载完成
+        /// 窗口加载完成（优化版，静默检查托盘）
         /// </summary>
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            // 验证托盘图标是否成功显示
-            if (_notifyIcon == null || !_notifyIcon.Visible)
+            // 延迟检查托盘图标状态（给系统足够的初始化时间）
+            Task.Run(async () =>
             {
-                var result = MessageBox.Show(
-                    "托盘图标未能正常显示！\n\n" +
-                    "这会导致窗口隐藏后无法恢复。\n" +
-                    "建议您：\n" +
-                    "1. 不要点击关闭按钮（会导致程序消失）\n" +
-                    "2. 不要使用快捷键隐藏窗口\n" +
-                    "3. 使用窗口最小化代替\n\n" +
-                    "是否尝试重新初始化托盘图标？",
-                    "托盘功能警告",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-
-                if (result == MessageBoxResult.Yes)
+                await Task.Delay(500); // 等待500ms
+                
+                Dispatcher.Invoke(() =>
                 {
-                    InitializeTrayIcon();
-                    
-                    if (_notifyIcon != null && _notifyIcon.Visible)
+                    // 如果托盘图标未能正常显示，尝试重新初始化（静默）
+                    if (_notifyIcon == null || !_notifyIcon.Visible)
                     {
-                        MessageBox.Show("托盘图标初始化成功！现在可以正常使用了。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                        System.Diagnostics.Debug.WriteLine("⚠️ 托盘图标未显示，尝试重新初始化...");
+                        
+                        try
+                        {
+                            InitializeTrayIcon();
+                            
+                            // 如果仍然失败，只在调试输出中记录，不弹窗打扰用户
+                            if (_notifyIcon == null || !_notifyIcon.Visible)
+                            {
+                                System.Diagnostics.Debug.WriteLine("✗ 托盘图标重新初始化失败");
+                                // 用户在尝试隐藏窗口时会自动降级到最小化，无需提前警告
+                            }
+                            else
+                            {
+                                System.Diagnostics.Debug.WriteLine("✓ 托盘图标重新初始化成功");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"✗ 托盘图标初始化异常：{ex.Message}");
+                        }
                     }
-                    else
-                    {
-                        MessageBox.Show("托盘图标仍然无法显示。建议以管理员身份运行程序。", "失败", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
-            }
+                });
+            });
         }
 
         private void Messages_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
@@ -1349,119 +1359,399 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 显示窗口
+        /// 显示窗口（优化版，流畅无卡顿）
         /// </summary>
         private void ShowWindow()
         {
+            // 重置防抖标志
+            _isHiding = false;
+            
+            // 立即显示窗口
             Show();
             WindowState = WindowState.Normal;
             Activate();
+            
+            // 聚焦到窗口（确保可以立即使用）
+            Focus();
+            
             // ⭐ 托盘图标始终保持显示（不隐藏）
             // _notifyIcon.Visible = false; // ❌ 删除这行，保持托盘图标一直显示
         }
 
         /// <summary>
-        /// 隐藏窗口到托盘
+        /// 隐藏窗口到托盘（优化版，流畅无卡顿）
         /// </summary>
         private void HideWindow()
         {
-            // ⭐ 先检查托盘图标是否可用
-            if (_notifyIcon == null || !_notifyIcon.Visible)
-            {
-                var result = MessageBox.Show(
-                    "托盘图标未就绪！\n\n" +
-                    "隐藏窗口可能导致程序无法恢复。\n\n" +
-                    "是否仍要隐藏窗口？",
-                    "警告",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-
-                if (result == MessageBoxResult.No)
-                {
-                    return; // 取消隐藏
-                }
-            }
-
-            var settings = _viewModel?.AppData?.TraySettings;
+            // 防抖：避免重复执行
+            if (_isHiding) return;
             
-            // 显示提示（如果需要）
-            if (settings != null && settings.ShowTrayTip)
+            try
             {
-                var hotKeyText = !string.IsNullOrEmpty(settings.HotKeyModifiers) && !string.IsNullOrEmpty(settings.HotKey)
-                    ? $"{settings.HotKeyModifiers}+{settings.HotKey}"
-                    : "未设置";
-                var dialog = new TrayTipDialog(hotKeyText);
+                _isHiding = true;
                 
-                if (dialog.ShowDialog() == true && dialog.DontShowAgain)
+                // 如果托盘图标不可用，静默降级到最小化到任务栏
+                if (_notifyIcon == null || !_notifyIcon.Visible)
                 {
-                    settings.ShowTrayTip = false;
-                    _viewModel.SaveData();
+                    WindowState = WindowState.Minimized;
+                    return;
                 }
+                
+                var settings = _viewModel?.AppData?.TraySettings;
+                
+                // 仅在首次隐藏时显示提示对话框（不阻塞后续操作）
+                if (!_hasShownTrayTip && settings != null && settings.ShowTrayTip)
+                {
+                    _hasShownTrayTip = true; // 标记为已显示，避免重复弹窗
+                    
+                    var hotKeyText = !string.IsNullOrEmpty(settings.HotKeyModifiers) && !string.IsNullOrEmpty(settings.HotKey)
+                        ? $"{settings.HotKeyModifiers}+{settings.HotKey}"
+                        : "未设置";
+                    
+                    // 异步显示对话框，不阻塞隐藏操作
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        var dialog = new TrayTipDialog(hotKeyText);
+                        if (dialog.ShowDialog() == true && dialog.DontShowAgain)
+                        {
+                            settings.ShowTrayTip = false;
+                            // 异步保存，不阻塞UI
+                            Task.Run(() => _viewModel.SaveData());
+                        }
+                    }, System.Windows.Threading.DispatcherPriority.Background);
+                }
+                
+                // ⭐ 确保托盘图标可见
+                if (_notifyIcon != null)
+                {
+                    _notifyIcon.Visible = true;
+                }
+                
+                // 立即隐藏窗口（不等待对话框）
+                Hide();
+                
+                // 异步显示气泡提示（不阻塞）
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        _notifyIcon?.ShowBalloonTip(
+                            2000,
+                            "已隐藏到托盘",
+                            "双击托盘图标可恢复窗口",
+                            System.Windows.Forms.ToolTipIcon.Info);
+                    }
+                    catch
+                    {
+                        // 气泡提示失败不影响功能
+                    }
+                });
             }
-            
-            // ⭐ 确保托盘图标可见
-            if (_notifyIcon != null)
+            finally
             {
-                _notifyIcon.Visible = true;
-            }
-            
-            // 隐藏窗口
-            Hide();
-            
-            // 显示托盘提示
-            if (_notifyIcon != null)
-            {
-                try
+                // 延迟重置防抖标志（200ms后允许再次执行）
+                Task.Run(async () =>
                 {
-                    _notifyIcon.ShowBalloonTip(
-                        3000,
-                        "AI 调用平台已隐藏",
-                        "程序在后台运行中。双击托盘图标或按快捷键可恢复窗口。",
-                        System.Windows.Forms.ToolTipIcon.Info);
-                }
-                catch
-                {
-                    // 气泡提示失败不影响功能
-                }
+                    await Task.Delay(200);
+                    _isHiding = false;
+                });
             }
         }
 
         /// <summary>
-        /// 窗口状态变化
+        /// 窗口状态变化（修复版，区分用户点击和自动触发）
         /// </summary>
         private void MainWindow_StateChanged(object sender, EventArgs e)
         {
+            // 防抖：避免重复触发
+            if (_isHiding) return;
+            
+            // ⚠️ 如果是用户点击最小化按钮触发的，不隐藏到托盘，保持正常最小化
+            if (_isMinimizeButtonClicked)
+            {
+                return; // 让用户的点击行为正常执行，不干预
+            }
+            
+            // ⚠️ 如果是从关闭确认对话框触发的，不干预（对话框已处理）
+            if (_isFromCloseDialog)
+            {
+                return; // 对话框已经决定了行为，不再自动隐藏
+            }
+            
             var settings = _viewModel?.AppData?.TraySettings;
             
-            if (WindowState == WindowState.Minimized && settings != null && settings.MinimizeToTray)
+            // ✅ 只有在非用户主动操作的情况下，且启用了托盘功能时，才隐藏到托盘
+            // 例如：用户通过任务栏右键菜单最小化、使用 Win+D 等
+            if (WindowState == WindowState.Minimized && settings != null && settings.MinimizeToTray 
+                && _notifyIcon != null && _notifyIcon.Visible)
             {
-                HideWindow();
+                // 延迟执行，避免与系统最小化动画冲突
+                Dispatcher.InvokeAsync(() =>
+                {
+                    HideWindow();
+                }, System.Windows.Threading.DispatcherPriority.Background);
             }
         }
 
         /// <summary>
-        /// 窗口关闭
+        /// 窗口关闭（优化版，流畅无卡顿，带确认提示）
         /// </summary>
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            // 如果不是真正关闭，显示确认对话框
             if (!_isReallyClosing)
             {
-                var settings = _viewModel?.AppData?.TraySettings;
-                if (settings != null && settings.MinimizeToTray)
+                e.Cancel = true; // 先取消关闭
+                
+                // 显示关闭确认对话框
+                var result = ShowCloseConfirmDialog();
+                
+                switch (result)
                 {
-                    e.Cancel = true;
-                    HideWindow();
-                    return;
+                    case CloseAction.MinimizeToTray:
+                        // 最小化到托盘
+                        _isFromCloseDialog = true;
+                        if (_notifyIcon != null && _notifyIcon.Visible)
+                        {
+                            HideWindow();
+                        }
+                        else
+                        {
+                            // 托盘不可用，降级到最小化到任务栏
+                            WindowState = WindowState.Minimized;
+                        }
+                        // 延迟重置标志
+                        Task.Run(async () =>
+                        {
+                            await Task.Delay(200);
+                            _isFromCloseDialog = false;
+                        });
+                        break;
+                        
+                    case CloseAction.MinimizeToTaskbar:
+                        // 最小化到任务栏（不隐藏到托盘）
+                        _isFromCloseDialog = true;
+                        WindowState = WindowState.Minimized;
+                        // 延迟重置标志
+                        Task.Run(async () =>
+                        {
+                            await Task.Delay(200);
+                            _isFromCloseDialog = false;
+                        });
+                        break;
+                        
+                    case CloseAction.Exit:
+                        // 彻底退出
+                        _isReallyClosing = true;
+                        Application.Current.Shutdown();
+                        break;
+                        
+                    case CloseAction.Cancel:
+                        // 取消关闭（什么都不做）
+                        break;
                 }
+                
+                return;
             }
             
-            // 清理资源
-            _hotKeyHelper?.Unregister();
-            _notifyIcon?.Dispose();
+            // 真正关闭时清理资源（异步，避免阻塞关闭）
+            Task.Run(() =>
+            {
+                try
+                {
+                    _hotKeyHelper?.Unregister();
+                }
+                catch { }
+                
+                try
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        _notifyIcon?.Dispose();
+                        _notifyIcon = null;
+                    });
+                }
+                catch { }
+            });
             
             // 取消订阅系统主题变化事件
-            Helpers.ThemeManager.SystemThemeChanged -= OnSystemThemeChanged;
-            Helpers.ThemeManager.StopMonitoringSystemTheme();
+            try
+            {
+                Helpers.ThemeManager.SystemThemeChanged -= OnSystemThemeChanged;
+                Helpers.ThemeManager.StopMonitoringSystemTheme();
+            }
+            catch { }
+        }
+        
+        /// <summary>
+        /// 关闭动作枚举
+        /// </summary>
+        private enum CloseAction
+        {
+            MinimizeToTray,      // 最小化到托盘
+            MinimizeToTaskbar,   // 最小化到任务栏
+            Exit,                // 彻底退出
+            Cancel               // 取消
+        }
+        
+        /// <summary>
+        /// 显示关闭确认对话框
+        /// </summary>
+        private CloseAction ShowCloseConfirmDialog()
+        {
+            CloseAction selectedAction = CloseAction.Cancel;
+            
+            var dialog = new Window
+            {
+                Title = "关闭确认",
+                Width = 420,
+                Height = 320,  // 增加高度，确保所有按钮都能显示
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStyle = WindowStyle.ToolWindow,
+                Background = new SolidColorBrush(Color.FromRgb(250, 250, 250))
+            };
+            
+            // ✅ 添加 ESC 键支持
+            dialog.KeyDown += (s, args) =>
+            {
+                if (args.Key == Key.Escape)
+                {
+                    selectedAction = CloseAction.Cancel;
+                    dialog.Close();
+                }
+            };
+            
+            var stackPanel = new StackPanel { Margin = new Thickness(25) };
+            
+            // 标题
+            stackPanel.Children.Add(new TextBlock
+            {
+                Text = "您想如何处理窗口？",
+                FontSize = 16,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(51, 51, 51)),
+                Margin = new Thickness(0, 0, 0, 15)
+            });
+            
+            // 说明文字
+            stackPanel.Children.Add(new TextBlock
+            {
+                Text = "点击关闭按钮后，您可以选择：",
+                FontSize = 13,
+                Foreground = new SolidColorBrush(Color.FromRgb(102, 102, 102)),
+                Margin = new Thickness(0, 0, 0, 15)
+            });
+            
+            // 按钮容器
+            var buttonPanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            
+            // 创建按钮样式模板（带圆角）
+            var buttonTemplate = new ControlTemplate(typeof(Button));
+            var border = new System.Windows.FrameworkElementFactory(typeof(Border));
+            border.SetValue(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            border.SetValue(Border.PaddingProperty, new Thickness(15, 8, 15, 8)); // 修复：提供完整的4个参数
+            var contentPresenter = new System.Windows.FrameworkElementFactory(typeof(ContentPresenter));
+            contentPresenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            contentPresenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(contentPresenter);
+            buttonTemplate.VisualTree = border;
+            
+            // 最小化到托盘按钮
+            var trayButton = new Button
+            {
+                Content = "📥 最小化到托盘（后台运行）",
+                Height = 36,
+                Margin = new Thickness(0, 0, 0, 8),
+                Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)),
+                Foreground = new SolidColorBrush(Colors.White),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Template = buttonTemplate
+            };
+            trayButton.Click += (s, args) =>
+            {
+                selectedAction = CloseAction.MinimizeToTray;
+                dialog.Close();
+            };
+            buttonPanel.Children.Add(trayButton);
+            
+            // 最小化到任务栏按钮
+            var taskbarButton = new Button
+            {
+                Content = "📋 最小化到任务栏",
+                Height = 36,
+                Margin = new Thickness(0, 0, 0, 8),
+                Background = new SolidColorBrush(Color.FromRgb(33, 150, 243)),
+                Foreground = new SolidColorBrush(Colors.White),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Template = buttonTemplate
+            };
+            taskbarButton.Click += (s, args) =>
+            {
+                selectedAction = CloseAction.MinimizeToTaskbar;
+                dialog.Close();
+            };
+            buttonPanel.Children.Add(taskbarButton);
+            
+            // 彻底退出按钮
+            var exitButton = new Button
+            {
+                Content = "❌ 彻底退出程序",
+                Height = 36,
+                Margin = new Thickness(0, 0, 0, 10),
+                Background = new SolidColorBrush(Color.FromRgb(244, 67, 54)),
+                Foreground = new SolidColorBrush(Colors.White),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Template = buttonTemplate
+            };
+            exitButton.Click += (s, args) =>
+            {
+                selectedAction = CloseAction.Exit;
+                dialog.Close();
+            };
+            buttonPanel.Children.Add(exitButton);
+            
+            // 取消按钮
+            var cancelButton = new Button
+            {
+                Content = "取消",
+                Height = 32,
+                Margin = new Thickness(0, 0, 0, 5),
+                Background = new SolidColorBrush(Color.FromRgb(158, 158, 158)),
+                Foreground = new SolidColorBrush(Colors.White),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                FontSize = 12,
+                Template = buttonTemplate
+            };
+            cancelButton.Click += (s, args) =>
+            {
+                selectedAction = CloseAction.Cancel;
+                dialog.Close();
+            };
+            buttonPanel.Children.Add(cancelButton);
+            
+            stackPanel.Children.Add(buttonPanel);
+            dialog.Content = stackPanel;
+            
+            // 设置默认焦点到最小化到托盘按钮
+            trayButton.Focus();
+            
+            // 显示对话框
+            dialog.ShowDialog();
+            
+            return selectedAction;
         }
 
         #endregion
@@ -1529,22 +1819,24 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 最小化窗口
+        /// 最小化窗口（修复版，始终最小化到任务栏）
         /// </summary>
         private void MinimizeWindow_Click(object sender, RoutedEventArgs e)
         {
-            var settings = _viewModel?.AppData?.TraySettings;
+            // 防抖：避免重复点击
+            if (_isHiding) return;
             
-            // 如果启用了托盘功能且托盘图标可用，隐藏到托盘
-            if (settings != null && settings.MinimizeToTray && _notifyIcon != null && _notifyIcon.Visible)
+            // ✅ 最小化按钮始终最小化到任务栏（符合Windows标准行为）
+            // 标记是点击最小化按钮触发的，避免 StateChanged 事件干扰
+            _isMinimizeButtonClicked = true;
+            WindowState = WindowState.Minimized;
+            
+            // 延迟重置标志（给 StateChanged 事件足够的时间检测）
+            Task.Run(async () =>
             {
-                HideWindow();
-            }
-            else
-            {
-                // 否则最小化到任务栏
-                WindowState = WindowState.Minimized;
-            }
+                await Task.Delay(100);
+                _isMinimizeButtonClicked = false;
+            });
         }
 
         /// <summary>
@@ -1590,10 +1882,14 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 关闭窗口
+        /// 关闭窗口（优化版，流畅无卡顿）
         /// </summary>
         private void CloseWindow_Click(object sender, RoutedEventArgs e)
         {
+            // 防抖：避免重复点击
+            if (_isHiding) return;
+            
+            // 直接调用 Close()，由 MainWindow_Closing 事件处理逻辑
             Close();
         }
 
