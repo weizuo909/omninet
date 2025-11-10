@@ -1135,11 +1135,11 @@
                            Orientation="Vertical">
                     <TextBlock HorizontalAlignment="Left"
                               Margin="0,0,0,4">
-                        <Run Text="AI调用平台" 
+                        <Run Text="OMNINET（万智天网）" 
                              FontWeight="SemiBold"
                              FontSize="13"
                              Foreground="{DynamicResource TextBrush}"/>
-                        <Run Text=" v3.5.1" 
+                        <Run Text=" v3.5.2" 
                              FontSize="12"
                              Foreground="{DynamicResource TextSecondaryBrush}"/>
                     </TextBlock>

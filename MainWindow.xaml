@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:AiCallPlatform"
         xmlns:conv="clr-namespace:AiCallPlatform.Converters"
         mc:Ignorable="d"
-        Title="OMNINET（万智天网） v3.5.1 ©WeiZuo" Height="750" Width="1200"
+        Title="OMNINET（万智天网） v3.5.2 ©WeiZuo" Height="750" Width="1200"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
         AllowsTransparency="True"
@@ -451,7 +451,7 @@
                                            FontWeight="Bold" 
                                   Foreground="{DynamicResource TextBrush}"
                                   VerticalAlignment="Center"/>
-                        <TextBlock Text="v3.5.1 ©WeiZuo" 
+                        <TextBlock Text="v3.5.2 ©WeiZuo" 
                                            FontSize="11" 
                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                   VerticalAlignment="Center"
@@ -1333,7 +1333,7 @@
 
                     <!-- 版权信息 -->
                     <TextBlock Grid.Row="4"
-                              Text="v3.5.1 ©WeiZuo"
+                              Text="v3.5.2 ©WeiZuo"
                               FontSize="11"
                               Foreground="{DynamicResource TextSecondaryBrush}"
                               HorizontalAlignment="Center"
