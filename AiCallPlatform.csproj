@@ -146,6 +146,7 @@
     <Compile Include="Helpers\HotKeyHelper.cs" />
     <Compile Include="Helpers\MarkdownHelper.cs" />
     <Compile Include="Helpers\RelayCommand.cs" />
+    <Compile Include="Helpers\ShortcutHelper.cs" />
     <Compile Include="Helpers\ThemeManager.cs" />
     <Compile Include="Helpers\ViewModelBase.cs" />
     <Compile Include="MainWindow.xaml.cs">

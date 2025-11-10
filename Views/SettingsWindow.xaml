@@ -1139,7 +1139,7 @@
                              FontWeight="SemiBold"
                              FontSize="13"
                              Foreground="{DynamicResource TextBrush}"/>
-                        <Run Text=" v3.5.2" 
+                        <Run Text=" v3.5.5" 
                              FontSize="12"
                              Foreground="{DynamicResource TextSecondaryBrush}"/>
                     </TextBlock>
