@@ -2581,7 +2581,7 @@ namespace AiCallPlatform
         #region 消息操作功能
 
         /// <summary>
-        /// 复制消息（带重试机制，修复剪贴板错误）
+        /// 复制消息（智能识别选中文字，零卡顿）
         /// </summary>
         private void CopyMessage_Click(object sender, RoutedEventArgs e)
         {
@@ -2590,47 +2590,126 @@ namespace AiCallPlatform
 
             if (message != null && !string.IsNullOrEmpty(message.Content))
             {
-                // 使用重试机制避免剪贴板被占用的错误
-                bool success = false;
-                int retryCount = 3;
-                
-                for (int i = 0; i < retryCount; i++)
+                try
                 {
-                    try
+                    // ⭐ 获取选中的文字
+                    string textToCopy = message.Content;
+                    bool isPartialCopy = false;
+                    
+                    // 查找触发菜单的 TextBox
+                    var contextMenu = menuItem.Parent as ContextMenu;
+                    var textBox = contextMenu?.PlacementTarget as TextBox;
+                    
+                    if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
                     {
-                        // 先清空剪贴板
-                        System.Windows.Clipboard.Clear();
-                        System.Threading.Thread.Sleep(50);
+                        textToCopy = textBox.SelectedText;
                         
-                        // 设置文本
-                        System.Windows.Clipboard.SetText(message.Content);
-                        success = true;
-                        break;
-                    }
-                    catch (System.Runtime.InteropServices.COMException)
-                    {
-                        // 剪贴板被占用，等待后重试
-                        System.Threading.Thread.Sleep(100);
-                    }
-                    catch (Exception ex)
-                    {
-                        if (i == retryCount - 1)
+                        // ⭐ 判断是否选中了全部内容
+                        // 只有选中部分（不是全部）才标记为部分复制
+                        if (textToCopy.Trim() != message.Content.Trim())
                         {
-                            MessageBox.Show($"复制失败：{ex.Message}\n\n提示：请稍后重试", "错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            isPartialCopy = true;
+                        }
+                        
+                        // ⭐ 立即清除选中状态，避免影响下次操作
+                        textBox.Select(0, 0);
+                    }
+                    
+                    // ⭐ 复制到剪贴板（带多重容错机制）
+                    bool copySuccess = false;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        try
+                        {
+                            // 清空剪贴板
+                            System.Windows.Clipboard.Clear();
+                            System.Threading.Thread.Sleep(10);
+                            
+                            // 设置文本
+                            System.Windows.Clipboard.SetText(textToCopy, System.Windows.TextDataFormat.UnicodeText);
+                            copySuccess = true;
+                            break;
+                        }
+                        catch (System.Runtime.InteropServices.COMException ex)
+                        {
+                            // COM 错误（如"没有注册类"），等待后重试
+                            System.Diagnostics.Debug.WriteLine($"剪贴板 COM 错误 (尝试 {i + 1}/3): {ex.Message}");
+                            if (i < 2)
+                            {
+                                System.Threading.Thread.Sleep(100);
+                            }
+                        }
+                        catch (System.Runtime.InteropServices.ExternalException ex)
+                        {
+                            // 剪贴板被占用
+                            System.Diagnostics.Debug.WriteLine($"剪贴板被占用 (尝试 {i + 1}/3): {ex.Message}");
+                            if (i < 2)
+                            {
+                                System.Threading.Thread.Sleep(100);
+                            }
                         }
                     }
+                    
+                    if (!copySuccess)
+                    {
+                        // 所有重试都失败，尝试使用备用方法
+                        try
+                        {
+                            System.Windows.Clipboard.SetDataObject(textToCopy, true);
+                            copySuccess = true;
+                        }
+                        catch
+                        {
+                            throw new Exception("剪贴板访问失败，请稍后重试");
+                        }
+                    }
+                    
+                    // ⭐ 显示提示（仅整段复制时）
+                    if (!isPartialCopy)
+                    {
+                        ShowCopyTip("✓ 已复制整段消息");
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine(isPartialCopy 
+                        ? $"✓ 已复制选中文字（{textToCopy.Length} 字符）" 
+                        : "✓ 已复制整段消息");
                 }
-                
-                if (success)
+                catch (Exception ex)
                 {
-                    // 显示简短的成功提示
-                    System.Diagnostics.Debug.WriteLine("✓ 消息已复制到剪贴板");
+                    MessageBox.Show($"复制失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
+            }
+        }
+        
+        /// <summary>
+        /// 显示复制提示（轻量级，不阻塞）
+        /// </summary>
+        private async void ShowCopyTip(string message)
+        {
+            try
+            {
+                // ⭐ 使用轻量级的 ToolTip 提示
+                var tooltip = new System.Windows.Controls.ToolTip
+                {
+                    Content = message,
+                    IsOpen = true,
+                    Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
+                    StaysOpen = false
+                };
+                
+                // 1.5秒后自动关闭
+                await System.Threading.Tasks.Task.Delay(1500);
+                tooltip.IsOpen = false;
+            }
+            catch
+            {
+                // 如果提示失败，不影响主功能
+                System.Diagnostics.Debug.WriteLine(message);
             }
         }
 
         /// <summary>
-        /// 复制为引用格式（显示引用预览框，类似ChatGPT样式）
+        /// 复制为引用格式（智能识别选中文字，类似ChatGPT样式）
         /// </summary>
         private void CopyAsQuote_Click(object sender, RoutedEventArgs e)
         {
@@ -2641,13 +2720,49 @@ namespace AiCallPlatform
             {
                 try
                 {
-                    // 保存引用的消息到ViewModel
-                    _viewModel.QuotedMessage = message;
+                    // ⭐ 检测选中的文字
+                    string quoteContent = message.Content;
+                    bool isPartialQuote = false;
                     
-                    // 更新引用预览框的内容
+                    // 查找触发菜单的 TextBox
+                    var contextMenu = menuItem.Parent as ContextMenu;
+                    var textBox = contextMenu?.PlacementTarget as TextBox;
+                    
+                    if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                    {
+                        quoteContent = textBox.SelectedText;
+                        
+                        // ⭐ 判断是否选中了全部内容
+                        // 只有选中部分（不是全部）才标记为部分引用
+                        if (quoteContent.Trim() != message.Content.Trim())
+                        {
+                            isPartialQuote = true;
+                        }
+                        
+                        // ⭐ 立即清除选中状态，避免影响下次操作
+                        textBox.Select(0, 0);
+                    }
+                    
+                    // ⭐ 创建引用消息（如果是部分引用，创建临时消息对象）
+                    Models.Message quotedMsg = message;
+                    if (isPartialQuote)
+                    {
+                        quotedMsg = new Models.Message
+                        {
+                            Role = message.Role,
+                            Content = quoteContent,
+                            Timestamp = message.Timestamp
+                        };
+                    }
+                    
+                    // 保存引用的消息到ViewModel
+                    _viewModel.QuotedMessage = quotedMsg;
+                    
+                    // ⭐ 更新引用预览框的内容（带标记）
                     var roleText = message.Role == Models.MessageRole.User ? "用户" : "AI助手";
-                    QuoteHeaderText.Text = $"引用 - {roleText} {message.Timestamp:MM-dd HH:mm}";
-                    QuoteContentText.Text = message.Content;
+                    var quoteTag = isPartialQuote ? " 📝 部分引用" : " 📄 完整引用";
+                    QuoteHeaderText.Text = $"引用 - {roleText} {message.Timestamp:MM-dd HH:mm}{quoteTag}";
+                    QuoteContentText.Text = quoteContent;
                     
                     // 显示引用预览框
                     QuotePreviewBorder.Visibility = Visibility.Visible;
@@ -2655,7 +2770,9 @@ namespace AiCallPlatform
                     // 聚焦到输入框
                     InputTextBox?.Focus();
                     
-                    System.Diagnostics.Debug.WriteLine("✓ 引用预览已显示");
+                    System.Diagnostics.Debug.WriteLine(isPartialQuote 
+                        ? $"✓ 引用预览已显示（部分，{quoteContent.Length} 字符）" 
+                        : "✓ 引用预览已显示（完整）");
                 }
                 catch (Exception ex)
                 {
@@ -2675,7 +2792,7 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 添加为快捷短语
+        /// 添加为快捷短语（智能识别选中文字）
         /// </summary>
         private void AddToQuickPhrase_Click(object sender, RoutedEventArgs e)
         {
@@ -2684,17 +2801,45 @@ namespace AiCallPlatform
 
             if (message != null && !string.IsNullOrEmpty(message.Content))
             {
-                // 打开输入对话框让用户设置标题
-                var dialog = new InputDialog("添加快捷短语", "请为这条消息设置一个标题：", "")
+                // ⭐ 智能识别选中的文字
+                string phraseContent = message.Content;
+                bool isPartial = false;
+                
+                // 查找触发菜单的 TextBox
+                var contextMenu = menuItem.Parent as ContextMenu;
+                var textBox = contextMenu?.PlacementTarget as TextBox;
+                
+                if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                {
+                    phraseContent = textBox.SelectedText;
+                    
+                    // ⭐ 判断是否选中了全部内容
+                    // 只有选中部分（不是全部）才标记为部分添加
+                    if (phraseContent.Trim() != message.Content.Trim())
+                    {
+                        isPartial = true;
+                    }
+                    
+                    // ⭐ 立即清除选中状态，避免影响下次操作
+                    textBox.Select(0, 0);
+                }
+                
+                // ⭐ 打开输入对话框，提示信息根据是否部分选择调整
+                var promptText = isPartial 
+                    ? $"请为这段文字设置一个标题（{phraseContent.Length} 字符）：" 
+                    : "请为这条消息设置一个标题：";
+                    
+                var dialog = new InputDialog("添加快捷短语", promptText, "")
                 {
                     Owner = this
                 };
+                
                 if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
                 {
                     var newPhrase = new Models.QuickPhrase
                     {
                         Title = dialog.InputText,
-                        Content = message.Content,
+                        Content = phraseContent,  // ⭐ 使用智能识别的内容
                         Category = "默认",
                         Order = _viewModel.AppData.QuickPhrases.Count
                     };
@@ -2702,8 +2847,16 @@ namespace AiCallPlatform
                     _viewModel.AppData.QuickPhrases.Add(newPhrase);
                     _viewModel.SaveData();
 
-                    MessageBox.Show($"已添加快捷短语：{newPhrase.Title}", "成功", 
+                    var successMsg = isPartial 
+                        ? $"已添加快捷短语：{newPhrase.Title}\n（部分文字，{phraseContent.Length} 字符）" 
+                        : $"已添加快捷短语：{newPhrase.Title}";
+                        
+                    MessageBox.Show(successMsg, "成功", 
                         MessageBoxButton.OK, MessageBoxImage.Information);
+                    
+                    System.Diagnostics.Debug.WriteLine(isPartial 
+                        ? $"✓ 已添加快捷短语（部分，{phraseContent.Length} 字符）" 
+                        : "✓ 已添加快捷短语（完整）");
                 }
             }
         }
