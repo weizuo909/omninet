@@ -249,3 +249,15 @@ $RECYCLE.BIN/
 # Mac OS
 .DS_Store
 
+# 内置的 Pandoc 可执行文件（大文件，不提交到版本控制）
+Tools/pandoc/pandoc.exe
+Tools/pandoc/*.dll
+Tools/pandoc/temp_pandoc/
+Tools/pandoc/pandoc.zip
+
+# 保留说明文档
+!Tools/pandoc/*.md
+!Tools/pandoc/*.txt
+!Tools/pandoc/*.ps1
+!Tools/pandoc/*.bat
+

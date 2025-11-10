@@ -1,0 +1,316 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+
+namespace AiCallPlatform.Services
+{
+    /// <summary>
+    /// Pandoc文档转换服务
+    /// 使用Pandoc将Markdown转换为PDF、Word、PowerPoint等格式
+    /// </summary>
+    public class PandocService
+    {
+        private const string PANDOC_EXE = "pandoc.exe";
+        private const string BUNDLED_PANDOC_PATH = @"Tools\pandoc\pandoc.exe";
+        
+        /// <summary>
+        /// 获取 Pandoc 可执行文件路径（优先使用内置版本）
+        /// </summary>
+        private string GetPandocPath()
+        {
+            // 1. 优先使用内置版本
+            var bundledPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, BUNDLED_PANDOC_PATH);
+            if (File.Exists(bundledPath))
+            {
+                return bundledPath;
+            }
+            
+            // 2. 回退到系统 PATH 中的 pandoc
+            return PANDOC_EXE;
+        }
+        
+        /// <summary>
+        /// 检查Pandoc是否已安装（内置版本或系统版本）
+        /// </summary>
+        public bool IsPandocInstalled()
+        {
+            try
+            {
+                var pandocPath = GetPandocPath();
+                
+                var process = new Process
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = pandocPath,
+                        Arguments = "--version",
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        StandardOutputEncoding = Encoding.UTF8,
+                        StandardErrorEncoding = Encoding.UTF8
+                    }
+                };
+                
+                process.Start();
+                process.WaitForExit(5000);
+                
+                return process.ExitCode == 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        
+        /// <summary>
+        /// 检查是否使用内置版本
+        /// </summary>
+        public bool IsUsingBundledPandoc()
+        {
+            var bundledPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, BUNDLED_PANDOC_PATH);
+            return File.Exists(bundledPath);
+        }
+
+        /// <summary>
+        /// 获取Pandoc版本信息
+        /// </summary>
+        public string GetPandocVersion()
+        {
+            try
+            {
+                var pandocPath = GetPandocPath();
+                
+                var process = new Process
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = pandocPath,
+                        Arguments = "--version",
+                        RedirectStandardOutput = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        StandardOutputEncoding = Encoding.UTF8
+                    }
+                };
+                
+                process.Start();
+                var output = process.StandardOutput.ReadLine(); // 只读第一行
+                process.WaitForExit();
+                
+                var versionInfo = output ?? "未知版本";
+                if (IsUsingBundledPandoc())
+                {
+                    versionInfo += " (内置版本)";
+                }
+                
+                return versionInfo;
+            }
+            catch (Exception ex)
+            {
+                return $"无法获取版本: {ex.Message}";
+            }
+        }
+
+        /// <summary>
+        /// 使用Pandoc将Markdown转换为指定格式
+        /// </summary>
+        /// <param name="markdownPath">Markdown源文件路径</param>
+        /// <param name="outputPath">输出文件路径</param>
+        /// <param name="outputFormat">输出格式 (docx, pptx, pdf, html等)</param>
+        /// <param name="additionalArgs">额外的Pandoc参数</param>
+        /// <returns>转换是否成功</returns>
+        public ConversionResult ConvertMarkdown(string markdownPath, string outputPath, string outputFormat, string additionalArgs = "")
+        {
+            if (!IsPandocInstalled())
+            {
+                return new ConversionResult
+                {
+                    Success = false,
+                    ErrorMessage = "Pandoc未安装。请访问 https://pandoc.org/installing.html 下载安装。"
+                };
+            }
+
+            if (!File.Exists(markdownPath))
+            {
+                return new ConversionResult
+                {
+                    Success = false,
+                    ErrorMessage = $"源文件不存在: {markdownPath}"
+                };
+            }
+
+            try
+            {
+                // 构建Pandoc命令参数
+                var args = BuildPandocArguments(markdownPath, outputPath, outputFormat, additionalArgs);
+                var pandocPath = GetPandocPath();
+
+                var process = new Process
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = pandocPath,
+                        Arguments = args,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        StandardOutputEncoding = Encoding.UTF8,
+                        StandardErrorEncoding = Encoding.UTF8
+                    }
+                };
+
+                var output = new StringBuilder();
+                var error = new StringBuilder();
+
+                process.OutputDataReceived += (sender, e) => {
+                    if (e.Data != null) output.AppendLine(e.Data);
+                };
+                process.ErrorDataReceived += (sender, e) => {
+                    if (e.Data != null) error.AppendLine(e.Data);
+                };
+
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                
+                // 等待最多30秒
+                bool finished = process.WaitForExit(30000);
+
+                if (!finished)
+                {
+                    process.Kill();
+                    return new ConversionResult
+                    {
+                        Success = false,
+                        ErrorMessage = "转换超时（超过30秒）"
+                    };
+                }
+
+                if (process.ExitCode == 0 && File.Exists(outputPath))
+                {
+                    return new ConversionResult
+                    {
+                        Success = true,
+                        OutputPath = outputPath,
+                        Message = "转换成功"
+                    };
+                }
+                else
+                {
+                    return new ConversionResult
+                    {
+                        Success = false,
+                        ErrorMessage = $"Pandoc转换失败 (退出码: {process.ExitCode})\n{error}"
+                    };
+                }
+            }
+            catch (Exception ex)
+            {
+                return new ConversionResult
+                {
+                    Success = false,
+                    ErrorMessage = $"转换过程中发生错误: {ex.Message}"
+                };
+            }
+        }
+
+        /// <summary>
+        /// 构建Pandoc命令行参数
+        /// </summary>
+        private string BuildPandocArguments(string inputPath, string outputPath, string format, string additionalArgs)
+        {
+            var args = new StringBuilder();
+            
+            // 输入文件
+            args.Append($"\"{inputPath}\"");
+            
+            // 输出文件
+            args.Append($" -o \"{outputPath}\"");
+            
+            // 输出格式
+            args.Append($" -t {format}");
+            
+            // 根据不同格式添加特定参数
+            switch (format.ToLower())
+            {
+                case "docx":
+                    // Word文档参数
+                    args.Append(" --standalone");
+                    // 不使用reference-doc，让Pandoc使用默认模板
+                    break;
+                    
+                case "pptx":
+                    // PowerPoint参数
+                    args.Append(" --standalone");
+                    args.Append(" --slide-level=2"); // 二级标题作为幻灯片
+                    break;
+                    
+                case "pdf":
+                    // PDF参数（需要LaTeX或wkhtmltopdf）
+                    args.Append(" --standalone");
+                    args.Append(" --pdf-engine=xelatex"); // 支持中文
+                    args.Append(" -V CJKmainfont=\"Microsoft YaHei\""); // 中文字体
+                    args.Append(" -V geometry:margin=1in");
+                    break;
+                    
+                case "html":
+                case "html5":
+                    // HTML参数
+                    args.Append(" --standalone");
+                    args.Append(" --self-contained"); // 嵌入所有资源
+                    args.Append(" --metadata title=\"AI对话导出\"");
+                    break;
+            }
+            
+            // 通用参数（使用 gfm 格式直接支持 GitHub Flavored Markdown）
+            args.Append(" --from gfm"); // GitHub Flavored Markdown（包含表格、删除线等扩展）
+            
+            // 添加额外参数
+            if (!string.IsNullOrWhiteSpace(additionalArgs))
+            {
+                args.Append($" {additionalArgs}");
+            }
+            
+            return args.ToString();
+        }
+
+        /// <summary>
+        /// 获取Pandoc下载URL
+        /// </summary>
+        public string GetPandocDownloadUrl()
+        {
+            return "https://pandoc.org/installing.html";
+        }
+    }
+
+    /// <summary>
+    /// 转换结果
+    /// </summary>
+    public class ConversionResult
+    {
+        /// <summary>
+        /// 是否成功
+        /// </summary>
+        public bool Success { get; set; }
+
+        /// <summary>
+        /// 输出文件路径
+        /// </summary>
+        public string OutputPath { get; set; }
+
+        /// <summary>
+        /// 成功消息
+        /// </summary>
+        public string Message { get; set; }
+
+        /// <summary>
+        /// 错误消息
+        /// </summary>
+        public string ErrorMessage { get; set; }
+    }
+}
+

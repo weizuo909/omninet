@@ -851,23 +851,25 @@ namespace AiCallPlatform
             // 显示导出选项对话框
             var exportDialog = new Window
             {
-                Title = "导出对话",
-                Width = 450,
-                Height = 320,
+                Title = "🎨 专业导出工具 - 导出对话",
+                Width = 550,
+                Height = 480,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
-                ResizeMode = ResizeMode.NoResize
+                ResizeMode = ResizeMode.NoResize,
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248, 249, 250))
             };
 
-            var stackPanel = new StackPanel { Margin = new Thickness(20) };
+            var stackPanel = new StackPanel { Margin = new Thickness(25) };
             
-            // 显示导出数量
+            // 标题和导出数量
             stackPanel.Children.Add(new TextBlock
             {
-                Text = $"将导出 {conversationsToExport.Count} 个对话",
-                FontSize = 13,
-                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Gray),
-                Margin = new Thickness(0, 0, 0, 15)
+                Text = $"📥 将导出 {conversationsToExport.Count} 个对话",
+                FontSize = 16,
+                FontWeight = FontWeights.Bold,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 73, 94)),
+                Margin = new Thickness(0, 0, 0, 20)
             });
             
             stackPanel.Children.Add(new TextBlock
@@ -875,36 +877,76 @@ namespace AiCallPlatform
                 Text = "选择导出格式：",
                 FontSize = 14,
                 FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 0, 0, 10)
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 73, 94)),
+                Margin = new Thickness(0, 0, 0, 12)
             });
 
+            // PDF格式
+            var pdfRadio = new System.Windows.Controls.RadioButton
+            {
+                Content = "📄 PDF格式（专业文档，支持打印）",
+                IsChecked = true,
+                Margin = new Thickness(0, 0, 0, 10),
+                FontSize = 13
+            };
+            stackPanel.Children.Add(pdfRadio);
+
+            // Word格式
+            var wordRadio = new System.Windows.Controls.RadioButton
+            {
+                Content = "📝 Word格式（可编辑文档，支持Markdown渲染）",
+                Margin = new Thickness(0, 0, 0, 10),
+                FontSize = 13
+            };
+            stackPanel.Children.Add(wordRadio);
+
+            // PPT格式
+            var pptRadio = new System.Windows.Controls.RadioButton
+            {
+                Content = "🎨 PowerPoint格式（精美演示文稿）",
+                Margin = new Thickness(0, 0, 0, 10),
+                FontSize = 13
+            };
+            stackPanel.Children.Add(pptRadio);
+
+            // HTML格式
             var htmlRadio = new System.Windows.Controls.RadioButton
             {
-                Content = "HTML格式（可在Word中打开并另存为DOCX）",
-                IsChecked = true,
-                Margin = new Thickness(0, 0, 0, 8)
+                Content = "🌐 HTML格式（网页格式，可在浏览器打开）",
+                Margin = new Thickness(0, 0, 0, 10),
+                FontSize = 13
             };
             stackPanel.Children.Add(htmlRadio);
 
+            // Markdown格式
             var markdownRadio = new System.Windows.Controls.RadioButton
             {
-                Content = "Markdown格式（纯文本，兼容性最好）",
-                Margin = new Thickness(0, 0, 0, 8)
+                Content = "📑 Markdown格式（纯文本，兼容性最好）",
+                Margin = new Thickness(0, 0, 0, 10),
+                FontSize = 13
             };
             stackPanel.Children.Add(markdownRadio);
 
+            // 纯文本格式
             var textRadio = new System.Windows.Controls.RadioButton
             {
-                Content = "纯文本格式（简单格式）",
-                Margin = new Thickness(0, 0, 0, 15)
+                Content = "📃 纯文本格式（简洁格式）",
+                Margin = new Thickness(0, 0, 0, 15),
+                FontSize = 13
             };
             stackPanel.Children.Add(textRadio);
+            
+            // 分隔线
+            stackPanel.Children.Add(new System.Windows.Controls.Separator { Margin = new Thickness(0, 10, 0, 15) });
             
             // 仅导出图片选项
             var imagesOnlyCheckBox = new CheckBox
             {
-                Content = "仅导出图片（将所有图片保存到文件夹）",
-                Margin = new Thickness(0, 0, 0, 20)
+                Content = "📷 仅导出图片（将所有图片保存到文件夹）",
+                Margin = new Thickness(0, 0, 0, 20),
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 107, 53))
             };
             stackPanel.Children.Add(imagesOnlyCheckBox);
 
@@ -952,13 +994,228 @@ namespace AiCallPlatform
                 }
                 else
                 {
-                    // 导出对话文档
-                    string format = "html";
-                    if (markdownRadio.IsChecked == true) format = "markdown";
-                    else if (textRadio.IsChecked == true) format = "text";
-
-                    ExportConversationToFile(conversationsToExport, format);
+                    // 使用新的导出服务
+                    ExportUsingNewService(conversationsToExport, 
+                        pdfRadio.IsChecked == true, 
+                        wordRadio.IsChecked == true,
+                        pptRadio.IsChecked == true,
+                        htmlRadio.IsChecked == true,
+                        markdownRadio.IsChecked == true,
+                        textRadio.IsChecked == true);
                 }
+            }
+        }
+
+        /// <summary>
+        /// 使用新的导出服务导出对话
+        /// </summary>
+        private void ExportUsingNewService(System.Collections.Generic.List<Conversation> conversations, 
+            bool isPdf, bool isWord, bool isPpt, bool isHtml, bool isMarkdown, bool isText)
+        {
+            try
+            {
+                // ✨ 检测 Pandoc 是否已安装
+                var pandocService = new Services.PandocService();
+                bool pandocInstalled = pandocService.IsPandocInstalled();
+
+                // 如果导出 PDF/Word/PPT 但未安装 Pandoc，提示用户
+                if ((isPdf || isWord || isPpt) && !pandocInstalled)
+                {
+                    var installResult = MessageBox.Show(
+                        "检测到您尚未安装 Pandoc 文档转换工具。\n\n" +
+                        "✅ 安装 Pandoc 后可以导出真正的 PDF、Word、PowerPoint 文件。\n" +
+                        "❌ 不安装则只能生成 HTML 文件（需手动转换）。\n\n" +
+                        "Pandoc 是免费开源工具，安装简单。\n\n" +
+                        "是否立即前往官网下载安装？",
+                        "推荐安装 Pandoc",
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Question);
+
+                    if (installResult == MessageBoxResult.Yes)
+                    {
+                        System.Diagnostics.Process.Start(pandocService.GetPandocDownloadUrl());
+                        MessageBox.Show(
+                            "✅ 已打开 Pandoc 官网。\n\n" +
+                            "请下载并安装 Pandoc，安装完成后重启本程序即可使用。\n\n" +
+                            "📌 Windows 用户推荐下载 .msi 安装包。",
+                            "提示",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                        return;
+                    }
+                    else if (installResult == MessageBoxResult.Cancel)
+                    {
+                        return; // 用户取消导出
+                    }
+                    // 选择 No 则继续使用 HTML 回退方案
+                }
+
+                // 确定导出格式
+                Services.ExportFormat format;
+                string extension;
+                string filterText;
+
+                if (isPdf)
+                {
+                    format = Services.ExportFormat.PDF;
+                    extension = ".html"; // PDF导出为HTML格式，方便打印为PDF
+                    filterText = "PDF预览文档（HTML）|*.html|所有文件|*.*";
+                }
+                else if (isWord)
+                {
+                    format = Services.ExportFormat.Word;
+                    extension = ".docx";
+                    filterText = pandocInstalled
+                        ? "Word文档|*.docx;*.doc|所有文件|*.*"
+                        : "Word文档（需转换）|*.html|所有文件|*.*";
+                }
+                else if (isPpt)
+                {
+                    format = Services.ExportFormat.PowerPoint;
+                    extension = ".pptx";
+                    filterText = pandocInstalled
+                        ? "PowerPoint文档|*.pptx;*.ppt|所有文件|*.*"
+                        : "PowerPoint演示（HTML）|*.html|所有文件|*.*";
+                }
+                else if (isHtml)
+                {
+                    format = Services.ExportFormat.HTML;
+                    extension = ".html";
+                    filterText = "HTML文件|*.html|所有文件|*.*";
+                }
+                else if (isMarkdown)
+                {
+                    format = Services.ExportFormat.Markdown;
+                    extension = ".md";
+                    filterText = "Markdown文件|*.md|文本文件|*.txt|所有文件|*.*";
+                }
+                else // isText
+                {
+                    format = Services.ExportFormat.PlainText;
+                    extension = ".txt";
+                    filterText = "文本文件|*.txt|所有文件|*.*";
+                }
+
+                // 生成文件名
+                var fileName = conversations.Count == 1
+                    ? $"{conversations[0].Title}_{DateTime.Now:yyyyMMdd_HHmmss}"
+                    : $"对话导出_{DateTime.Now:yyyyMMdd_HHmmss}";
+
+                // 清理文件名
+                foreach (var c in System.IO.Path.GetInvalidFileNameChars())
+                {
+                    fileName = fileName.Replace(c, '_');
+                }
+                fileName += extension;
+
+                // 显示保存对话框
+                var saveDialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = fileName,
+                    Filter = filterText,
+                    Title = "保存对话"
+                };
+
+                if (saveDialog.ShowDialog() == true)
+                {
+                    // 获取用户选择的文件扩展名
+                    var selectedExtension = System.IO.Path.GetExtension(saveDialog.FileName).ToLower();
+                    
+                    // 如果用户选择的是非HTML格式，确保文件扩展名正确但内容仍为HTML
+                    // （Word/浏览器可以正确打开HTML内容的.doc/.pdf文件）
+                    var actualFilePath = saveDialog.FileName;
+                    
+                    // 创建导出选项
+                    var exportOptions = new Services.ExportOptions
+                    {
+                        Format = format,
+                        FilePath = actualFilePath,
+                        IncludeImages = true,
+                        IncludeAssistantMessages = true,
+                        IncludeUserMessages = true,
+                        RenderMarkdown = true  // 除了Markdown格式外，其他格式都渲染Markdown
+                    };
+
+                    // Markdown格式不渲染，保持原样
+                    if (format == Services.ExportFormat.Markdown)
+                    {
+                        exportOptions.RenderMarkdown = false;
+                    }
+
+                    // 执行导出
+                    var exportService = new Services.ExportService();
+                    exportService.Export(conversations, exportOptions);
+
+                    // 根据文件扩展名和 Pandoc 状态生成相应的提示信息
+                    string successMessage = $"✅ 对话已成功导出到：\n{exportOptions.FilePath}";
+                    string usageHint = "";
+                    
+                    if (isPdf)
+                    {
+                        // PDF统一使用HTML方案，提供详细指引
+                        usageHint = "\n\n✨ 已生成PDF预览文档（HTML格式）！\n\n" +
+                                   "📄 如何保存为PDF：\n" +
+                                   "1. 双击打开导出的文件（会在浏览器中打开）\n" +
+                                   "2. 按 Ctrl+P（Windows）或 Cmd+P（Mac）\n" +
+                                   "3. 选择「另存为PDF」或「Microsoft Print to PDF」\n" +
+                                   "4. 点击「保存」按钮\n\n" +
+                                   "💡 优势：\n" +
+                                   "• 精美的封面和目录\n" +
+                                   "• 完整的格式和样式\n" +
+                                   "• 包含详细的使用说明\n" +
+                                   "• 打印时自动隐藏说明页\n\n" +
+                                   "提示：文档中已包含详细的图文说明，请参考最后一页。";
+                    }
+                    else if (isWord)
+                    {
+                        if (pandocInstalled && (selectedExtension == ".docx" || selectedExtension == ".doc"))
+                        {
+                            usageHint = "\n\n✨ 已生成标准 Word 文档！\n" +
+                                       "可直接用 Microsoft Word 或 WPS 打开编辑。";
+                        }
+                        else if (selectedExtension == ".html")
+                        {
+                            usageHint = "\n\n💡 使用说明（HTML转Word）：\n" +
+                                       "1. 用 Microsoft Word 打开此HTML文件\n" +
+                                       "2. Word会自动识别并显示内容\n" +
+                                       "3. 点击「文件」→「另存为」\n" +
+                                       "4. 选择「Word文档 (*.docx)」格式保存\n\n" +
+                                       "💡 提示：安装 Pandoc 可直接导出 DOCX。";
+                        }
+                    }
+                    else if (isPpt)
+                    {
+                        if (pandocInstalled && (selectedExtension == ".pptx" || selectedExtension == ".ppt"))
+                        {
+                            usageHint = "\n\n✨ 已生成标准 PowerPoint 文档！\n" +
+                                       "可直接用 PowerPoint 或 WPS 演示打开编辑。";
+                        }
+                        else if (selectedExtension == ".html")
+                        {
+                            usageHint = "\n\n💡 使用说明（HTML交互演示）：\n" +
+                                       "1. 在浏览器中打开查看演示\n" +
+                                       "2. 使用方向键（← →）切换幻灯片\n" +
+                                       "3. 按 F11 进入全屏演示模式\n\n" +
+                                       "💡 提示：安装 Pandoc 可直接导出 PPTX。";
+                        }
+                    }
+                    
+                    successMessage += usageHint;
+                    successMessage += "\n\n是否立即打开文件？";
+
+                    var result = MessageBox.Show(successMessage, "导出成功", 
+                        MessageBoxButton.YesNo, MessageBoxImage.Information);
+
+                    if (result == MessageBoxResult.Yes)
+                    {
+                        System.Diagnostics.Process.Start(exportOptions.FilePath);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出失败：{ex.Message}", "错误", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

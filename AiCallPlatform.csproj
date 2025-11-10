@@ -111,6 +111,11 @@
     <Compile Include="Services\DataService.cs" />
     <Compile Include="Services\ExchangeRateService.cs" />
     <Compile Include="Services\TokenEstimatorService.cs" />
+    <Compile Include="Services\ExportService.cs" />
+    <Compile Include="Services\PandocService.cs" />
+    <Compile Include="Services\WordExportService.cs" />
+    <Compile Include="Services\PowerPointExportService.cs" />
+    <Compile Include="Services\PdfExportService.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="Views\InputDialog.xaml.cs">
       <DependentUpon>InputDialog.xaml</DependentUpon>
@@ -156,6 +161,11 @@
     <Resource Include="app_icon.ico" />
     <Resource Include="app_logo.png" />
     <Resource Include="app_logo_small.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Tools\pandoc\*.*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
