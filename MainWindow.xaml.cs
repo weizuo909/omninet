@@ -3052,7 +3052,10 @@ namespace AiCallPlatform
         private void CopyMessage_Click(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as MenuItem;
-            var message = menuItem?.Tag as Models.Message;
+            
+            // ⭐ 支持从代码块（CodeBlockInfo）或普通消息（Message）获取数据
+            var codeBlockInfo = menuItem?.Tag as Helpers.CodeBlockInfo;
+            var message = codeBlockInfo?.Message ?? menuItem?.Tag as Models.Message;
 
             if (message != null && !string.IsNullOrEmpty(message.Content))
             {
@@ -3082,14 +3085,23 @@ namespace AiCallPlatform
                         richTextBox.Selection.Select(richTextBox.Document.ContentStart, richTextBox.Document.ContentStart);
                     }
                     // 从 TextBox 获取选中文本（代码块）
-                    else if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                    else if (textBox != null && codeBlockInfo != null)
                     {
-                        textToCopy = textBox.SelectedText;
-                        
-                        // ⭐ 判断是否选中了全部内容
-                        if (textToCopy.Trim() != message.Content.Trim())
+                        // ⭐ 如果有选中文本，复制选中部分；否则复制整个代码块（仅代码内容，不含```标记）
+                        if (!string.IsNullOrEmpty(textBox.SelectedText))
                         {
-                            isPartialCopy = true;
+                            textToCopy = textBox.SelectedText;
+                            
+                            // 判断是否选中了全部代码
+                            if (textToCopy.Trim() != codeBlockInfo.Code.Trim())
+                            {
+                                isPartialCopy = true;
+                            }
+                        }
+                        else
+                        {
+                            // 未选中：复制整个代码块（纯代码，不含Markdown标记）
+                            textToCopy = codeBlockInfo.Code;
                         }
                         
                         // ⭐ 立即清除选中状态
@@ -3195,7 +3207,10 @@ namespace AiCallPlatform
         private void CopyAsQuote_Click(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as MenuItem;
-            var message = menuItem?.Tag as Models.Message;
+            
+            // ⭐ 支持从代码块（CodeBlockInfo）或普通消息（Message）获取数据
+            var codeBlockInfo = menuItem?.Tag as Helpers.CodeBlockInfo;
+            var message = codeBlockInfo?.Message ?? menuItem?.Tag as Models.Message;
 
             if (message != null && !string.IsNullOrEmpty(message.Content))
             {
@@ -3204,6 +3219,7 @@ namespace AiCallPlatform
                     // ⭐ 检测选中的文字
                     string quoteContent = message.Content;
                     bool isPartialQuote = false;
+                    bool isCodeBlock = false;  // 标记是否为代码块引用
                     
                     // 查找触发菜单的 RichTextBox 或 TextBox
                     var contextMenu = menuItem.Parent as ContextMenu;
@@ -3232,22 +3248,42 @@ namespace AiCallPlatform
                         richTextBox.Selection.Select(richTextBox.Document.ContentStart, richTextBox.Document.ContentStart);
                     }
                     // 从 TextBox 获取选中文本（代码块）
-                    else if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                    else if (textBox != null && codeBlockInfo != null)
                     {
-                        quoteContent = textBox.SelectedText;
+                        isCodeBlock = true;
                         
-                        // ⭐ 判断是否选中了全部内容
-                        // 获取 TextBox 的全部文本用于比较
-                        string fullText = textBox.Text;
-                        
-                        // 比较选中文本和全部文本（忽略首尾空白）
-                        if (quoteContent.Trim() != fullText.Trim())
+                        // ⭐ 如果有选中文本，引用选中部分；否则引用整个代码块
+                        if (!string.IsNullOrEmpty(textBox.SelectedText))
                         {
-                            isPartialQuote = true;
+                            // 部分选中：只引用选中的代码
+                            string selectedCode = textBox.SelectedText;
+                            
+                            // 比较选中文本和全部文本（忽略首尾空白）
+                            if (selectedCode.Trim() != codeBlockInfo.Code.Trim())
+                            {
+                                isPartialQuote = true;
+                                // 构造部分代码块的Markdown格式
+                                quoteContent = string.IsNullOrEmpty(codeBlockInfo.Language)
+                                    ? $"```\n{selectedCode}\n```"
+                                    : $"```{codeBlockInfo.Language}\n{selectedCode}\n```";
+                            }
+                            else
+                            {
+                                // 全选：引用整个代码块（保持原始Markdown格式）
+                                quoteContent = string.IsNullOrEmpty(codeBlockInfo.Language)
+                                    ? $"```\n{codeBlockInfo.Code}\n```"
+                                    : $"```{codeBlockInfo.Language}\n{codeBlockInfo.Code}\n```";
+                            }
+                            
+                            textBox.Select(0, 0);  // 清除选中状态
                         }
-                        
-                        // ⭐ 立即清除选中状态
-                        textBox.Select(0, 0);
+                        else
+                        {
+                            // 未选中：引用整个代码块
+                            quoteContent = string.IsNullOrEmpty(codeBlockInfo.Language)
+                                ? $"```\n{codeBlockInfo.Code}\n```"
+                                : $"```{codeBlockInfo.Language}\n{codeBlockInfo.Code}\n```";
+                        }
                     }
                     
                     // ⭐ 创建引用消息（如果是部分引用，创建临时消息对象）
@@ -3269,7 +3305,26 @@ namespace AiCallPlatform
                     var roleText = message.Role == Models.MessageRole.User ? "用户" : "AI助手";
                     var quoteTag = isPartialQuote ? " 📝 部分引用" : " 📄 全部引用";
                     QuoteHeaderText.Text = $"引用 - {roleText} {message.Timestamp:MM-dd HH:mm}{quoteTag}";
-                    QuoteContentText.Text = quoteContent;
+                    
+                    // ⭐ 预览内容：代码块显示简化版本，普通文本正常显示
+                    string previewContent = quoteContent;
+                    if (isCodeBlock && quoteContent.Contains("```"))
+                    {
+                        // 提取语言标识和代码片段用于预览
+                        var lines = quoteContent.Split(new[] { '\n' }, StringSplitOptions.None);
+                        if (lines.Length > 0)
+                        {
+                            var firstLine = lines[0].Replace("```", "").Trim();
+                            var lang = string.IsNullOrEmpty(firstLine) ? "code" : firstLine;
+                            var codePreview = lines.Length > 1 ? lines[1] : "";
+                            if (lines.Length > 3)
+                            {
+                                codePreview += "...";
+                            }
+                            previewContent = $"[代码块: {lang}] {codePreview}";
+                        }
+                    }
+                    QuoteContentText.Text = previewContent;
                     
                     // 显示引用预览框
                     QuotePreviewBorder.Visibility = Visibility.Visible;
@@ -3304,7 +3359,10 @@ namespace AiCallPlatform
         private void AddToQuickPhrase_Click(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as MenuItem;
-            var message = menuItem?.Tag as Models.Message;
+            
+            // ⭐ 支持从代码块（CodeBlockInfo）或普通消息（Message）获取数据
+            var codeBlockInfo = menuItem?.Tag as Helpers.CodeBlockInfo;
+            var message = codeBlockInfo?.Message ?? menuItem?.Tag as Models.Message;
 
             if (message != null && !string.IsNullOrEmpty(message.Content))
             {
@@ -3332,14 +3390,23 @@ namespace AiCallPlatform
                     richTextBox.Selection.Select(richTextBox.Document.ContentStart, richTextBox.Document.ContentStart);
                 }
                 // 从 TextBox 获取选中文本（代码块）
-                else if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                else if (textBox != null && codeBlockInfo != null)
                 {
-                    phraseContent = textBox.SelectedText;
-                    
-                    // ⭐ 判断是否选中了全部内容
-                    if (phraseContent.Trim() != message.Content.Trim())
+                    // ⭐ 如果有选中文本，使用选中部分；否则使用整个代码块
+                    if (!string.IsNullOrEmpty(textBox.SelectedText))
                     {
-                        isPartial = true;
+                        phraseContent = textBox.SelectedText;
+                        
+                        // 判断是否选中了全部代码
+                        if (phraseContent.Trim() != codeBlockInfo.Code.Trim())
+                        {
+                            isPartial = true;
+                        }
+                    }
+                    else
+                    {
+                        // 未选中：使用整个代码块（纯代码）
+                        phraseContent = codeBlockInfo.Code;
                     }
                     
                     // ⭐ 立即清除选中状态

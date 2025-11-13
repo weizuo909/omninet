@@ -404,8 +404,23 @@ namespace AiCallPlatform.ViewModels
             if (QuotedMessage != null)
             {
                 var roleText = QuotedMessage.Role == MessageRole.User ? "用户" : "AI助手";
-                var quotedText = $"【引用 - {roleText} {QuotedMessage.Timestamp:MM-dd HH:mm}】\n> {QuotedMessage.Content.Replace("\n", "\n> ")}\n\n{messageContent}";
-                messageContent = quotedText;
+                
+                // ⭐ 智能格式化引用内容：如果包含代码块，保持其完整性
+                string formattedQuote;
+                if (QuotedMessage.Content.Contains("```"))
+                {
+                    // 包含代码块：使用分隔线格式，保持代码块完整
+                    formattedQuote = $"【引用 - {roleText} {QuotedMessage.Timestamp:MM-dd HH:mm}】\n---\n{QuotedMessage.Content}\n---";
+                }
+                else
+                {
+                    // 普通文本：使用引用块格式（> 前缀）
+                    formattedQuote = $"【引用 - {roleText} {QuotedMessage.Timestamp:MM-dd HH:mm}】\n> {QuotedMessage.Content.Replace("\n", "\n> ")}";
+                }
+                
+                messageContent = string.IsNullOrWhiteSpace(messageContent) 
+                    ? formattedQuote 
+                    : $"{formattedQuote}\n\n{messageContent}";
             }
             
             // ⭐ 如果是纯图片消息（没有文字），添加用户界面显示的提示文本

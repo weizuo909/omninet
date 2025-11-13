@@ -10,6 +10,16 @@ using Markdig.Syntax.Inlines;
 namespace AiCallPlatform.Helpers
 {
     /// <summary>
+    /// 代码块信息类，用于保存代码块的完整信息
+    /// </summary>
+    public class CodeBlockInfo
+    {
+        public string Code { get; set; }
+        public string Language { get; set; }
+        public AiCallPlatform.Models.Message Message { get; set; }
+    }
+
+    /// <summary>
     /// Markdown渲染助手类
     /// </summary>
     public static class MarkdownHelper
@@ -347,13 +357,26 @@ namespace AiCallPlatform.Helpers
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 IsTabStop = false,
                 Cursor = System.Windows.Input.Cursors.IBeam,
-                Tag = dataContext  // ⭐ 保存Message对象，用于右键菜单
+                Tag = new CodeBlockInfo  // ⭐ 保存代码块完整信息，用于引用和复制
+                {
+                    Code = code,
+                    Language = language,
+                    Message = dataContext as AiCallPlatform.Models.Message
+                }
             };
 
             // ⭐ 为代码块添加右键菜单
             var contextMenu = new ContextMenu();
             
-            var copyMenuItem = new MenuItem { Header = "📋 复制消息", Tag = dataContext };
+            // ⭐ 创建CodeBlockInfo对象，用于菜单项
+            var codeBlockInfo = new CodeBlockInfo
+            {
+                Code = code,
+                Language = language,
+                Message = dataContext as AiCallPlatform.Models.Message
+            };
+            
+            var copyMenuItem = new MenuItem { Header = "📋 复制消息", Tag = codeBlockInfo };
             copyMenuItem.Click += (s, e) =>
             {
                 if (Application.Current.MainWindow is Window mainWindow)
@@ -365,7 +388,7 @@ namespace AiCallPlatform.Helpers
             };
             contextMenu.Items.Add(copyMenuItem);
 
-            var quoteMenuItem = new MenuItem { Header = "📑 复制为引用", Tag = dataContext };
+            var quoteMenuItem = new MenuItem { Header = "📑 复制为引用", Tag = codeBlockInfo };
             quoteMenuItem.Click += (s, e) =>
             {
                 if (Application.Current.MainWindow is Window mainWindow)
@@ -379,7 +402,7 @@ namespace AiCallPlatform.Helpers
 
             contextMenu.Items.Add(new Separator());
 
-            var phraseMenuItem = new MenuItem { Header = "💬 添加为快捷短语", Tag = dataContext };
+            var phraseMenuItem = new MenuItem { Header = "💬 添加为快捷短语", Tag = codeBlockInfo };
             phraseMenuItem.Click += (s, e) =>
             {
                 if (Application.Current.MainWindow is Window mainWindow)
