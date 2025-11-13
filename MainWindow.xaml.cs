@@ -2561,13 +2561,22 @@ namespace AiCallPlatform
                 new { Category = "对话管理", Items = new[]
                     {
                         new { Keys = "Ctrl + Shift + O", Description = "打开新聊天" },
-                        new { Keys = "Ctrl + Shift + Backspace", Description = "删除当前聊天" }
+                        new { Keys = "Ctrl + Shift + Backspace", Description = "删除当前聊天" },
+                        new { Keys = "F2", Description = "重命名当前对话" },
+                        new { Keys = "↑ / ↓", Description = "上下选择对话列表" }
+                    }
+                },
+                new { Category = "消息输入", Items = new[]
+                    {
+                        new { Keys = "Ctrl + Enter", Description = "发送消息" },
+                        new { Keys = "Shift + Enter", Description = "换行（不发送）" }
                     }
                 },
                 new { Category = "界面操作", Items = new[]
                     {
                         new { Keys = "Ctrl + Shift + S", Description = "切换边栏显示/隐藏" },
-                        new { Keys = "Shift + Esc", Description = "聚焦到输入框" }
+                        new { Keys = "Shift + Esc", Description = "聚焦到输入框" },
+                        new { Keys = "ESC", Description = "万能退出（关闭弹窗/取消操作）" }
                     }
                 },
                 new { Category = "设置与帮助", Items = new[]
@@ -2578,7 +2587,7 @@ namespace AiCallPlatform
                 },
                 new { Category = "全局快捷键", Items = new[]
                     {
-                        new { Keys = "Alt + Space", Description = "切换窗口显示/隐藏到托盘" }
+                        new { Keys = "Alt + Space", Description = "全局唤起窗口（系统任何位置）" }
                     }
                 }
             };

@@ -29,9 +29,26 @@ namespace AiCallPlatform.Views
         {
             InitializeComponent();
             
+            // ⭐ 应用屏幕自适应大小（占屏幕70%）
+            Helpers.ScreenHelper.ApplyScreenPercentSize(this, 0.7, 0.7);
+            
             // ⭐ 加载应用数据，检查激活状态
             _dataService = new DataService();
             _appData = _dataService.LoadData();
+            
+            // ⭐ 详细调试信息
+            System.Diagnostics.Debug.WriteLine("=== WelcomeScreen 构造函数 ===");
+            System.Diagnostics.Debug.WriteLine($"_appData 是否为空: {_appData == null}");
+            if (_appData != null)
+            {
+                System.Diagnostics.Debug.WriteLine($"TraySettings 是否为空: {_appData.TraySettings == null}");
+                if (_appData.TraySettings != null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"IsActivated: {_appData.TraySettings.IsActivated}");
+                    System.Diagnostics.Debug.WriteLine($"ActivationApiKey: {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? $"有({_appData.TraySettings.ActivationApiKey.Length}字符)" : "空或null")}");
+                }
+            }
+            System.Diagnostics.Debug.WriteLine("==============================");
             
             // ⭐ 添加ESC键关闭功能
             KeyDown += WelcomeScreen_KeyDown;
@@ -366,6 +383,12 @@ namespace AiCallPlatform.Views
                     
                     _dataService.SaveData(_appData);
                     System.Diagnostics.Debug.WriteLine("✓ 数据已保存到文件");
+                    
+                    // ⭐ 立即验证：重新加载数据确认保存成功
+                    var verifyData = _dataService.LoadData();
+                    System.Diagnostics.Debug.WriteLine("=== 验证保存结果 ===");
+                    System.Diagnostics.Debug.WriteLine($"重新加载后 IsActivated: {verifyData.TraySettings?.IsActivated}");
+                    System.Diagnostics.Debug.WriteLine($"重新加载后 ActivationApiKey: {(verifyData.TraySettings?.ActivationApiKey?.Length > 0 ? $"{verifyData.TraySettings.ActivationApiKey.Length}字符" : "空")}");
                     System.Diagnostics.Debug.WriteLine("====================");
 
                     // 延迟1秒后切换到正常启动流程

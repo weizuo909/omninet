@@ -37,11 +37,20 @@ namespace AiCallPlatform.Services
         {
             try
             {
+                System.Diagnostics.Debug.WriteLine($"=== 保存数据到文件 ===");
+                System.Diagnostics.Debug.WriteLine($"文件路径: {DataFile}");
+                System.Diagnostics.Debug.WriteLine($"IsActivated: {data.TraySettings?.IsActivated}");
+                System.Diagnostics.Debug.WriteLine($"ActivationApiKey长度: {data.TraySettings?.ActivationApiKey?.Length ?? 0}");
+                
                 var json = JsonConvert.SerializeObject(data, Formatting.Indented);
                 File.WriteAllText(DataFile, json);
+                
+                System.Diagnostics.Debug.WriteLine($"✓ 文件已写入，大小: {new FileInfo(DataFile).Length} 字节");
+                System.Diagnostics.Debug.WriteLine("====================");
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"✗ 保存失败: {ex.Message}");
                 throw new Exception($"保存数据失败: {ex.Message}", ex);
             }
         }
@@ -53,13 +62,30 @@ namespace AiCallPlatform.Services
         {
             try
             {
+                System.Diagnostics.Debug.WriteLine($"=== 加载数据文件 ===");
+                System.Diagnostics.Debug.WriteLine($"文件路径: {DataFile}");
+                System.Diagnostics.Debug.WriteLine($"文件是否存在: {File.Exists(DataFile)}");
+                
                 if (!File.Exists(DataFile))
                 {
+                    System.Diagnostics.Debug.WriteLine("文件不存在，创建默认数据");
+                    System.Diagnostics.Debug.WriteLine("==================");
                     return CreateDefaultData();
                 }
 
+                System.Diagnostics.Debug.WriteLine($"文件大小: {new FileInfo(DataFile).Length} 字节");
                 var json = File.ReadAllText(DataFile);
+                System.Diagnostics.Debug.WriteLine($"JSON内容前100字符: {(json.Length > 100 ? json.Substring(0, 100) : json)}...");
+                
                 var data = JsonConvert.DeserializeObject<AppData>(json) ?? new AppData();
+                
+                System.Diagnostics.Debug.WriteLine($"反序列化成功");
+                System.Diagnostics.Debug.WriteLine($"TraySettings是否为空: {data.TraySettings == null}");
+                if (data.TraySettings != null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"IsActivated: {data.TraySettings.IsActivated}");
+                    System.Diagnostics.Debug.WriteLine($"ActivationApiKey: {(data.TraySettings.ActivationApiKey?.Length > 0 ? $"{data.TraySettings.ActivationApiKey.Length}字符" : "空")}");
+                }
                 
                 // ⭐ 确保数据完整性（防止反序列化后某些字段为null）
                 if (data.ApiConfigs == null)
@@ -101,12 +127,20 @@ namespace AiCallPlatform.Services
                         MaxTokens = 2000,
                         IsDefault = true
                     });
+                    System.Diagnostics.Debug.WriteLine("添加了默认API配置");
                 }
+                
+                // 最终确认加载的数据状态
+                System.Diagnostics.Debug.WriteLine($"✓ 数据加载完成");
+                System.Diagnostics.Debug.WriteLine($"最终 IsActivated: {data.TraySettings?.IsActivated}");
+                System.Diagnostics.Debug.WriteLine($"最终 ActivationApiKey: {(data.TraySettings?.ActivationApiKey?.Length > 0 ? "已保存" : "空")}");
+                System.Diagnostics.Debug.WriteLine("==================");
                 
                 return data;
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"✗ 加载数据异常: {ex.Message}");
                 throw new Exception($"加载数据失败: {ex.Message}", ex);
             }
         }

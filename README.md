@@ -1,8 +1,8 @@
-# OMNINET（万智天网） v3.5.5
+# OMNINET（万智天网） v3.6.0
 
 一个功能强大、界面美观的现代化 AI 对话平台，支持 80+ AI 模型。
 
-![Version](https://img.shields.io/badge/version-3.5.5-blue)
+![Version](https://img.shields.io/badge/version-3.6.0-blue)
 ![.NET](https://img.shields.io/badge/.NET-4.7.2-purple)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -67,13 +67,17 @@ Base URL: https://api.gptsapi.net/v1
 
 ## 📖 使用说明
 
-详细使用说明请查看：`OMNINET使用说明.txt`
+详细使用说明请查看：`快捷键使用手册.md`
 
 ### 常用快捷键
 - `Ctrl+Enter` - 发送消息
-- `Ctrl+N` - 新建对话
+- `F2` - 重命名对话
+- `↑/↓` - 上下选择对话
+- `ESC` - 万能退出/关闭弹窗
 - `Alt+Space` - 全局唤起窗口
-- `Ctrl+/` - 显示快捷键列表
+- `Ctrl+/` - 显示快捷键列表（查看全部）
+
+**完整快捷键说明**：查看 `快捷键使用手册.md` 或在程序中按 `Ctrl+/`
 
 ### PDF导出
 首次使用PDF导出会自动下载Chrome引擎（约150MB），只需下载一次。
@@ -102,9 +106,9 @@ AiCallPlatform/
 
 ## 💾 数据存储
 
-所有数据存储在程序目录：
+所有数据存储在用户目录（避免VS调试清空）：
 ```
-程序目录\bin\Debug\Data\
+C:\Users\[用户名]\AppData\Roaming\OMNINET\
 ├── data.json           # 配置和对话
 └── Attachments/        # 上传的图片
 ```
@@ -126,24 +130,24 @@ AiCallPlatform/
 
 查看 `CHANGELOG.md` 了解完整更新历史
 
-### v3.5.5 (2025-11-13) - 项目精简优化版
-- ✅ 清理所有测试数据和敏感信息
-- ✅ 移除未使用的依赖包
-- ✅ 精简文档结构
-- ✅ 优化项目体积
-
-详细说明请查看：`更新说明-v3.5.5.txt`
+### v3.6.0 (2025-11-13) - 启动体验优化版
+- ✅ 启动页记住密钥自动登录功能
+- ✅ 数据存储优化（保存到AppData避免VS清空）
+- ✅ 托盘图标优化（延迟激活避免跳过启动页）
+- ✅ 启动页界面美化和尺寸自适应
+- ✅ 完善调试系统（详细日志输出）
+- ✅ Logo图标显示优化（完整发光效果）
 
 ## ❓ 常见问题
 
 **Q: 如何获取API密钥？**  
-A: 从API服务提供商（如GPTsAPI、OpenAI等）获取
+A: 加chuyang0098微信获取
 
 **Q: 为什么没有回复？**  
 A: 检查API密钥、网络连接、Base URL和模型名称是否正确
 
 **Q: 数据存储在哪？**  
-A: 程序目录\bin\Debug\Data（或Release\Data）
+A: C:\Users\[用户名]\AppData\Roaming\OMNINET\
 
 更多问题请查看：`OMNINET使用说明.txt`
 
@@ -158,6 +162,6 @@ A: 程序目录\bin\Debug\Data（或Release\Data）
 
 ---
 
-**版本**: v3.5.5  
+**版本**: v3.6.0  
 **发布日期**: 2025-11-13  
-**代号**: 项目精简优化版
+**代号**: 启动体验优化版

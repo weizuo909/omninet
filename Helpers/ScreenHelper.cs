@@ -95,9 +95,9 @@ namespace AiCallPlatform.Helpers
             double windowWidth = screenWidth * widthPercent;
             double windowHeight = screenHeight * heightPercent;
             
-            // 设置最小值，避免窗口太小
-            windowWidth = Math.Max(windowWidth, 800);
-            windowHeight = Math.Max(windowHeight, 600);
+            // ⭐ 启动页需要更大的最小尺寸，确保所有内容显示
+            windowWidth = Math.Max(windowWidth, 950);
+            windowHeight = Math.Max(windowHeight, 720);
             
             // 设置最大值，避免超出屏幕
             windowWidth = Math.Min(windowWidth, screenWidth * 0.95);

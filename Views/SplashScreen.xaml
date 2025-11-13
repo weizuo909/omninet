@@ -192,7 +192,7 @@
             </StackPanel>
             
             <!-- 版本信息 -->
-            <TextBlock Text="v3.5.5"
+            <TextBlock Text="v3.6.0"
                       FontSize="12"
                       Foreground="#FF546E7A"
                       HorizontalAlignment="Right"
