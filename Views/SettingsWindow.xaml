@@ -537,26 +537,33 @@
                             </Grid>
 
                             <!-- 基础URL -->
-                            <TextBlock Text="基础 URL" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
                             <Grid Margin="0,0,0,15">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 
+                                <TextBlock Grid.Row="0" 
+                                          Text="基础 URL" 
+                                          FontWeight="SemiBold" 
+                                          Foreground="{DynamicResource TextBrush}" 
+                                          Margin="0,0,0,5"/>
+                                
                                 <CheckBox x:Name="ChkUseDefaultUrl" 
-                                         Grid.Row="0"
+                                         Grid.Row="1"
                                          Content="使用官网默认配置（推荐）"
                                          IsChecked="True"
                                          Margin="0,0,0,8"
                                          Checked="ChkUseDefaultUrl_Changed"
                                          Unchecked="ChkUseDefaultUrl_Changed"/>
                                 
+                                <!-- ⭐ 自定义URL输入框（仅在不勾选时显示） -->
                                 <TextBox x:Name="TxtBaseUrl" 
-                                        Grid.Row="1"
-                                        Text="https://api.gptsapi.net/v1"
-                                        IsEnabled="False"
-                                        ToolTip="勾选上方复选框使用官网配置，取消勾选可自定义URL"/>
+                                        Grid.Row="2"
+                                        Text=""
+                                        Visibility="Collapsed"
+                                        ToolTip="请输入自定义 API 基础 URL（如：https://api.openai.com/v1）"/>
                             </Grid>
 
                             <!-- 模型 -->

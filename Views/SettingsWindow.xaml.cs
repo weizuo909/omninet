@@ -163,7 +163,7 @@ namespace AiCallPlatform.Views
             PwdApiKey.Password = config.ApiKey;
             TxtApiKey.Text = config.ApiKey;
             
-            // 判断是否使用官网默认配置
+            // ⭐ 判断是否使用官网默认配置
             bool isDefaultUrl = config.BaseUrl == "https://api.gptsapi.net/v1" || string.IsNullOrWhiteSpace(config.BaseUrl);
             
             // 先取消事件，避免触发
@@ -171,8 +171,20 @@ namespace AiCallPlatform.Views
             ChkUseDefaultUrl.Unchecked -= ChkUseDefaultUrl_Changed;
             
             ChkUseDefaultUrl.IsChecked = isDefaultUrl;
-            TxtBaseUrl.Text = isDefaultUrl ? "https://api.gptsapi.net/v1" : config.BaseUrl;
-            TxtBaseUrl.IsEnabled = !isDefaultUrl;
+            
+            // ⭐ 根据配置设置URL输入框的可见性和内容
+            if (isDefaultUrl)
+            {
+                // 使用默认配置：隐藏输入框
+                TxtBaseUrl.Visibility = Visibility.Collapsed;
+                TxtBaseUrl.Text = "";
+            }
+            else
+            {
+                // 自定义配置：显示输入框并填充URL
+                TxtBaseUrl.Visibility = Visibility.Visible;
+                TxtBaseUrl.Text = config.BaseUrl;
+            }
             
             // 根据是否使用默认配置设置服务提供商
             if (CmbProvider != null)
@@ -208,8 +220,18 @@ namespace AiCallPlatform.Views
             config.Name = TxtName.Text;
             config.Provider = ChkUseDefaultUrl.IsChecked == true ? "官网默认配置" : "自定义";
             config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
-            // 根据复选框状态决定使用官网配置还是自定义
-            config.BaseUrl = ChkUseDefaultUrl.IsChecked == true ? "https://api.gptsapi.net/v1" : TxtBaseUrl.Text;
+            
+            // ⭐ 根据复选框状态决定使用官网配置还是自定义URL
+            if (ChkUseDefaultUrl.IsChecked == true)
+            {
+                // 使用官网默认配置
+                config.BaseUrl = "https://api.gptsapi.net/v1";
+            }
+            else
+            {
+                // 使用自定义URL（已在SaveConfig_Click中验证非空）
+                config.BaseUrl = TxtBaseUrl.Text.Trim();
+            }
             
             var displayText = CmbModel.Text;
             var modelInfo = _allModels?.FirstOrDefault(m => m.DisplayName == displayText);
@@ -257,6 +279,14 @@ namespace AiCallPlatform.Views
                 return;
             }
 
+            // ⭐ 验证自定义URL
+            if (ChkUseDefaultUrl.IsChecked == false && string.IsNullOrWhiteSpace(TxtBaseUrl.Text))
+            {
+                MessageBox.Show("请输入自定义 API 基础 URL！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtBaseUrl.Focus();
+                return;
+            }
+
             SaveConfigFromForm(_currentConfig);
             ConfigListBox.Items.Refresh();
             
@@ -297,11 +327,23 @@ namespace AiCallPlatform.Views
         {
             var apiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
             
+            // ⭐ 获取实际使用的BaseUrl（考虑默认配置）
+            string baseUrl = ChkUseDefaultUrl.IsChecked == true 
+                ? "https://api.gptsapi.net/v1" 
+                : TxtBaseUrl.Text;
+            
             if (string.IsNullOrWhiteSpace(apiKey) ||
-                string.IsNullOrWhiteSpace(TxtBaseUrl.Text) ||
                 string.IsNullOrWhiteSpace(CmbModel.Text))
             {
-                MessageBox.Show("请先填写 API Key、Base URL 和模型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("请先填写 API Key 和模型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            
+            // ⭐ 如果不使用默认配置，还需要验证自定义URL
+            if (ChkUseDefaultUrl.IsChecked == false && string.IsNullOrWhiteSpace(baseUrl))
+            {
+                MessageBox.Show("请输入自定义 API 基础 URL！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtBaseUrl.Focus();
                 return;
             }
 
@@ -312,8 +354,7 @@ namespace AiCallPlatform.Views
 
             try
             {
-                var baseUrl = TxtBaseUrl.Text.Trim();
-                
+                // ⭐ baseUrl已在前面定义，这里不需要重复定义
                 var displayText = CmbModel.Text.Trim();
                 var modelInfo = _allModels?.FirstOrDefault(m => m.DisplayName == displayText);
                 var model = modelInfo != null ? modelInfo.Name : displayText;
@@ -415,15 +456,16 @@ namespace AiCallPlatform.Views
             
             if (ChkUseDefaultUrl.IsChecked == true)
             {
-                // 使用官网默认配置
-                TxtBaseUrl.Text = "https://api.gptsapi.net/v1";
-                TxtBaseUrl.IsEnabled = false;
+                // ⭐ 使用官网默认配置：隐藏URL输入框
+                TxtBaseUrl.Visibility = Visibility.Collapsed;
+                TxtBaseUrl.Text = "";
                 CmbProvider.Text = "官网默认配置";
             }
             else
             {
-                // 允许自定义URL
-                TxtBaseUrl.IsEnabled = true;
+                // ⭐ 自定义URL：显示空白输入框
+                TxtBaseUrl.Visibility = Visibility.Visible;
+                TxtBaseUrl.Text = "";
                 CmbProvider.Text = "自定义";
                 TxtBaseUrl.Focus();
             }
