@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
 using System.IO;
+using System.Threading;
 using AiCallPlatform.Helpers;
 using AiCallPlatform.Models;
 using AiCallPlatform.Services;
@@ -21,6 +22,7 @@ namespace AiCallPlatform.ViewModels
         private readonly DataService _dataService;
         private readonly ApiService _apiService;
         private AppData _appData;
+        private CancellationTokenSource _cancellationTokenSource;
         
         /// <summary>
         /// 应用数据（公开访问，用于托盘设置等）
@@ -234,6 +236,7 @@ namespace AiCallPlatform.ViewModels
         #region 命令
 
         public ICommand SendMessageCommand { get; }
+        public ICommand StopGenerationCommand { get; }
         public ICommand NewConversationCommand { get; }
         public ICommand DeleteConversationCommand { get; }
         public ICommand NewGroupCommand { get; }
@@ -258,6 +261,7 @@ namespace AiCallPlatform.ViewModels
             // 初始化命令
             // ⭐ 修改发送按钮启用条件：有文字或有图片时都能发送
             SendMessageCommand = new RelayCommand(async _ => await SendMessage(), _ => !IsSending && (!string.IsNullOrWhiteSpace(InputText) || _pendingAttachments.Count > 0));
+            StopGenerationCommand = new RelayCommand(_ => StopGeneration(), _ => IsSending);
             NewConversationCommand = new RelayCommand(_ => CreateNewConversation());
             DeleteConversationCommand = new RelayCommand(DeleteConversation);
             NewGroupCommand = new RelayCommand(_ => CreateNewGroup());
@@ -446,6 +450,12 @@ namespace AiCallPlatform.ViewModels
             _pendingAttachments.Clear(); // 清空临时附件
             PreviewImages.Clear(); // 清空预览图
             QuotedMessage = null; // ⭐ 清空引用消息
+            
+            // ⭐ 创建新的取消令牌
+            _cancellationTokenSource?.Dispose();
+            _cancellationTokenSource = new CancellationTokenSource();
+            var cancellationToken = _cancellationTokenSource.Token;
+            
             IsSending = true;
 
             // 创建助手消息
@@ -476,7 +486,8 @@ namespace AiCallPlatform.ViewModels
                             // 直接修改 Content，会自动触发 PropertyChanged 事件
                             assistantMessage.Content += chunk;
                         }, System.Windows.Threading.DispatcherPriority.Background);
-                    });
+                    },
+                    cancellationToken);
 
                 // 在UI线程更新状态
                 Application.Current.Dispatcher.Invoke(() =>
@@ -573,6 +584,45 @@ namespace AiCallPlatform.ViewModels
                 CurrentConversation.UpdatedAt = DateTime.Now;
                 SaveData();
             }
+            catch (OperationCanceledException)
+            {
+                // ⭐ 用户主动停止生成
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    assistantMessage.IsStreaming = false;
+                    
+                    // 如果没有生成任何内容，移除消息；否则保留已生成的内容
+                    if (string.IsNullOrWhiteSpace(assistantMessage.Content))
+                    {
+                        CurrentConversation.Messages.Remove(assistantMessage);
+                        Messages.Remove(assistantMessage);
+                        System.Diagnostics.Debug.WriteLine("✓ 停止生成：未生成内容，已移除消息");
+                    }
+                    else
+                    {
+                        // 保留已生成的内容（不添加额外标记，内容本身已足够）
+                        // assistantMessage.Content += "\n\n_[已停止生成]_";
+                        
+                        // ⭐ 更新对话标题（如果是新对话）
+                        if (CurrentConversation.Title == "新对话" && CurrentConversation.Messages.Count > 0)
+                        {
+                            var firstUserMsg = CurrentConversation.Messages.FirstOrDefault(m => m.Role == MessageRole.User);
+                            if (firstUserMsg != null && !string.IsNullOrWhiteSpace(firstUserMsg.Content))
+                            {
+                                CurrentConversation.Title = firstUserMsg.Content.Length > 30 
+                                    ? firstUserMsg.Content.Substring(0, 30) + "..." 
+                                    : firstUserMsg.Content;
+                            }
+                        }
+                        
+                        // 保存已生成的内容
+                        CurrentConversation.UpdatedAt = DateTime.Now;
+                        SaveData();
+                        
+                        System.Diagnostics.Debug.WriteLine($"✓ 停止生成：已保留内容（{assistantMessage.Content.Length} 字符）");
+                    }
+                });
+            }
             catch (Exception ex)
             {
                 MessageBox.Show($"发送消息失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -582,6 +632,22 @@ namespace AiCallPlatform.ViewModels
             finally
             {
                 IsSending = false;
+            }
+        }
+        
+        /// <summary>
+        /// 停止生成AI回复
+        /// </summary>
+        private void StopGeneration()
+        {
+            try
+            {
+                _cancellationTokenSource?.Cancel();
+                System.Diagnostics.Debug.WriteLine("✓ 已发送停止生成请求");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 停止生成失败: {ex.Message}");
             }
         }
 

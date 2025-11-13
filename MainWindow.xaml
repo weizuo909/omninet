@@ -26,6 +26,7 @@
         <conv:MessageRoleToBackgroundConverter x:Key="RoleToBackgroundConverter"/>
         <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
         <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
+        <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
 
         <!-- 美化滚动条样式 -->
         <Style TargetType="ScrollBar">
@@ -1320,6 +1321,7 @@
                             </TextBox.InputBindings>
                         </TextBox>
 
+                        <!-- 发送按钮（不在生成中时显示） -->
                         <Button Grid.Column="1"
                                Content="发送"
                                Command="{Binding SendMessageCommand}"
@@ -1329,8 +1331,56 @@
                                Height="44"
                                FontSize="15"
                                FontWeight="SemiBold"
+                               Margin="10,0,0,0">
+                            <Button.Visibility>
+                                <Binding Path="IsSending" Converter="{StaticResource InverseBoolToVisibilityConverter}" FallbackValue="Visible"/>
+                            </Button.Visibility>
+                        </Button>
+                        
+                        <!-- 停止按钮（生成中时显示） -->
+                        <Button Grid.Column="1"
+                               Content="⏹ 停止"
+                               Command="{Binding StopGenerationCommand}"
+                               Padding="30,10"
+                               MinWidth="100"
+                               Height="44"
+                               FontSize="15"
+                               FontWeight="SemiBold"
                                Margin="10,0,0,0"
-                               IsEnabled="{Binding IsSending, Converter={StaticResource InverseBoolConverter}, FallbackValue=True}"/>
+                               Background="#DC3545"
+                               Foreground="White"
+                               BorderThickness="0"
+                               Cursor="Hand"
+                               ToolTip="停止生成AI回复">
+                            <Button.Visibility>
+                                <Binding Path="IsSending" Converter="{StaticResource BoolToVisibilityConverter}" FallbackValue="Collapsed"/>
+                            </Button.Visibility>
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}"
+                                                       BorderBrush="{TemplateBinding BorderBrush}"
+                                                       BorderThickness="{TemplateBinding BorderThickness}"
+                                                       CornerRadius="8">
+                                                    <ContentPresenter HorizontalAlignment="Center" 
+                                                                     VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="#BB2D3B"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter Property="Background" Value="#A02631"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </Grid>
 
                     <!-- 版权信息 -->

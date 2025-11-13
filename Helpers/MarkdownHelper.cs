@@ -344,8 +344,8 @@ namespace AiCallPlatform.Helpers
             {
                 Text = code,
                 IsReadOnly = true,
-                FontFamily = new FontFamily("Consolas, Courier New"),
-                FontSize = 13,
+                FontFamily = new FontFamily("Microsoft YaHei"),
+                FontSize = 14,
                 Foreground = isDarkMode 
                     ? new SolidColorBrush(Color.FromRgb(230, 230, 230))
                     : new SolidColorBrush(Color.FromRgb(51, 51, 51)),
@@ -452,10 +452,26 @@ namespace AiCallPlatform.Helpers
                         {
                             var paragraph = new Paragraph
                             {
-                                Foreground = isDarkMode ? Brushes.White : Brushes.Black  // ⭐ 自适应主题颜色
+                                Foreground = isDarkMode ? Brushes.White : Brushes.Black,  // ⭐ 自适应主题颜色
+                                Margin = new Thickness(0)  // 移除段落额外边距
                             };
                             ProcessInlines(paragraph, para.Inline, isDarkMode);
                             listItemElement.Blocks.Add(paragraph);
+                        }
+                        else if (block is ListBlock nestedList)
+                        {
+                            // ⭐ 处理嵌套列表
+                            var nestedDoc = new FlowDocument();
+                            AddList(nestedDoc, nestedList, isDarkMode);
+                            foreach (var nestedBlock in nestedDoc.Blocks)
+                            {
+                                listItemElement.Blocks.Add(nestedBlock);
+                            }
+                        }
+                        else
+                        {
+                            // ⭐ 处理其他类型的block（如代码块等）
+                            System.Diagnostics.Debug.WriteLine($"⚠️ 列表项中未处理的Block类型: {block.GetType().Name}");
                         }
                     }
 
@@ -552,12 +568,37 @@ namespace AiCallPlatform.Helpers
                 }
                 para.Inlines.Add(emphasisRun);
             }
+            else if (inline is LinkInline)
+            {
+                var link = (LinkInline)inline;
+                var hyperlink = new Hyperlink
+                {
+                    NavigateUri = new Uri(link.Url, UriKind.RelativeOrAbsolute),
+                    Foreground = isDarkMode 
+                        ? new SolidColorBrush(Color.FromRgb(100, 181, 246))  // ⭐ 暗夜：浅蓝色
+                        : new SolidColorBrush(Color.FromRgb(33, 150, 243))   // ⭐ 明亮：蓝色
+                };
+                
+                // 处理链接中的子元素
+                foreach (var child in link)
+                {
+                    ProcessInline(para, child, isDarkMode, hyperlink);
+                }
+                
+                // 如果链接为空（只有URL），显示URL
+                if (hyperlink.Inlines.Count == 0)
+                {
+                    hyperlink.Inlines.Add(new Run(link.Url));
+                }
+                
+                para.Inlines.Add(hyperlink);
+            }
             else if (inline is CodeInline)
             {
                 var code = (CodeInline)inline;
                 var codeRun = new Run(code.Content)
                 {
-                    FontFamily = new FontFamily("Consolas, Courier New"),
+                    FontFamily = new FontFamily("Microsoft YaHei"),
                     Background = isDarkMode 
                         ? new SolidColorBrush(Color.FromRgb(45, 45, 48))     // ⭐ 暗夜：深灰背景
                         : new SolidColorBrush(Color.FromRgb(240, 240, 240)), // ⭐ 明亮：浅灰背景
@@ -579,6 +620,43 @@ namespace AiCallPlatform.Helpers
                     ProcessInline(para, child, isDarkMode);
                 }
             }
+            else
+            {
+                // ⭐ 对于未处理的类型，尝试提取文本内容
+                System.Diagnostics.Debug.WriteLine($"⚠️ 未处理的Inline类型: {inline.GetType().Name}");
+                
+                // 尝试通过反射获取文本内容
+                try
+                {
+                    // 尝试 Content 属性（LiteralInline 等）
+                    var contentProperty = inline.GetType().GetProperty("Content");
+                    if (contentProperty != null)
+                    {
+                        var content = contentProperty.GetValue(inline);
+                        if (content != null && content.ToString().Length > 0)
+                        {
+                            para.Inlines.Add(new Run(content.ToString()));
+                            return;
+                        }
+                    }
+                    
+                    // 尝试 Text 属性
+                    var textProperty = inline.GetType().GetProperty("Text");
+                    if (textProperty != null)
+                    {
+                        var text = textProperty.GetValue(inline);
+                        if (text != null && !string.IsNullOrEmpty(text.ToString()))
+                        {
+                            para.Inlines.Add(new Run(text.ToString()));
+                            return;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"✗ 提取Inline内容失败: {ex.Message}");
+                }
+            }
         }
 
         private static void ProcessInline(Paragraph para, Markdig.Syntax.Inlines.Inline inline, bool isDarkMode, Span parentSpan)
@@ -588,6 +666,44 @@ namespace AiCallPlatform.Helpers
             {
                 var literal = (LiteralInline)inline;
                 parentSpan.Inlines.Add(new Run(literal.Content.ToString()));
+            }
+            else if (inline is LinkInline)
+            {
+                var link = (LinkInline)inline;
+                var hyperlink = new Hyperlink
+                {
+                    NavigateUri = new Uri(link.Url, UriKind.RelativeOrAbsolute),
+                    Foreground = isDarkMode 
+                        ? new SolidColorBrush(Color.FromRgb(100, 181, 246))
+                        : new SolidColorBrush(Color.FromRgb(33, 150, 243))
+                };
+                
+                foreach (var child in link)
+                {
+                    ProcessInline(para, child, isDarkMode, hyperlink);
+                }
+                
+                if (hyperlink.Inlines.Count == 0)
+                {
+                    hyperlink.Inlines.Add(new Run(link.Url));
+                }
+                
+                parentSpan.Inlines.Add(hyperlink);
+            }
+            else if (inline is CodeInline)
+            {
+                var code = (CodeInline)inline;
+                var codeRun = new Run(code.Content)
+                {
+                    FontFamily = new FontFamily("Microsoft YaHei"),
+                    Background = isDarkMode 
+                        ? new SolidColorBrush(Color.FromRgb(45, 45, 48))
+                        : new SolidColorBrush(Color.FromRgb(240, 240, 240)),
+                    Foreground = isDarkMode 
+                        ? new SolidColorBrush(Color.FromRgb(230, 100, 100))
+                        : new SolidColorBrush(Color.FromRgb(200, 0, 0))
+                };
+                parentSpan.Inlines.Add(codeRun);
             }
             else if (inline is LineBreakInline)
             {
@@ -599,6 +715,43 @@ namespace AiCallPlatform.Helpers
                 foreach (var child in container)
                 {
                     ProcessInline(para, child, isDarkMode, parentSpan);
+                }
+            }
+            else
+            {
+                // ⭐ 对于未处理的类型，尝试提取文本内容
+                System.Diagnostics.Debug.WriteLine($"⚠️ 未处理的Inline类型(Span): {inline.GetType().Name}");
+                
+                // 尝试通过反射获取文本内容
+                try
+                {
+                    // 尝试 Content 属性
+                    var contentProperty = inline.GetType().GetProperty("Content");
+                    if (contentProperty != null)
+                    {
+                        var content = contentProperty.GetValue(inline);
+                        if (content != null && content.ToString().Length > 0)
+                        {
+                            parentSpan.Inlines.Add(new Run(content.ToString()));
+                            return;
+                        }
+                    }
+                    
+                    // 尝试 Text 属性
+                    var textProperty = inline.GetType().GetProperty("Text");
+                    if (textProperty != null)
+                    {
+                        var text = textProperty.GetValue(inline);
+                        if (text != null && !string.IsNullOrEmpty(text.ToString()))
+                        {
+                            parentSpan.Inlines.Add(new Run(text.ToString()));
+                            return;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"✗ 提取Inline内容失败: {ex.Message}");
                 }
             }
         }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -40,7 +41,8 @@ namespace AiCallPlatform.Services
         public async Task<(string response, TokenUsage usage, List<MessageAttachment> attachments)> SendMessageStreamAsync(
             ApiConfig config,
             List<Message> messages,
-            Action<string> onChunkReceived)
+            Action<string> onChunkReceived,
+            CancellationToken cancellationToken = default)
         {
             try
             {
@@ -51,7 +53,7 @@ namespace AiCallPlatform.Services
                 };
                 request.Headers.Add("Authorization", $"Bearer {config.ApiKey}");
 
-                var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+                var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 
                 // 检查响应状态
                 if (!response.IsSuccessStatusCode)
@@ -70,6 +72,9 @@ namespace AiCallPlatform.Services
                     string line;
                     while ((line = await reader.ReadLineAsync()) != null)
                     {
+                        // ⭐ 检查是否已被取消
+                        cancellationToken.ThrowIfCancellationRequested();
+                        
                         if (line.StartsWith("data: "))
                         {
                             var data = line.Substring(6);
@@ -143,6 +148,11 @@ namespace AiCallPlatform.Services
                 }
 
                 return (fullResponse.ToString(), tokenUsage, attachments);
+            }
+            catch (OperationCanceledException)
+            {
+                // ⭐ 用户取消操作，直接向上传递，不包装
+                throw;
             }
             catch (Exception ex)
             {
