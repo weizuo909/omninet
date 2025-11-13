@@ -23,6 +23,24 @@ namespace AiCallPlatform.Services
     }
 
     /// <summary>
+    /// 流式响应结果（包含步骤信息）
+    /// </summary>
+    public class StreamResponseResult
+    {
+        public string Response { get; set; }
+        public TokenUsage Usage { get; set; }
+        public List<MessageAttachment> Attachments { get; set; }
+        public List<Models.ToolStep> ToolSteps { get; set; }
+
+        public StreamResponseResult()
+        {
+            Response = "";
+            Attachments = new List<MessageAttachment>();
+            ToolSteps = new List<Models.ToolStep>();
+        }
+    }
+
+    /// <summary>
     /// API调用服务
     /// </summary>
     public class ApiService
@@ -44,9 +62,24 @@ namespace AiCallPlatform.Services
             Action<string> onChunkReceived,
             CancellationToken cancellationToken = default)
         {
+            var result = await SendMessageStreamWithToolsAsync(config, messages, false, onChunkReceived, null, cancellationToken);
+            return (result.Response, result.Usage, result.Attachments);
+        }
+
+        /// <summary>
+        /// 发送消息并获取流式响应（支持联网搜索和工具调用，返回完整结果包括步骤）
+        /// </summary>
+        public async Task<StreamResponseResult> SendMessageStreamWithToolsAsync(
+            ApiConfig config,
+            List<Message> messages,
+            bool enableWebSearch,
+            Action<string> onChunkReceived,
+            Action<Models.ToolStep> onToolStepReceived,
+            CancellationToken cancellationToken = default)
+        {
             try
             {
-                var requestBody = BuildRequestBody(config, messages, true); // 启用 stream_options
+                var requestBody = BuildRequestBody(config, messages, true, enableWebSearch); // 启用 stream_options 和可选的 web_search
                 var request = new HttpRequestMessage(HttpMethod.Post, $"{config.BaseUrl}/chat/completions")
                 {
                     Content = new StringContent(requestBody, Encoding.UTF8, "application/json")
@@ -62,9 +95,11 @@ namespace AiCallPlatform.Services
                     throw new Exception($"API请求失败 (HTTP {(int)response.StatusCode}): {errorBody}");
                 }
 
+                var result = new StreamResponseResult();
                 var fullResponse = new StringBuilder();
                 TokenUsage tokenUsage = null;
                 var attachments = new List<MessageAttachment>();
+                var toolSteps = new List<Models.ToolStep>();
 
                 using (var stream = await response.Content.ReadAsStreamAsync())
                 using (var reader = new StreamReader(stream))
@@ -85,6 +120,28 @@ namespace AiCallPlatform.Services
                                 var json = JObject.Parse(data);
                                 
                                 var delta = json["choices"]?[0]?["delta"];
+                                
+                                // ⭐ 检测工具调用（联网搜索）
+                                var toolCalls = delta?["tool_calls"] as JArray;
+                                if (toolCalls != null && toolCalls.Count > 0)
+                                {
+                                    foreach (var toolCall in toolCalls)
+                                    {
+                                        var functionName = toolCall["function"]?["name"]?.ToString();
+                                        if (functionName == "web_search" || functionName == "search")
+                                        {
+                                            var step = new Models.ToolStep
+                                            {
+                                                StepType = Models.ToolStepType.WebSearchCall,
+                                                Title = "🌐 联网搜索",
+                                                Detail = "正在搜索相关网页信息...",
+                                                Timestamp = DateTime.Now
+                                            };
+                                            toolSteps.Add(step);
+                                            onToolStepReceived?.Invoke(step);
+                                        }
+                                    }
+                                }
                                 
                                 // 提取文本内容
                                 var content = delta?["content"]?.ToString();
@@ -147,7 +204,12 @@ namespace AiCallPlatform.Services
                     }
                 }
 
-                return (fullResponse.ToString(), tokenUsage, attachments);
+                result.Response = fullResponse.ToString();
+                result.Usage = tokenUsage;
+                result.Attachments = attachments;
+                result.ToolSteps = toolSteps;
+                
+                return result;
             }
             catch (OperationCanceledException)
             {
@@ -193,7 +255,8 @@ namespace AiCallPlatform.Services
         /// 构建请求体
         /// </summary>
         /// <param name="includeStreamOptions">是否在流式响应中包含 token 使用信息</param>
-        private string BuildRequestBody(ApiConfig config, List<Message> messages, bool includeStreamOptions = false)
+        /// <param name="enableWebSearch">是否启用联网搜索工具</param>
+        private string BuildRequestBody(ApiConfig config, List<Message> messages, bool includeStreamOptions = false, bool enableWebSearch = false)
         {
             var messagesArray = new List<object>();
             foreach (var msg in messages)
@@ -252,6 +315,60 @@ namespace AiCallPlatform.Services
             if (includeStreamOptions)
             {
                 requestDict["stream_options"] = new { include_usage = true };
+            }
+
+            // 如果启用联网搜索工具
+            if (enableWebSearch)
+            {
+                // 检测当前模型支持的搜索类型
+                var searchConfig = Models.WebSearchConfig.DetectSearchType(config.Model, config.BaseUrl);
+                
+                switch (searchConfig.SearchType)
+                {
+                    case Models.WebSearchType.OpenAI_WebSearch:
+                        // OpenAI 原生 web_search_preview
+                        requestDict["tools"] = new[]
+                        {
+                            new 
+                            { 
+                                type = "web_search_preview",
+                                search_context_size = searchConfig.SearchContextSize
+                            }
+                        };
+                        break;
+                        
+                    case Models.WebSearchType.Gemini_GoogleSearch:
+                        // Google Gemini google_search
+                        requestDict["tools"] = new[]
+                        {
+                            new { google_search = new { } }
+                        };
+                        break;
+                        
+                    case Models.WebSearchType.Claude_WebSearch:
+                        // Anthropic Claude web_search_20250305
+                        requestDict["tools"] = new[]
+                        {
+                            new 
+                            { 
+                                type = "web_search_20250305",
+                                name = "web_search",
+                                max_uses = searchConfig.MaxUses
+                            }
+                        };
+                        break;
+                        
+                    case Models.WebSearchType.DeepSeek_EnableSearch:
+                        // DeepSeek enable_search
+                        requestDict["enable_search"] = true;
+                        break;
+                        
+                    case Models.WebSearchType.None:
+                    default:
+                        // 不支持联网搜索，不添加工具参数
+                        System.Diagnostics.Debug.WriteLine("⚠️ 当前 API 不支持联网搜索");
+                        break;
+                }
             }
 
             return JsonConvert.SerializeObject(requestDict);

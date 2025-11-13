@@ -165,7 +165,9 @@
     <Compile Include="Models\ModelInfo.cs" />
     <Compile Include="Models\ModelConfig.cs" />
     <Compile Include="Models\QuickPhrase.cs" />
+    <Compile Include="Models\ToolStep.cs" />
     <Compile Include="Models\UserProfile.cs" />
+    <Compile Include="Models\WebSearchConfig.cs" />
     <Compile Include="Services\ApiService.cs" />
     <Compile Include="Services\DataService.cs" />
     <Compile Include="Services\ExchangeRateService.cs" />

@@ -195,6 +195,52 @@ namespace AiCallPlatform.ViewModels
             }
         }
 
+        // ⭐ 联网搜索开关
+        private bool _enableWebSearch;
+        public bool EnableWebSearch
+        {
+            get => _enableWebSearch;
+            set
+            {
+                if (SetProperty(ref _enableWebSearch, value))
+                {
+                    UpdateWebSearchStatus();
+                }
+            }
+        }
+
+        // ⭐ 联网搜索状态提示
+        private string _webSearchStatusMessage;
+        public string WebSearchStatusMessage
+        {
+            get => _webSearchStatusMessage;
+            set => SetProperty(ref _webSearchStatusMessage, value);
+        }
+
+        // ⭐ 联网搜索是否真正可用
+        private bool _isWebSearchActuallySupported;
+        public bool IsWebSearchActuallySupported
+        {
+            get => _isWebSearchActuallySupported;
+            set => SetProperty(ref _isWebSearchActuallySupported, value);
+        }
+
+        // ⭐ 工具步骤列表（用于可视化联网过程）
+        private ObservableCollection<Models.ToolStep> _toolSteps;
+        public ObservableCollection<Models.ToolStep> ToolSteps
+        {
+            get => _toolSteps;
+            set => SetProperty(ref _toolSteps, value);
+        }
+
+        // ⭐ 是否显示工具步骤面板
+        private bool _isToolStepsPanelVisible;
+        public bool IsToolStepsPanelVisible
+        {
+            get => _isToolStepsPanelVisible;
+            set => SetProperty(ref _isToolStepsPanelVisible, value);
+        }
+
         private ApiConfig _currentApiConfig;
         public ApiConfig CurrentApiConfig
         {
@@ -206,6 +252,8 @@ namespace AiCallPlatform.ViewModels
                     UpdateCurrentModelPrice();
                     // 🔥 修复：切换模型时重新计算费用（使用新模型的价格）
                     CalculateCurrentConversationCost();
+                    // ⭐ 更新联网搜索状态
+                    UpdateWebSearchStatus();
                     if (CurrentConversation != null)
                     {
                         CurrentConversation.ApiConfigId = value?.Id;
@@ -257,6 +305,12 @@ namespace AiCallPlatform.ViewModels
             Conversations = new ObservableCollection<Conversation>();
             Messages = new ObservableCollection<Message>();
             PreviewImages = new ObservableCollection<string>();
+            ToolSteps = new ObservableCollection<Models.ToolStep>();
+
+            // 初始化联网搜索开关（默认关闭）
+            EnableWebSearch = false;
+            IsToolStepsPanelVisible = false;
+            UpdateWebSearchStatus();
 
             // 初始化命令
             // ⭐ 修改发送按钮启用条件：有文字或有图片时都能发送
@@ -474,10 +528,51 @@ namespace AiCallPlatform.ViewModels
                 // 只保留最近 20 条消息（10轮对话），并移除图片附件以节省 token
                 var messagesToSend = PrepareMessagesForApi(CurrentConversation.Messages.Take(CurrentConversation.Messages.Count - 1).ToList());
                 
-                // 调用API获取流式响应（获取响应内容、token使用信息和附件）
-                var (response, tokenUsage, receivedAttachments) = await _apiService.SendMessageStreamAsync(
+                // ⭐ 如果启用了联网搜索，清空并显示步骤面板
+                if (EnableWebSearch && IsWebSearchActuallySupported)
+                {
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        ToolSteps.Clear();
+                        IsToolStepsPanelVisible = true;
+                        
+                        // 添加用户请求步骤
+                        var userRequestStep = new Models.ToolStep
+                        {
+                            StepType = Models.ToolStepType.UserRequest,
+                            Title = "👤 用户提问",
+                            Detail = messageContent.Length > 100 ? messageContent.Substring(0, 100) + "..." : messageContent,
+                            Timestamp = DateTime.Now
+                        };
+                        ToolSteps.Add(userRequestStep);
+                    });
+                }
+                else if (EnableWebSearch && !IsWebSearchActuallySupported)
+                {
+                    // 用户开启了联网但 API 不支持，显示警告
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        MessageBox.Show(
+                            $"⚠️ 当前模型/API 不支持联网搜索功能\n\n" +
+                            $"当前配置：{CurrentApiConfig?.Name}\n" +
+                            $"模型：{CurrentApiConfig?.Model}\n\n" +
+                            $"支持联网的模型：\n" +
+                            $"• OpenAI: gpt-4o, gpt-4o-mini, gpt-4-turbo\n" +
+                            $"• Google: gemini-2.0, gemini-1.5\n" +
+                            $"• Anthropic: claude-3.5, claude-3.7, claude-4\n" +
+                            $"• DeepSeek: deepseek-r1（需阿里云 API）\n\n" +
+                            $"将以普通模式继续对话。",
+                            "联网搜索不可用",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                    });
+                }
+                
+                // 调用API获取流式响应（使用支持工具的新方法）
+                var result = await _apiService.SendMessageStreamWithToolsAsync(
                     CurrentApiConfig,
                     messagesToSend,
+                    EnableWebSearch && IsWebSearchActuallySupported,
                     chunk =>
                     {
                         // 使用 Dispatcher 确保在UI线程更新
@@ -487,12 +582,36 @@ namespace AiCallPlatform.ViewModels
                             assistantMessage.Content += chunk;
                         }, System.Windows.Threading.DispatcherPriority.Background);
                     },
+                    step =>
+                    {
+                        // 工具步骤回调（在UI线程更新）
+                        Application.Current.Dispatcher.InvokeAsync(() =>
+                        {
+                            ToolSteps.Add(step);
+                        }, System.Windows.Threading.DispatcherPriority.Background);
+                    },
                     cancellationToken);
+                
+                var tokenUsage = result.Usage;
+                var receivedAttachments = result.Attachments;
 
                 // 在UI线程更新状态
                 Application.Current.Dispatcher.Invoke(() =>
                 {
                     assistantMessage.IsStreaming = false;
+                    
+                    // ⭐ 如果启用了联网搜索，添加AI回复完成步骤
+                    if (EnableWebSearch && !string.IsNullOrEmpty(assistantMessage.Content))
+                    {
+                        var responseStep = new Models.ToolStep
+                        {
+                            StepType = Models.ToolStepType.LLMResponse,
+                            Title = "✅ AI 回复完成",
+                            Detail = $"已生成 {assistantMessage.Content.Length} 字符的回复",
+                            Timestamp = DateTime.Now
+                        };
+                        ToolSteps.Add(responseStep);
+                    }
                     
                     // ✨ 如果API返回了图片等附件，添加到消息中
                     if (receivedAttachments != null && receivedAttachments.Count > 0)
@@ -1357,6 +1476,28 @@ namespace AiCallPlatform.ViewModels
                 // 0费用
                 return "$0.00";
             }
+        }
+
+        /// <summary>
+        /// 更新联网搜索状态（检测当前模型是否支持）
+        /// </summary>
+        private void UpdateWebSearchStatus()
+        {
+            if (CurrentApiConfig == null)
+            {
+                IsWebSearchActuallySupported = false;
+                WebSearchStatusMessage = "请先选择模型";
+                return;
+            }
+
+            var searchConfig = Models.WebSearchConfig.DetectSearchType(
+                CurrentApiConfig.Model, 
+                CurrentApiConfig.BaseUrl);
+            
+            IsWebSearchActuallySupported = searchConfig.IsSupported;
+            WebSearchStatusMessage = searchConfig.GetStatusMessage();
+
+            System.Diagnostics.Debug.WriteLine($"🔍 联网搜索状态更新: {WebSearchStatusMessage}");
         }
     }
 }
