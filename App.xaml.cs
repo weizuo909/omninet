@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using AiCallPlatform.Helpers;
+using AiCallPlatform.Views;
 
 namespace AiCallPlatform
 {
@@ -17,6 +18,40 @@ namespace AiCallPlatform
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            // ⭐ 创建主窗口（但先不显示）
+            var mainWindow = new MainWindow();
+            this.MainWindow = mainWindow; // ✅ 关键：先设置为应用程序主窗口
+            System.Diagnostics.Debug.WriteLine("✓ 主窗口已创建并设置为应用程序主窗口");
+            
+            // ⭐ 显示启动欢迎界面（可配置是否启用）
+            bool showWelcomeScreen = true; // ✅ 启用欢迎界面，充满仪式感！
+            
+            if (showWelcomeScreen)
+            {
+                try
+                {
+                    var welcomeScreen = new WelcomeScreen();
+                    System.Diagnostics.Debug.WriteLine("✓ 欢迎界面已创建，准备显示");
+                    
+                    // ⭐ 显示欢迎界面（模态对话框）
+                    var result = welcomeScreen.ShowDialog();
+                    
+                    System.Diagnostics.Debug.WriteLine($"✓ 欢迎界面已关闭，结果: {result}，准备显示主窗口");
+                }
+                catch (Exception ex)
+                {
+                    // 如果欢迎界面加载失败，记录错误但继续显示主窗口
+                    System.Diagnostics.Debug.WriteLine($"✗ 欢迎界面加载失败: {ex.Message}\n{ex.StackTrace}");
+                    MessageBox.Show($"欢迎界面加载失败，将直接启动主界面。\n\n错误：{ex.Message}", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            
+            // ⭐ 显示主窗口（无论欢迎界面是否显示）
+            System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
+            mainWindow.Show();
+            mainWindow.Activate(); // ✅ 激活窗口，确保它获得焦点
+            System.Diagnostics.Debug.WriteLine("✓ 主窗口已显示并激活");
 
             // 检查是否首次运行
             if (ShortcutHelper.IsFirstRun())
