@@ -3216,7 +3216,14 @@ namespace AiCallPlatform
                         quoteContent = richTextBox.Selection.Text;
                         
                         // ⭐ 判断是否选中了全部内容
-                        if (quoteContent.Trim() != message.Content.Trim())
+                        // 获取文档的全部文本内容用于比较
+                        string fullText = new System.Windows.Documents.TextRange(
+                            richTextBox.Document.ContentStart,
+                            richTextBox.Document.ContentEnd
+                        ).Text;
+                        
+                        // 比较选中文本和全部文本（忽略首尾空白）
+                        if (quoteContent.Trim() != fullText.Trim())
                         {
                             isPartialQuote = true;
                         }
@@ -3230,7 +3237,11 @@ namespace AiCallPlatform
                         quoteContent = textBox.SelectedText;
                         
                         // ⭐ 判断是否选中了全部内容
-                        if (quoteContent.Trim() != message.Content.Trim())
+                        // 获取 TextBox 的全部文本用于比较
+                        string fullText = textBox.Text;
+                        
+                        // 比较选中文本和全部文本（忽略首尾空白）
+                        if (quoteContent.Trim() != fullText.Trim())
                         {
                             isPartialQuote = true;
                         }
@@ -3256,7 +3267,7 @@ namespace AiCallPlatform
                     
                     // ⭐ 更新引用预览框的内容（带标记）
                     var roleText = message.Role == Models.MessageRole.User ? "用户" : "AI助手";
-                    var quoteTag = isPartialQuote ? " 📝 部分引用" : " 📄 完整引用";
+                    var quoteTag = isPartialQuote ? " 📝 部分引用" : " 📄 全部引用";
                     QuoteHeaderText.Text = $"引用 - {roleText} {message.Timestamp:MM-dd HH:mm}{quoteTag}";
                     QuoteContentText.Text = quoteContent;
                     

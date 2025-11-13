@@ -256,7 +256,8 @@ namespace AiCallPlatform.ViewModels
             PreviewImages = new ObservableCollection<string>();
 
             // 初始化命令
-            SendMessageCommand = new RelayCommand(async _ => await SendMessage(), _ => !IsSending && !string.IsNullOrWhiteSpace(InputText));
+            // ⭐ 修改发送按钮启用条件：有文字或有图片时都能发送
+            SendMessageCommand = new RelayCommand(async _ => await SendMessage(), _ => !IsSending && (!string.IsNullOrWhiteSpace(InputText) || _pendingAttachments.Count > 0));
             NewConversationCommand = new RelayCommand(_ => CreateNewConversation());
             DeleteConversationCommand = new RelayCommand(DeleteConversation);
             NewGroupCommand = new RelayCommand(_ => CreateNewGroup());
@@ -361,7 +362,12 @@ namespace AiCallPlatform.ViewModels
         /// </summary>
         private async System.Threading.Tasks.Task SendMessage()
         {
-            if (string.IsNullOrWhiteSpace(InputText) || CurrentApiConfig == null)
+            // ⭐ 修改验证逻辑：允许纯图片消息（有附件时即使没有文字也能发送）
+            if (CurrentApiConfig == null)
+                return;
+            
+            // 如果既没有文字也没有图片，则不发送
+            if (string.IsNullOrWhiteSpace(InputText) && _pendingAttachments.Count == 0)
                 return;
 
             // ⚠️ 强制验证全局配置（必填项）
@@ -394,12 +400,20 @@ namespace AiCallPlatform.ViewModels
             }
 
             // ⭐ 如果有引用消息，添加引用前缀
-            string messageContent = InputText.Trim();
+            string messageContent = string.IsNullOrEmpty(InputText) ? "" : InputText.Trim();
             if (QuotedMessage != null)
             {
                 var roleText = QuotedMessage.Role == MessageRole.User ? "用户" : "AI助手";
                 var quotedText = $"【引用 - {roleText} {QuotedMessage.Timestamp:MM-dd HH:mm}】\n> {QuotedMessage.Content.Replace("\n", "\n> ")}\n\n{messageContent}";
                 messageContent = quotedText;
+            }
+            
+            // ⭐ 如果是纯图片消息（没有文字），添加用户界面显示的提示文本
+            if (string.IsNullOrWhiteSpace(messageContent) && _pendingAttachments.Count > 0)
+            {
+                messageContent = _pendingAttachments.Count == 1 
+                    ? "[图片]" 
+                    : $"[{_pendingAttachments.Count}张图片]";
             }
 
             var userMessage = new Message
@@ -523,9 +537,21 @@ namespace AiCallPlatform.ViewModels
                     var firstUserMsg = CurrentConversation.Messages.FirstOrDefault(m => m.Role == MessageRole.User);
                     if (firstUserMsg != null)
                     {
-                        CurrentConversation.Title = firstUserMsg.Content.Length > 30 
-                            ? firstUserMsg.Content.Substring(0, 30) + "..." 
-                            : firstUserMsg.Content;
+                        // ⭐ 如果是纯图片消息（内容为[图片]或[N张图片]），使用图片标题
+                        if (firstUserMsg.Content.StartsWith("[") && firstUserMsg.Content.EndsWith("图片]"))
+                        {
+                            CurrentConversation.Title = $"📷 图片对话";
+                        }
+                        else if (!string.IsNullOrWhiteSpace(firstUserMsg.Content))
+                        {
+                            CurrentConversation.Title = firstUserMsg.Content.Length > 30 
+                                ? firstUserMsg.Content.Substring(0, 30) + "..." 
+                                : firstUserMsg.Content;
+                        }
+                        else
+                        {
+                            CurrentConversation.Title = "新对话";
+                        }
                     }
                 }
 
@@ -701,6 +727,12 @@ namespace AiCallPlatform.ViewModels
                     MessageBox.Show($"已添加 {successCount} 张图片，{failCount} 张失败", 
                         "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
+                
+                // ⭐ 通知发送按钮重新评估状态
+                if (successCount > 0)
+                {
+                    ((RelayCommand)SendMessageCommand)?.RaiseCanExecuteChanged();
+                }
             }
         }
 
@@ -738,6 +770,9 @@ namespace AiCallPlatform.ViewModels
 
                 // 添加到预览列表
                 PreviewImages.Add(destPath);
+                
+                // ⭐ 通知发送按钮重新评估状态
+                ((RelayCommand)SendMessageCommand)?.RaiseCanExecuteChanged();
             }
             catch (Exception ex)
             {
@@ -766,6 +801,9 @@ namespace AiCallPlatform.ViewModels
                 if (attachment != null)
                 {
                     _pendingAttachments.Remove(attachment);
+                    
+                    // ⭐ 通知发送按钮重新评估状态
+                    ((RelayCommand)SendMessageCommand)?.RaiseCanExecuteChanged();
                 }
             }
         }

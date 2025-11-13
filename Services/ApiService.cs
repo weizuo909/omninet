@@ -198,11 +198,9 @@ namespace AiCallPlatform.Services
                     // 使用多模态格式（包含图片）
                     var contentArray = new List<object>();
                     
-                    // 添加文本内容
-                    if (!string.IsNullOrEmpty(msg.Content))
-                    {
-                        contentArray.Add(new { type = "text", text = msg.Content });
-                    }
+                    // ⭐ 添加文本内容（即使为空也要添加默认提示，某些API需要）
+                    var textContent = string.IsNullOrEmpty(msg.Content) ? "请分析这张图片" : msg.Content;
+                    contentArray.Add(new { type = "text", text = textContent });
 
                     // 添加图片内容
                     foreach (var attachment in msg.Attachments)
@@ -210,11 +208,14 @@ namespace AiCallPlatform.Services
                         if (attachment.Type == ContentType.Image)
                         {
                             var base64 = ConvertImageToBase64(attachment.FilePath);
-                            contentArray.Add(new
+                            if (!string.IsNullOrEmpty(base64))
                             {
-                                type = "image_url",
-                                image_url = new { url = $"data:image/jpeg;base64,{base64}" }
-                            });
+                                contentArray.Add(new
+                                {
+                                    type = "image_url",
+                                    image_url = new { url = $"data:image/jpeg;base64,{base64}" }
+                                });
+                            }
                         }
                     }
                     
