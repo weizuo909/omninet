@@ -60,6 +60,21 @@ namespace AiCallPlatform.Models
         /// 主题模式：0=明亮模式(Light), 1=暗夜模式(Dark), 2=跟随系统(Auto)
         /// </summary>
         public int ThemeMode { get; set; }
+        
+        /// <summary>
+        /// ⭐ 程序激活状态
+        /// </summary>
+        public bool IsActivated { get; set; }
+        
+        /// <summary>
+        /// ⭐ 激活使用的API密钥（首次激活时保存）
+        /// </summary>
+        public string ActivationApiKey { get; set; }
+        
+        /// <summary>
+        /// ⭐ 激活时间
+        /// </summary>
+        public System.DateTime? ActivationDate { get; set; }
 
         public TraySettings()
         {
@@ -68,6 +83,8 @@ namespace AiCallPlatform.Models
             ShowTrayTip = true;
             MinimizeToTray = true;
             ThemeMode = 2; // 默认跟随系统
+            IsActivated = false;
+            ActivationApiKey = "";
         }
     }
 }

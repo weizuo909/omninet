@@ -1,26 +1,169 @@
 using System;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using AiCallPlatform.Models;
+using AiCallPlatform.Services;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiCallPlatform.Views
 {
     /// <summary>
-    /// 启动欢迎界面
+    /// 启动欢迎界面（带API密钥激活验证）
     /// </summary>
     public partial class WelcomeScreen : Window
     {
         private DispatcherTimer _timer;
         private DispatcherTimer _progressTimer;
         private double _progress = 0;
+        private AppData _appData;
+        private DataService _dataService;
+        private bool _isActivated = false;
 
         public WelcomeScreen()
         {
             InitializeComponent();
+            
+            // ⭐ 加载应用数据，检查激活状态
+            _dataService = new DataService();
+            _appData = _dataService.LoadData();
+            
+            // ⭐ 添加ESC键关闭功能
+            KeyDown += WelcomeScreen_KeyDown;
+            
             Loaded += WelcomeScreen_Loaded;
         }
 
-        private void WelcomeScreen_Loaded(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// ⭐ ESC键关闭窗口
+        /// </summary>
+        private void WelcomeScreen_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Escape)
+            {
+                CloseWindow();
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 关闭按钮点击事件
+        /// </summary>
+        private void BtnClose_Click(object sender, RoutedEventArgs e)
+        {
+            CloseWindow();
+        }
+
+        /// <summary>
+        /// ⭐ 关闭窗口 - 退出整个应用程序
+        /// </summary>
+        private void CloseWindow()
+        {
+            _timer?.Stop();
+            _progressTimer?.Stop();
+            
+            // ⭐ 无论是否激活，点击关闭按钮都退出整个应用
+            System.Diagnostics.Debug.WriteLine("⚠️ 用户点击关闭按钮，退出应用");
+            Application.Current.Shutdown();
+        }
+
+        private async void WelcomeScreen_Loaded(object sender, RoutedEventArgs e)
+        {
+            // ⭐ 检查是否已保存过密钥
+            _isActivated = _appData.TraySettings.IsActivated;
+            
+            if (_isActivated && !string.IsNullOrWhiteSpace(_appData.TraySettings.ActivationApiKey))
+            {
+                // ⭐ 已保存密钥：自动验证
+                System.Diagnostics.Debug.WriteLine("✓ 检测到已保存密钥，开始自动验证...");
+                LoadingPanel.Visibility = Visibility.Visible;
+                ActivationPanel.Visibility = Visibility.Collapsed;
+                LoadingText.Text = "正在验证密钥...";
+                
+                // 显示淡入动画
+                try
+                {
+                    var fadeInStoryboard = (Storyboard)FindResource("FadeInStoryboard");
+                    fadeInStoryboard.Begin();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"动画加载失败: {ex.Message}");
+                    MainBorder.Opacity = 1;
+                }
+                
+                // ⭐ 延迟一下再验证，让动画先播放
+                await System.Threading.Tasks.Task.Delay(500);
+                
+                // ⭐ 使用已保存的密钥进行验证
+                bool isValid = await ValidateApiKey(_appData.TraySettings.ActivationApiKey);
+                
+                if (isValid)
+                {
+                    // 验证通过：正常启动
+                    System.Diagnostics.Debug.WriteLine("✓ 密钥验证通过，正常启动");
+                    LoadingText.Text = "验证通过，正在启动...";
+                    await System.Threading.Tasks.Task.Delay(500);
+                    StartNormalBoot();
+                }
+                else
+                {
+                    // ⭐ 验证失败：显示激活面板，要求重新输入
+                    System.Diagnostics.Debug.WriteLine("✗ 密钥验证失败，需要重新激活");
+                    LoadingPanel.Visibility = Visibility.Collapsed;
+                    ActivationPanel.Visibility = Visibility.Visible;
+                    
+                    // 预填充原密钥
+                    TxtApiKey.Text = _appData.TraySettings.ActivationApiKey;
+                    TxtActivationStatus.Text = "⚠️ 密钥验证失败，请重新输入有效的API Key";
+                    TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
+                    
+                    // 标记为未激活
+                    _isActivated = false;
+                    _appData.TraySettings.IsActivated = false;
+                    _dataService.SaveData(_appData);
+                    
+                    // 聚焦到输入框
+                    TxtApiKey.SelectAll();
+                    TxtApiKey.Focus();
+                }
+            }
+            else
+            {
+                // 未激活：显示激活面板，等待用户输入
+                System.Diagnostics.Debug.WriteLine("⚠️ 程序未激活，需要验证API Key");
+                LoadingPanel.Visibility = Visibility.Collapsed;
+                ActivationPanel.Visibility = Visibility.Visible;
+                LoadingText.Text = "等待激活...";
+                
+                // 显示淡入动画
+                try
+                {
+                    var fadeInStoryboard = (Storyboard)FindResource("FadeInStoryboard");
+                    fadeInStoryboard.Begin();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"动画加载失败: {ex.Message}");
+                    MainBorder.Opacity = 1;
+                }
+                
+                // 聚焦到输入框
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    TxtApiKey.Focus();
+                }), DispatcherPriority.Loaded);
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 正常启动流程（已激活）
+        /// </summary>
+        private void StartNormalBoot()
         {
             try
             {
@@ -99,6 +242,173 @@ namespace AiCallPlatform.Views
             System.Diagnostics.Debug.WriteLine("✓ 定时器已启动，将在3秒后触发");
         }
 
+        /// <summary>
+        /// ⭐ API Key 输入框文本改变事件
+        /// </summary>
+        private void TxtApiKey_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            // 只有输入了内容才启用激活按钮
+            BtnActivate.IsEnabled = !string.IsNullOrWhiteSpace(TxtApiKey.Text);
+            
+            // 清除之前的提示
+            TxtActivationStatus.Text = "";
+        }
+
+        /// <summary>
+        /// ⭐ 激活按钮点击事件
+        /// </summary>
+        private async void BtnActivate_Click(object sender, RoutedEventArgs e)
+        {
+            var apiKey = TxtApiKey.Text.Trim();
+            
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                TxtActivationStatus.Text = "❌ 请输入API Key！";
+                TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
+                return;
+            }
+
+            // 禁用输入和按钮
+            TxtApiKey.IsEnabled = false;
+            BtnActivate.IsEnabled = false;
+            BtnActivate.Content = "⏳ 正在验证...";
+            TxtActivationStatus.Text = "正在验证API Key，请稍候...";
+            TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
+
+            try
+            {
+                // ⭐ 调用API进行实际验证
+                bool isValid = await ValidateApiKey(apiKey);
+
+                if (isValid)
+                {
+                    // 验证成功
+                    System.Diagnostics.Debug.WriteLine("✓ API Key验证成功");
+                    TxtActivationStatus.Text = "✅ 验证成功！正在启动程序...";
+                    TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));
+                    BtnActivate.Content = "✅ 激活成功";
+
+                    // ⭐ 保存激活信息
+                    _appData.TraySettings.IsActivated = true;
+                    _appData.TraySettings.ActivationApiKey = apiKey;
+                    _appData.TraySettings.ActivationDate = DateTime.Now;
+                    
+                    // ⭐ 创建默认API配置（如果没有）
+                    if (_appData.ApiConfigs.Count == 0)
+                    {
+                        var defaultConfig = new ApiConfig
+                        {
+                            Name = "默认配置",
+                            Provider = "官网默认配置",
+                            ApiKey = apiKey,
+                            BaseUrl = "https://api.gptsapi.net/v1",
+                            Model = "gpt-4o-mini",
+                            Temperature = 0.7,
+                            MaxTokens = 2000,
+                            IsDefault = true
+                        };
+                        _appData.ApiConfigs.Add(defaultConfig);
+                    }
+                    
+                    _dataService.SaveData(_appData);
+
+                    // 延迟1秒后切换到正常启动流程
+                    await System.Threading.Tasks.Task.Delay(1000);
+                    
+                    // 隐藏激活面板，显示加载面板
+                    ActivationPanel.Visibility = Visibility.Collapsed;
+                    LoadingPanel.Visibility = Visibility.Visible;
+                    _isActivated = true;
+                    
+                    // 启动正常流程
+                    StartNormalBoot();
+                }
+                else
+                {
+                    // 验证失败
+                    System.Diagnostics.Debug.WriteLine("✗ API Key验证失败");
+                    TxtActivationStatus.Text = "❌ 验证失败！请检查API Key是否正确，或购买有效的API Key后重试。";
+                    TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
+                    BtnActivate.Content = "🔐 激活程序";
+                    
+                    // 重新启用输入
+                    TxtApiKey.IsEnabled = true;
+                    BtnActivate.IsEnabled = true;
+                    TxtApiKey.SelectAll();
+                    TxtApiKey.Focus();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 验证过程出错: {ex.Message}");
+                TxtActivationStatus.Text = $"❌ 验证失败：{ex.Message}";
+                TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
+                BtnActivate.Content = "🔐 激活程序";
+                
+                // 重新启用输入
+                TxtApiKey.IsEnabled = true;
+                BtnActivate.IsEnabled = true;
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 验证API Key是否有效（调用实际API）
+        /// </summary>
+        private async System.Threading.Tasks.Task<bool> ValidateApiKey(string apiKey)
+        {
+            try
+            {
+                using (var httpClient = new HttpClient())
+                {
+                    httpClient.Timeout = TimeSpan.FromSeconds(15);
+
+                    // 使用默认模型发起测试请求
+                    var requestData = new
+                    {
+                        model = "gpt-4o-mini",
+                        messages = new[] 
+                        { 
+                            new { role = "user", content = "Hi" } 
+                        },
+                        temperature = 0.7,
+                        max_tokens = 10,
+                        stream = false
+                    };
+
+                    var request = new HttpRequestMessage(HttpMethod.Post, "https://api.gptsapi.net/v1/chat/completions");
+                    request.Headers.Add("Authorization", $"Bearer {apiKey}");
+                    request.Content = new StringContent(
+                        JsonConvert.SerializeObject(requestData),
+                        Encoding.UTF8,
+                        "application/json"
+                    );
+
+                    var response = await httpClient.SendAsync(request);
+                    var responseBody = await response.Content.ReadAsStringAsync();
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        // 检查是否有正常的AI回复
+                        var json = JObject.Parse(responseBody);
+                        var content = json["choices"]?[0]?["message"]?["content"]?.ToString();
+                        
+                        // 只要有回复内容，就算验证成功
+                        return !string.IsNullOrWhiteSpace(content);
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine($"API调用失败: {(int)response.StatusCode} - {responseBody}");
+                        return false;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"API验证异常: {ex.Message}");
+                throw new Exception($"网络请求失败: {ex.Message}");
+            }
+        }
+
         private void StartProgressAnimation()
         {
             _progressTimer = new DispatcherTimer
@@ -155,4 +465,3 @@ namespace AiCallPlatform.Views
         }
     }
 }
-

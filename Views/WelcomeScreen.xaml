@@ -73,6 +73,46 @@
         </Border.Effect>
         
         <Grid>
+            <!-- ⭐ 右上角关闭按钮 -->
+            <Button x:Name="BtnClose"
+                   Width="32" Height="32"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Top"
+                   Margin="0,15,15,0"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   Cursor="Hand"
+                   Click="BtnClose_Click"
+                   ToolTip="关闭 (ESC)"
+                   Opacity="0.5">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Grid>
+                                        <!-- 圆形背景 -->
+                                        <Ellipse Width="32" Height="32"
+                                                Fill="#FF263238"
+                                                Stroke="#FF455A64"
+                                                StrokeThickness="1"/>
+                                        <!-- X 符号 -->
+                                        <Path Data="M 10,10 L 22,22 M 22,10 L 10,22"
+                                             Stroke="#FF78909C"
+                                             StrokeThickness="2"/>
+                                    </Grid>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            
             <!-- 背景网格效果 -->
             <Canvas>
                 <Ellipse x:Name="GlowEffect"
@@ -170,34 +210,125 @@
                           FontSize="24"
                           Foreground="#FFB0BEC5"
                           HorizontalAlignment="Center"
-                          Margin="0,0,0,40"
+                          Margin="0,0,0,20"
                           Opacity="0"/>
                 
-                <!-- 加载进度条 -->
-                <Border Width="300" Height="4" 
-                       Background="#FF263238"
-                       CornerRadius="2"
-                       Margin="0,20,0,0">
-                    <Border x:Name="ProgressBar"
-                           Background="#FF1E88E5"
-                           HorizontalAlignment="Left"
-                           Width="0"
-                           CornerRadius="2">
-                        <Border.Effect>
-                            <DropShadowEffect Color="#FF1E88E5" 
-                                            BlurRadius="10" 
-                                            ShadowDepth="0"/>
-                        </Border.Effect>
+                <!-- ⭐ 密钥激活面板（首次使用时显示） -->
+                <StackPanel x:Name="ActivationPanel" 
+                           Width="400" 
+                           Visibility="Collapsed"
+                           Margin="0,20,0,20">
+                    
+                    <TextBlock Text="请输入您的 API Key 以激活程序"
+                              FontSize="16"
+                              Foreground="#FF90CAF9"
+                              HorizontalAlignment="Center"
+                              Margin="0,0,0,15"/>
+                    
+                    <Border Background="#FF1A1F3A"
+                           BorderBrush="#FF1E88E5"
+                           BorderThickness="2"
+                           CornerRadius="8"
+                           Padding="15">
+                        <StackPanel>
+                            <!-- API Key 输入框 -->
+                            <TextBox x:Name="TxtApiKey"
+                                    FontSize="14"
+                                    Padding="10,8"
+                                    Background="#FF263238"
+                                    Foreground="White"
+                                    BorderBrush="#FF455A64"
+                                    BorderThickness="1"
+                                    ToolTip="请输入您的 API Key（从 https://api.gptsapi.net 获取）"
+                                    TextChanged="TxtApiKey_TextChanged"/>
+                            
+                            <!-- 验证按钮 -->
+                            <Button x:Name="BtnActivate"
+                                   Content="🔐 激活程序"
+                                   FontSize="16"
+                                   FontWeight="Bold"
+                                   Foreground="White"
+                                   Background="#FF1E88E5"
+                                   BorderThickness="0"
+                                   Padding="20,10"
+                                   Margin="0,15,0,0"
+                                   Cursor="Hand"
+                                   Click="BtnActivate_Click"
+                                   IsEnabled="False">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}"
+                                                           CornerRadius="6"
+                                                           Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter HorizontalAlignment="Center" 
+                                                                        VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="#FF1976D2"/>
+                                            </Trigger>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter Property="Background" Value="#FF455A64"/>
+                                                <Setter Property="Foreground" Value="#FF90A4AE"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            
+                            <!-- 验证状态提示 -->
+                            <TextBlock x:Name="TxtActivationStatus"
+                                      Text=""
+                                      FontSize="13"
+                                      Foreground="#FFFFAB00"
+                                      HorizontalAlignment="Center"
+                                      Margin="0,10,0,0"
+                                      TextWrapping="Wrap"/>
+                        </StackPanel>
                     </Border>
-                </Border>
+                    
+                    <TextBlock Text="请添加微信 chuyang0098，购买密钥激活"
+                              FontSize="12"
+                              Foreground="#FF78909C"
+                              HorizontalAlignment="Center"
+                              Margin="0,10,0,0"
+                              TextWrapping="Wrap"/>
+                </StackPanel>
                 
-                <!-- 加载文字 -->
-                <TextBlock x:Name="LoadingText"
-                          Text="正在启动..."
-                          FontSize="14"
-                          Foreground="#FF78909C"
-                          HorizontalAlignment="Center"
-                          Margin="0,15,0,0"/>
+                <!-- ⭐ 加载进度面板（已激活时显示） -->
+                <StackPanel x:Name="LoadingPanel" Visibility="Visible">
+                    <!-- 加载进度条 -->
+                    <Border Width="300" Height="4" 
+                           Background="#FF263238"
+                           CornerRadius="2"
+                           Margin="0,20,0,0">
+                        <Border x:Name="ProgressBar"
+                               Background="#FF1E88E5"
+                               HorizontalAlignment="Left"
+                               Width="0"
+                               CornerRadius="2">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#FF1E88E5" 
+                                                BlurRadius="10" 
+                                                ShadowDepth="0"/>
+                            </Border.Effect>
+                        </Border>
+                    </Border>
+                    
+                    <!-- 加载文字 -->
+                    <TextBlock x:Name="LoadingText"
+                              Text="正在启动..."
+                              FontSize="14"
+                              Foreground="#FF78909C"
+                              HorizontalAlignment="Center"
+                              Margin="0,15,0,0"/>
+                </StackPanel>
             </StackPanel>
             
             <!-- 版本信息 -->
