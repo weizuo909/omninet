@@ -252,41 +252,53 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 窗口加载完成（优化版，静默检查托盘）
+        /// 窗口加载完成（激活托盘图标）
         /// </summary>
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            // 延迟检查托盘图标状态（给系统足够的初始化时间）
+            // ⭐ 主窗口已显示，现在激活托盘图标
             Task.Run(async () =>
             {
-                await Task.Delay(500); // 等待500ms
+                await Task.Delay(500); // 等待主窗口完全显示
                 
                 Dispatcher.Invoke(() =>
                 {
-                    // 如果托盘图标未能正常显示，尝试重新初始化（静默）
-                    if (_notifyIcon == null || !_notifyIcon.Visible)
+                    try
                     {
-                        System.Diagnostics.Debug.WriteLine("⚠️ 托盘图标未显示，尝试重新初始化...");
-                        
-                        try
+                        if (_notifyIcon != null)
                         {
+                            // 激活托盘图标
+                            _notifyIcon.Visible = true;
+                            
+                            // 显示气泡提示
+                            _notifyIcon.ShowBalloonTip(
+                                3000,
+                                "OMNINET（万智天网）已就绪",
+                                "托盘图标已激活。双击图标可显示/隐藏窗口。",
+                                System.Windows.Forms.ToolTipIcon.Info);
+                            
+                            System.Diagnostics.Debug.WriteLine("✓ 托盘图标已激活");
+                        }
+                        else
+                        {
+                            // 托盘图标未初始化，尝试重新创建
+                            System.Diagnostics.Debug.WriteLine("⚠️ 托盘图标未初始化，尝试重新创建...");
                             InitializeTrayIcon();
                             
-                            // 如果仍然失败，只在调试输出中记录，不弹窗打扰用户
-                            if (_notifyIcon == null || !_notifyIcon.Visible)
+                            if (_notifyIcon != null)
                             {
-                                System.Diagnostics.Debug.WriteLine("✗ 托盘图标重新初始化失败");
-                                // 用户在尝试隐藏窗口时会自动降级到最小化，无需提前警告
+                                _notifyIcon.Visible = true;
+                                System.Diagnostics.Debug.WriteLine("✓ 托盘图标重新创建成功");
                             }
                             else
                             {
-                                System.Diagnostics.Debug.WriteLine("✓ 托盘图标重新初始化成功");
+                                System.Diagnostics.Debug.WriteLine("✗ 托盘图标创建失败");
                             }
                         }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"✗ 托盘图标初始化异常：{ex.Message}");
-                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✗ 托盘图标激活异常：{ex.Message}");
                     }
                 });
             });
@@ -1797,7 +1809,7 @@ namespace AiCallPlatform
                 }
 
                 _notifyIcon = new System.Windows.Forms.NotifyIcon();
-                _notifyIcon.Text = "AI 调用平台 - 双击显示窗口";
+                _notifyIcon.Text = "OMNINET（万智天网） - 双击显示窗口";
                 
                 // 尝试提取应用程序图标，失败则使用系统默认图标
                 try
@@ -1829,7 +1841,7 @@ namespace AiCallPlatform
             contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             
             // 设置快捷键
-            var settingsItem = new System.Windows.Forms.ToolStripMenuItem("⚙️ 设置快捷键");
+            var settingsItem = new System.Windows.Forms.ToolStripMenuItem("⚙ 设置快捷键");
             settingsItem.Click += (s, e) => {
                 ShowWindow();
                 Application.Current.Dispatcher.InvokeAsync(() => {
@@ -1841,7 +1853,7 @@ namespace AiCallPlatform
             contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             
             // 退出程序
-            var exitItem = new System.Windows.Forms.ToolStripMenuItem("❌ 退出程序");
+            var exitItem = new System.Windows.Forms.ToolStripMenuItem("✕ 退出程序");
             exitItem.Click += (s, e) => {
                 _isReallyClosing = true;
                 
@@ -1860,19 +1872,12 @@ namespace AiCallPlatform
             };
             contextMenu.Items.Add(exitItem);
             
-            _notifyIcon.ContextMenuStrip = contextMenu;
+                _notifyIcon.ContextMenuStrip = contextMenu;
                 
-                // ⭐ 托盘图标立即显示（关键！）
-                _notifyIcon.Visible = true;
+                // ⭐ 托盘图标先不显示，等主窗口真正显示后再显示（避免跳过启动页）
+                _notifyIcon.Visible = false;
                 
-                // 显示短暂的气泡提示，确认托盘图标已显示
-                _notifyIcon.ShowBalloonTip(
-                    3000,
-                    "AI 调用平台已启动",
-                    "托盘图标已就绪。双击图标可显示窗口。",
-                    System.Windows.Forms.ToolTipIcon.Info);
-                
-                System.Diagnostics.Debug.WriteLine("✓ 托盘图标已初始化并显示");
+                System.Diagnostics.Debug.WriteLine("✓ 托盘图标已初始化（待激活）");
             }
             catch (Exception ex)
             {

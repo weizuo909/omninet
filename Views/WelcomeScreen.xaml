@@ -243,6 +243,33 @@
                                     ToolTip="请输入您的 API Key（从 https://api.gptsapi.net 获取）"
                                     TextChanged="TxtApiKey_TextChanged"/>
                             
+                            <!-- ⭐ 自动登录选项 -->
+                            <Border Background="#FF1A1F3A"
+                                   BorderBrush="#FF1E88E5"
+                                   BorderThickness="1"
+                                   CornerRadius="6"
+                                   Padding="12,10"
+                                   Margin="0,12,0,0">
+                                <CheckBox x:Name="ChkAutoLogin"
+                                         IsChecked="True"
+                                         HorizontalAlignment="Left"
+                                         Foreground="#FF90CAF9"
+                                         FontSize="13">
+                                    <CheckBox.Content>
+                                        <StackPanel>
+                                            <TextBlock Text="✅ 记住密钥，下次自动登录" 
+                                                      FontWeight="SemiBold"
+                                                      FontSize="14"
+                                                      Foreground="White"
+                                                      Margin="0,0,0,4"/>
+                                            <TextBlock Text="取消勾选则每次启动需手动输入密钥" 
+                                                      FontSize="11" 
+                                                      Foreground="#FF78909C"/>
+                                        </StackPanel>
+                                    </CheckBox.Content>
+                                </CheckBox>
+                            </Border>
+                            
                             <!-- 验证按钮 -->
                             <Button x:Name="BtnActivate"
                                    Content="🔐 激活程序"

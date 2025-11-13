@@ -10,11 +10,17 @@ namespace AiCallPlatform.Services
     /// </summary>
     public class DataService
     {
-        // 数据保存在程序所在目录下的Data文件夹
+        // ⭐ 数据保存在用户的AppData目录（避免VS调试时被清空）
         private static readonly string DataFolder = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory,
-            "Data");
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "OMNINET");
         private static readonly string DataFile = Path.Combine(DataFolder, "data.json");
+        
+        // 调试：输出数据文件路径
+        static DataService()
+        {
+            System.Diagnostics.Debug.WriteLine($"数据文件路径: {DataFile}");
+        }
 
         public DataService()
         {
@@ -55,10 +61,46 @@ namespace AiCallPlatform.Services
                 var json = File.ReadAllText(DataFile);
                 var data = JsonConvert.DeserializeObject<AppData>(json) ?? new AppData();
                 
-                // 如果没有配置，创建默认配置
+                // ⭐ 确保数据完整性（防止反序列化后某些字段为null）
+                if (data.ApiConfigs == null)
+                {
+                    data.ApiConfigs = new System.Collections.Generic.List<ApiConfig>();
+                }
+                if (data.Conversations == null)
+                {
+                    data.Conversations = new System.Collections.Generic.List<Conversation>();
+                }
+                if (data.Groups == null)
+                {
+                    data.Groups = new System.Collections.Generic.List<ConversationGroup>();
+                }
+                if (data.TraySettings == null)
+                {
+                    data.TraySettings = new TraySettings();
+                }
+                if (data.UserProfile == null)
+                {
+                    data.UserProfile = new UserProfile();
+                }
+                if (data.QuickPhrases == null)
+                {
+                    data.QuickPhrases = new System.Collections.Generic.List<QuickPhrase>();
+                }
+                
+                // ⭐ 如果没有API配置，添加默认配置（但不替换整个data对象）
                 if (data.ApiConfigs.Count == 0)
                 {
-                    data = CreateDefaultData();
+                    data.ApiConfigs.Add(new ApiConfig
+                    {
+                        Name = "GPT-4o Mini 经济",
+                        Provider = "官网默认配置",
+                        ApiKey = "",
+                        BaseUrl = "https://api.gptsapi.net/v1",
+                        Model = "gpt-4o-mini",
+                        Temperature = 0.7,
+                        MaxTokens = 2000,
+                        IsDefault = true
+                    });
                 }
                 
                 return data;

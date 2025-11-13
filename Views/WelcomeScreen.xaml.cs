@@ -114,13 +114,20 @@ namespace AiCallPlatform.Views
 
         private async void WelcomeScreen_Loaded(object sender, RoutedEventArgs e)
         {
-            // ⭐ 检查是否已保存过密钥
+            // ⭐ 检查是否已保存过密钥（已激活且选择了自动登录）
             _isActivated = _appData.TraySettings.IsActivated;
+            
+            // ⭐ 调试信息：查看加载的数据
+            System.Diagnostics.Debug.WriteLine("=== 启动页加载数据检查 ===");
+            System.Diagnostics.Debug.WriteLine($"IsActivated: {_appData.TraySettings.IsActivated}");
+            System.Diagnostics.Debug.WriteLine($"ActivationApiKey: {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? "已保存(" + _appData.TraySettings.ActivationApiKey.Length + "字符)" : "空")}");
+            System.Diagnostics.Debug.WriteLine($"ActivationDate: {_appData.TraySettings.ActivationDate}");
+            System.Diagnostics.Debug.WriteLine("========================");
             
             if (_isActivated && !string.IsNullOrWhiteSpace(_appData.TraySettings.ActivationApiKey))
             {
-                // ⭐ 已保存密钥：自动验证
-                System.Diagnostics.Debug.WriteLine("✓ 检测到已保存密钥，开始自动验证...");
+                // ⭐ 已保存密钥：自动验证登录
+                System.Diagnostics.Debug.WriteLine("✓ 检测到已保存密钥，开始自动验证登录...");
                 LoadingPanel.Visibility = Visibility.Visible;
                 ActivationPanel.Visibility = Visibility.Collapsed;
                 LoadingText.Text = "正在验证密钥...";
@@ -153,8 +160,8 @@ namespace AiCallPlatform.Views
                 }
                 else
                 {
-                    // ⭐ 验证失败：显示激活面板，要求重新输入
-                    System.Diagnostics.Debug.WriteLine("✗ 密钥验证失败，需要重新激活");
+                    // ⭐ 验证失败：清除保存的密钥，显示激活面板
+                    System.Diagnostics.Debug.WriteLine("✗ 密钥验证失败，清除自动登录设置");
                     LoadingPanel.Visibility = Visibility.Collapsed;
                     ActivationPanel.Visibility = Visibility.Visible;
                     
@@ -163,10 +170,14 @@ namespace AiCallPlatform.Views
                     TxtActivationStatus.Text = "⚠️ 密钥验证失败，请重新输入有效的API Key";
                     TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
                     
-                    // 标记为未激活
+                    // 清除自动登录设置
                     _isActivated = false;
                     _appData.TraySettings.IsActivated = false;
+                    _appData.TraySettings.ActivationApiKey = "";
                     _dataService.SaveData(_appData);
+                    
+                    // 默认不勾选自动登录（因为之前的密钥验证失败了）
+                    ChkAutoLogin.IsChecked = false;
                     
                     // 聚焦到输入框
                     TxtApiKey.SelectAll();
@@ -175,7 +186,7 @@ namespace AiCallPlatform.Views
             }
             else
             {
-                // 未激活：显示激活面板，等待用户输入
+                // ⭐ 首次使用：显示激活面板，需要输入密钥
                 System.Diagnostics.Debug.WriteLine("⚠️ 程序未激活，需要验证API Key");
                 LoadingPanel.Visibility = Visibility.Collapsed;
                 ActivationPanel.Visibility = Visibility.Visible;
@@ -311,10 +322,30 @@ namespace AiCallPlatform.Views
                     TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));
                     BtnActivate.Content = "✅ 激活成功";
 
-                    // ⭐ 保存激活信息
-                    _appData.TraySettings.IsActivated = true;
-                    _appData.TraySettings.ActivationApiKey = apiKey;
-                    _appData.TraySettings.ActivationDate = DateTime.Now;
+                    // ⭐ 根据"记住密钥"选项决定是否保存
+                    bool autoLogin = ChkAutoLogin.IsChecked == true;
+                    
+                    System.Diagnostics.Debug.WriteLine("=== 保存激活信息 ===");
+                    System.Diagnostics.Debug.WriteLine($"自动登录选项: {autoLogin}");
+                    
+                    if (autoLogin)
+                    {
+                        // 保存密钥，下次自动登录
+                        System.Diagnostics.Debug.WriteLine("✓ 用户选择记住密钥，保存激活信息");
+                        _appData.TraySettings.IsActivated = true;
+                        _appData.TraySettings.ActivationApiKey = apiKey;
+                        _appData.TraySettings.ActivationDate = DateTime.Now;
+                    }
+                    else
+                    {
+                        // 不保存密钥，每次都要手动输入
+                        System.Diagnostics.Debug.WriteLine("⚠️ 用户未选择记住密钥，不保存激活信息");
+                        _appData.TraySettings.IsActivated = false;
+                        _appData.TraySettings.ActivationApiKey = "";
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine($"保存后 IsActivated: {_appData.TraySettings.IsActivated}");
+                    System.Diagnostics.Debug.WriteLine($"保存后 ActivationApiKey: {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? _appData.TraySettings.ActivationApiKey.Length + "字符" : "空")}");
                     
                     // ⭐ 创建默认API配置（如果没有）
                     if (_appData.ApiConfigs.Count == 0)
@@ -334,6 +365,8 @@ namespace AiCallPlatform.Views
                     }
                     
                     _dataService.SaveData(_appData);
+                    System.Diagnostics.Debug.WriteLine("✓ 数据已保存到文件");
+                    System.Diagnostics.Debug.WriteLine("====================");
 
                     // 延迟1秒后切换到正常启动流程
                     await System.Threading.Tasks.Task.Delay(1000);
@@ -341,7 +374,7 @@ namespace AiCallPlatform.Views
                     // 隐藏激活面板，显示加载面板
                     ActivationPanel.Visibility = Visibility.Collapsed;
                     LoadingPanel.Visibility = Visibility.Visible;
-                    _isActivated = true;
+                    _isActivated = autoLogin; // 只有勾选了才标记为已激活
                     
                     // 启动正常流程
                     StartNormalBoot();
