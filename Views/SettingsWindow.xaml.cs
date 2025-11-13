@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using AiCallPlatform.Models;
+using AiCallPlatform.Helpers;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -29,6 +30,10 @@ namespace AiCallPlatform.Views
         public SettingsWindow(AppData appData)
         {
             InitializeComponent();
+            
+            // 应用屏幕自适应大小（占屏幕70%）
+            ScreenHelper.ApplyScreenPercentSize(this, 0.7, 0.7);
+            
             _appData = appData;
             
             // ✅ 添加 ESC 键关闭功能
@@ -151,13 +156,33 @@ namespace AiCallPlatform.Views
 
         private void LoadConfigToForm(ApiConfig config)
         {
+            if (config == null) return;
+            
             TxtName.Text = config.Name;
-            CmbProvider.Text = config.Provider;
             
             PwdApiKey.Password = config.ApiKey;
             TxtApiKey.Text = config.ApiKey;
             
-            TxtBaseUrl.Text = config.BaseUrl;
+            // 判断是否使用官网默认配置
+            bool isDefaultUrl = config.BaseUrl == "https://api.gptsapi.net/v1" || string.IsNullOrWhiteSpace(config.BaseUrl);
+            
+            // 先取消事件，避免触发
+            ChkUseDefaultUrl.Checked -= ChkUseDefaultUrl_Changed;
+            ChkUseDefaultUrl.Unchecked -= ChkUseDefaultUrl_Changed;
+            
+            ChkUseDefaultUrl.IsChecked = isDefaultUrl;
+            TxtBaseUrl.Text = isDefaultUrl ? "https://api.gptsapi.net/v1" : config.BaseUrl;
+            TxtBaseUrl.IsEnabled = !isDefaultUrl;
+            
+            // 根据是否使用默认配置设置服务提供商
+            if (CmbProvider != null)
+            {
+                CmbProvider.Text = isDefaultUrl ? "官网默认配置" : "自定义";
+            }
+            
+            // 重新添加事件
+            ChkUseDefaultUrl.Checked += ChkUseDefaultUrl_Changed;
+            ChkUseDefaultUrl.Unchecked += ChkUseDefaultUrl_Changed;
             
             var modelInfo = _allModels?.FirstOrDefault(m => m.Name == config.Model);
             CmbModel.Text = modelInfo != null ? modelInfo.DisplayName : config.Model;
@@ -181,9 +206,10 @@ namespace AiCallPlatform.Views
         private void SaveConfigFromForm(ApiConfig config)
         {
             config.Name = TxtName.Text;
-            config.Provider = CmbProvider.Text;
+            config.Provider = ChkUseDefaultUrl.IsChecked == true ? "官网默认配置" : "自定义";
             config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
-            config.BaseUrl = TxtBaseUrl.Text;
+            // 根据复选框状态决定使用官网配置还是自定义
+            config.BaseUrl = ChkUseDefaultUrl.IsChecked == true ? "https://api.gptsapi.net/v1" : TxtBaseUrl.Text;
             
             var displayText = CmbModel.Text;
             var modelInfo = _allModels?.FirstOrDefault(m => m.DisplayName == displayText);
@@ -207,10 +233,10 @@ namespace AiCallPlatform.Views
             var newConfig = new ApiConfig
             {
                 Name = "新配置",
-                Provider = "自定义",
+                Provider = "官网默认配置",
                 ApiKey = "",
                 BaseUrl = "https://api.gptsapi.net/v1",
-                Model = "gpt-4o"
+                Model = "gpt-4o-mini"
             };
 
             _appData.ApiConfigs.Add(newConfig);
@@ -225,7 +251,6 @@ namespace AiCallPlatform.Views
 
             if (string.IsNullOrWhiteSpace(TxtName.Text) ||
                 string.IsNullOrWhiteSpace((_isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password)) ||
-                string.IsNullOrWhiteSpace(TxtBaseUrl.Text) ||
                 string.IsNullOrWhiteSpace(CmbModel.Text))
             {
                 MessageBox.Show("请填写所有必填字段！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -384,6 +409,26 @@ namespace AiCallPlatform.Views
             }
         }
 
+        private void ChkUseDefaultUrl_Changed(object sender, RoutedEventArgs e)
+        {
+            if (TxtBaseUrl == null || CmbProvider == null) return;
+            
+            if (ChkUseDefaultUrl.IsChecked == true)
+            {
+                // 使用官网默认配置
+                TxtBaseUrl.Text = "https://api.gptsapi.net/v1";
+                TxtBaseUrl.IsEnabled = false;
+                CmbProvider.Text = "官网默认配置";
+            }
+            else
+            {
+                // 允许自定义URL
+                TxtBaseUrl.IsEnabled = true;
+                CmbProvider.Text = "自定义";
+                TxtBaseUrl.Focus();
+            }
+        }
+
         #endregion
 
         #region 全局用户配置
@@ -392,12 +437,16 @@ namespace AiCallPlatform.Views
         {
             var profile = _appData.UserProfile;
             
-            ChkEnableUserProfile.IsChecked = profile.IsEnabled;
+            // ⚠️ 强制启用全局配置（隐藏的复选框始终为true）
+            ChkEnableUserProfile.IsChecked = true;
+            _appData.UserProfile.IsEnabled = true;
+            
             TxtUserName.Text = profile.Name ?? "";
             TxtUserAge.Text = profile.Age?.ToString() ?? "";
             TxtUserOccupation.Text = profile.Occupation ?? "";
             TxtUserHobbies.Text = profile.Hobbies ?? "";
             
+            // 首选语言
             var language = profile.PreferredLanguage ?? "中文";
             foreach (ComboBoxItem item in CmbUserLanguage.Items)
             {
@@ -408,72 +457,105 @@ namespace AiCallPlatform.Views
                 }
             }
             
+            // AI精准设置
+            SelectComboBoxItem(CmbResponseStyle, profile.ResponseStyle ?? "专业严谨");
+            SelectComboBoxItem(CmbDetailLevel, profile.DetailLevel ?? "适中");
+            SelectComboBoxItem(CmbExpertiseField, profile.ExpertiseField ?? "通用");
+            SelectComboBoxItem(CmbResponseFormat, profile.ResponseFormat ?? "Markdown");
+            
             UpdatePreview();
             
-            ChkEnableUserProfile.Checked += (s, e) => UpdatePreview();
-            ChkEnableUserProfile.Unchecked += (s, e) => UpdatePreview();
+            // 绑定事件（不再绑定CheckBox的Checked/Unchecked事件）
             TxtUserName.TextChanged += (s, e) => UpdatePreview();
             TxtUserAge.TextChanged += (s, e) => UpdatePreview();
             TxtUserOccupation.TextChanged += (s, e) => UpdatePreview();
             TxtUserHobbies.TextChanged += (s, e) => UpdatePreview();
             CmbUserLanguage.SelectionChanged += (s, e) => UpdatePreview();
+            CmbResponseStyle.SelectionChanged += (s, e) => UpdatePreview();
+            CmbDetailLevel.SelectionChanged += (s, e) => UpdatePreview();
+            CmbExpertiseField.SelectionChanged += (s, e) => UpdatePreview();
+            CmbResponseFormat.SelectionChanged += (s, e) => UpdatePreview();
+        }
+        
+        /// <summary>
+        /// 辅助方法：选择ComboBox项
+        /// </summary>
+        private void SelectComboBoxItem(ComboBox comboBox, string value)
+        {
+            foreach (ComboBoxItem item in comboBox.Items)
+            {
+                if (item.Content.ToString() == value)
+                {
+                    item.IsSelected = true;
+                    break;
+                }
+            }
         }
 
         private void UpdatePreview()
         {
             var profile = new UserProfile
             {
-                IsEnabled = ChkEnableUserProfile.IsChecked == true,
+                IsEnabled = true,  // 始终启用
                 Name = TxtUserName.Text,
                 Age = int.TryParse(TxtUserAge.Text, out int age) ? age : (int?)null,
                 Occupation = TxtUserOccupation.Text,
                 Hobbies = TxtUserHobbies.Text,
-                PreferredLanguage = (CmbUserLanguage.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "中文"
+                PreferredLanguage = (CmbUserLanguage.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "中文",
+                ResponseStyle = (CmbResponseStyle.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "专业严谨",
+                DetailLevel = (CmbDetailLevel.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "适中",
+                ExpertiseField = (CmbExpertiseField.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "通用",
+                ResponseFormat = (CmbResponseFormat.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Markdown"
             };
             
-            if (profile.IsEnabled)
+            var previewText = profile.GenerateSystemPrompt();
+            if (string.IsNullOrWhiteSpace(previewText))
             {
-                TxtPreview.Text = profile.GenerateSystemPrompt();
+                TxtPreview.Text = "⚠️ 请填写必填项（称呼/姓名 和 职业），预览将在此显示。";
             }
             else
             {
-                TxtPreview.Text = "未启用全局配置，不会添加任何信息到对话中。";
+                TxtPreview.Text = previewText;
             }
         }
 
         private void SaveGlobalConfig_Click(object sender, RoutedEventArgs e)
         {
-            // 如果启用了全局配置，验证必填项
-            if (ChkEnableUserProfile.IsChecked == true)
+            // ⚠️ 强制验证必填项（全局配置为必填）
+            if (string.IsNullOrWhiteSpace(TxtUserName.Text))
             {
-                if (string.IsNullOrWhiteSpace(TxtUserName.Text))
-                {
-                    MessageBox.Show("启用全局配置后，必须填写称呼/姓名！", "验证错误", 
-                        MessageBoxButton.OK, MessageBoxImage.Warning);
-                    TxtUserName.Focus();
-                    return;
-                }
-                
-                if (string.IsNullOrWhiteSpace(TxtUserOccupation.Text))
-                {
-                    MessageBox.Show("启用全局配置后，必须填写职业！", "验证错误", 
-                        MessageBoxButton.OK, MessageBoxImage.Warning);
-                    TxtUserOccupation.Focus();
-                    return;
-                }
+                MessageBox.Show("⚠️ 称呼/姓名为必填项！\n\n请填写您的称呼或姓名。", "验证失败", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtUserName.Focus();
+                return;
             }
             
-            _appData.UserProfile.IsEnabled = ChkEnableUserProfile.IsChecked == true;
+            if (string.IsNullOrWhiteSpace(TxtUserOccupation.Text))
+            {
+                MessageBox.Show("⚠️ 职业为必填项！\n\n请填写您的职业。", "验证失败", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtUserOccupation.Focus();
+                return;
+            }
+            
+            // ⚠️ 强制启用全局配置
+            _appData.UserProfile.IsEnabled = true;
             _appData.UserProfile.Name = TxtUserName.Text;
             _appData.UserProfile.Age = int.TryParse(TxtUserAge.Text, out int age) ? age : (int?)null;
             _appData.UserProfile.Occupation = TxtUserOccupation.Text;
             _appData.UserProfile.Hobbies = TxtUserHobbies.Text;
             _appData.UserProfile.PreferredLanguage = (CmbUserLanguage.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "中文";
             
+            // 保存AI精准设置
+            _appData.UserProfile.ResponseStyle = (CmbResponseStyle.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "专业严谨";
+            _appData.UserProfile.DetailLevel = (CmbDetailLevel.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "适中";
+            _appData.UserProfile.ExpertiseField = (CmbExpertiseField.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "通用";
+            _appData.UserProfile.ResponseFormat = (CmbResponseFormat.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Markdown";
+            
             var dataService = new Services.DataService();
             dataService.SaveData(_appData);
             
-            MessageBox.Show("全局配置已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("✅ 全局配置已保存！\n\n系统提示词已更新，现在可以正常发送消息了。", "保存成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         #endregion

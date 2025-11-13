@@ -38,7 +38,9 @@ namespace AiCallPlatform.Helpers
 
                 if (!string.IsNullOrEmpty(markdown))
                 {
-                    var doc = MarkdownHelper.ToFlowDocument(markdown, isDarkMode);
+                    // ⭐ 获取数据上下文（Message对象），用于代码块的右键菜单
+                    var dataContext = richTextBox.DataContext;
+                    var doc = MarkdownHelper.ToFlowDocument(markdown, isDarkMode, dataContext);
                     
                     // ⭐ 确保文档完全无内边距和边距
                     doc.PagePadding = new Thickness(0);

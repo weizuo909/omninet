@@ -33,6 +33,10 @@ namespace AiCallPlatform
         public MainWindow()
         {
             InitializeComponent();
+            
+            // 应用屏幕自适应大小（占屏幕80%）
+            ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+            
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
             
@@ -429,6 +433,75 @@ namespace AiCallPlatform
         }
 
         /// <summary>
+        /// 右键菜单打开时，动态生成分组子菜单
+        /// </summary>
+        private void ConversationContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            var contextMenu = sender as ContextMenu;
+            if (contextMenu == null) return;
+
+            // 找到"移动到分组"菜单项
+            var moveToGroupMenuItem = contextMenu.Items.OfType<MenuItem>()
+                .FirstOrDefault(item => item.Header?.ToString() == "📁 移动到分组");
+            
+            if (moveToGroupMenuItem == null) return;
+
+            // 清空现有子菜单
+            moveToGroupMenuItem.Items.Clear();
+
+            // 获取当前对话
+            var conversation = (contextMenu.PlacementTarget as FrameworkElement)?.DataContext as Conversation;
+            if (conversation == null) return;
+
+            // 动态生成分组列表
+            foreach (var group in _viewModel.Groups)
+            {
+                var groupMenuItem = new MenuItem
+                {
+                    Header = group.Name,
+                    Tag = new Tuple<Conversation, ConversationGroup>(conversation, group),
+                    IsEnabled = group.Id != conversation.GroupId // 当前分组禁用
+                };
+
+                // 如果是当前分组，添加"✓"标记
+                if (group.Id == conversation.GroupId)
+                {
+                    groupMenuItem.Header = $"✓ {group.Name}";
+                }
+
+                groupMenuItem.Click += MoveConversationToGroup_Click;
+                moveToGroupMenuItem.Items.Add(groupMenuItem);
+            }
+        }
+
+        /// <summary>
+        /// 移动对话到其他分组
+        /// </summary>
+        private void MoveConversationToGroup_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            if (menuItem?.Tag is Tuple<Conversation, ConversationGroup> tuple)
+            {
+                var conversation = tuple.Item1;
+                var targetGroup = tuple.Item2;
+
+                // 更新对话的分组ID
+                conversation.GroupId = targetGroup.Id;
+                conversation.UpdatedAt = DateTime.Now;
+
+                // 保存数据
+                _viewModel.SaveData();
+
+                // 刷新对话列表（如果当前选中的分组是原分组，需要从列表中移除）
+                _viewModel.RefreshConversations();
+
+                // 提示成功
+                MessageBox.Show($"对话已移动到 '{targetGroup.Name}'", "提示", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        /// <summary>
         /// 从右键菜单删除对话
         /// </summary>
         private void DeleteConversationFromMenu_Click(object sender, RoutedEventArgs e)
@@ -662,6 +735,52 @@ namespace AiCallPlatform
             if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 ConversationListBox.SelectAll();
+                e.Handled = true;
+            }
+            // F2: 重命名当前选中的对话
+            else if (e.Key == Key.F2)
+            {
+                var conversation = ConversationListBox.SelectedItem as Conversation;
+                if (conversation == null) return;
+
+                var dialog = new InputDialog("重命名对话", "请输入新的对话标题：", conversation.Title)
+                {
+                    Owner = this
+                };
+                if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
+                {
+                    conversation.Title = dialog.InputText;
+                    conversation.UpdatedAt = System.DateTime.Now;
+                    _viewModel.SaveData();
+                    
+                    // 刷新对话列表显示
+                    _viewModel.RefreshConversations();
+                }
+                e.Handled = true;
+            }
+            // 上下方向键: 切换对话
+            else if (e.Key == Key.Up || e.Key == Key.Down)
+            {
+                int currentIndex = ConversationListBox.SelectedIndex;
+                int newIndex = currentIndex;
+
+                if (e.Key == Key.Up && currentIndex > 0)
+                {
+                    newIndex = currentIndex - 1;
+                }
+                else if (e.Key == Key.Down && currentIndex < ConversationListBox.Items.Count - 1)
+                {
+                    newIndex = currentIndex + 1;
+                }
+
+                if (newIndex != currentIndex)
+                {
+                    ConversationListBox.SelectedIndex = newIndex;
+                    ConversationListBox.ScrollIntoView(ConversationListBox.SelectedItem);
+                    
+                    // 更新当前对话
+                    _viewModel.CurrentConversation = ConversationListBox.SelectedItem as Conversation;
+                }
                 e.Handled = true;
             }
             // Delete: 删除选中的对话
@@ -2943,22 +3062,37 @@ namespace AiCallPlatform
                     string textToCopy = message.Content;
                     bool isPartialCopy = false;
                     
-                    // 查找触发菜单的 TextBox
+                    // 查找触发菜单的 RichTextBox 或 TextBox
                     var contextMenu = menuItem.Parent as ContextMenu;
+                    var richTextBox = contextMenu?.PlacementTarget as RichTextBox;
                     var textBox = contextMenu?.PlacementTarget as TextBox;
                     
-                    if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                    // 优先从 RichTextBox 获取选中文本
+                    if (richTextBox != null && !richTextBox.Selection.IsEmpty)
                     {
-                        textToCopy = textBox.SelectedText;
+                        textToCopy = richTextBox.Selection.Text;
                         
                         // ⭐ 判断是否选中了全部内容
-                        // 只有选中部分（不是全部）才标记为部分复制
                         if (textToCopy.Trim() != message.Content.Trim())
                         {
                             isPartialCopy = true;
                         }
                         
-                        // ⭐ 立即清除选中状态，避免影响下次操作
+                        // ⭐ 清除选中状态
+                        richTextBox.Selection.Select(richTextBox.Document.ContentStart, richTextBox.Document.ContentStart);
+                    }
+                    // 从 TextBox 获取选中文本（代码块）
+                    else if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                    {
+                        textToCopy = textBox.SelectedText;
+                        
+                        // ⭐ 判断是否选中了全部内容
+                        if (textToCopy.Trim() != message.Content.Trim())
+                        {
+                            isPartialCopy = true;
+                        }
+                        
+                        // ⭐ 立即清除选中状态
                         textBox.Select(0, 0);
                     }
                     
@@ -3071,22 +3205,37 @@ namespace AiCallPlatform
                     string quoteContent = message.Content;
                     bool isPartialQuote = false;
                     
-                    // 查找触发菜单的 TextBox
+                    // 查找触发菜单的 RichTextBox 或 TextBox
                     var contextMenu = menuItem.Parent as ContextMenu;
+                    var richTextBox = contextMenu?.PlacementTarget as RichTextBox;
                     var textBox = contextMenu?.PlacementTarget as TextBox;
                     
-                    if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                    // 优先从 RichTextBox 获取选中文本
+                    if (richTextBox != null && !richTextBox.Selection.IsEmpty)
                     {
-                        quoteContent = textBox.SelectedText;
+                        quoteContent = richTextBox.Selection.Text;
                         
                         // ⭐ 判断是否选中了全部内容
-                        // 只有选中部分（不是全部）才标记为部分引用
                         if (quoteContent.Trim() != message.Content.Trim())
                         {
                             isPartialQuote = true;
                         }
                         
-                        // ⭐ 立即清除选中状态，避免影响下次操作
+                        // ⭐ 清除选中状态
+                        richTextBox.Selection.Select(richTextBox.Document.ContentStart, richTextBox.Document.ContentStart);
+                    }
+                    // 从 TextBox 获取选中文本（代码块）
+                    else if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                    {
+                        quoteContent = textBox.SelectedText;
+                        
+                        // ⭐ 判断是否选中了全部内容
+                        if (quoteContent.Trim() != message.Content.Trim())
+                        {
+                            isPartialQuote = true;
+                        }
+                        
+                        // ⭐ 立即清除选中状态
                         textBox.Select(0, 0);
                     }
                     
@@ -3152,22 +3301,37 @@ namespace AiCallPlatform
                 string phraseContent = message.Content;
                 bool isPartial = false;
                 
-                // 查找触发菜单的 TextBox
+                // 查找触发菜单的 RichTextBox 或 TextBox
                 var contextMenu = menuItem.Parent as ContextMenu;
+                var richTextBox = contextMenu?.PlacementTarget as RichTextBox;
                 var textBox = contextMenu?.PlacementTarget as TextBox;
                 
-                if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                // 优先从 RichTextBox 获取选中文本
+                if (richTextBox != null && !richTextBox.Selection.IsEmpty)
                 {
-                    phraseContent = textBox.SelectedText;
+                    phraseContent = richTextBox.Selection.Text;
                     
                     // ⭐ 判断是否选中了全部内容
-                    // 只有选中部分（不是全部）才标记为部分添加
                     if (phraseContent.Trim() != message.Content.Trim())
                     {
                         isPartial = true;
                     }
                     
-                    // ⭐ 立即清除选中状态，避免影响下次操作
+                    // ⭐ 清除选中状态
+                    richTextBox.Selection.Select(richTextBox.Document.ContentStart, richTextBox.Document.ContentStart);
+                }
+                // 从 TextBox 获取选中文本（代码块）
+                else if (textBox != null && !string.IsNullOrEmpty(textBox.SelectedText))
+                {
+                    phraseContent = textBox.SelectedText;
+                    
+                    // ⭐ 判断是否选中了全部内容
+                    if (phraseContent.Trim() != message.Content.Trim())
+                    {
+                        isPartial = true;
+                    }
+                    
+                    // ⭐ 立即清除选中状态
                     textBox.Select(0, 0);
                 }
                 

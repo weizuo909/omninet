@@ -21,7 +21,7 @@ namespace AiCallPlatform.Helpers
         /// <summary>
         /// 将Markdown文本转换为FlowDocument
         /// </summary>
-        public static FlowDocument ToFlowDocument(string markdown, bool isDarkMode = false)
+        public static FlowDocument ToFlowDocument(string markdown, bool isDarkMode = false, object dataContext = null)
         {
             if (string.IsNullOrEmpty(markdown))
                 return new FlowDocument();
@@ -32,13 +32,14 @@ namespace AiCallPlatform.Helpers
                 FontSize = 14,
                 LineHeight = 20,  // ⭐ 减少行高，避免额外空白
                 PagePadding = new Thickness(0),
-                Foreground = isDarkMode ? Brushes.White : Brushes.Black  // ⭐ 设置文档整体颜色
+                Foreground = isDarkMode ? Brushes.White : Brushes.Black,  // ⭐ 设置文档整体颜色
+                Tag = dataContext  // ⭐ 保存数据上下文（Message对象）
             };
 
             try
             {
                 var markdownDoc = Markdown.Parse(markdown, Pipeline);
-                ProcessMarkdownDocument(doc, markdownDoc, isDarkMode);
+                ProcessMarkdownDocument(doc, markdownDoc, isDarkMode, dataContext);
                 
                 // ⭐ 如果只有一个段落，移除底部margin以减少空白
                 if (doc.Blocks.Count == 1 && doc.Blocks.FirstBlock is Paragraph lastPara)
@@ -65,15 +66,15 @@ namespace AiCallPlatform.Helpers
             return doc;
         }
 
-        private static void ProcessMarkdownDocument(FlowDocument doc, MarkdownDocument markdownDoc, bool isDarkMode)
+        private static void ProcessMarkdownDocument(FlowDocument doc, MarkdownDocument markdownDoc, bool isDarkMode, object dataContext)
         {
             foreach (var block in markdownDoc)
             {
-                ProcessBlock(doc, block, isDarkMode);
+                ProcessBlock(doc, block, isDarkMode, dataContext);
             }
         }
 
-        private static void ProcessBlock(FlowDocument doc, Markdig.Syntax.Block block, bool isDarkMode)
+        private static void ProcessBlock(FlowDocument doc, Markdig.Syntax.Block block, bool isDarkMode, object dataContext)
         {
             // C# 7.3 兼容的类型检查
             if (block is HeadingBlock)
@@ -86,7 +87,7 @@ namespace AiCallPlatform.Helpers
             }
             else if (block is CodeBlock)
             {
-                AddCodeBlock(doc, (CodeBlock)block, isDarkMode);
+                AddCodeBlock(doc, (CodeBlock)block, isDarkMode, dataContext);
             }
             else if (block is ListBlock)
             {
@@ -171,7 +172,7 @@ namespace AiCallPlatform.Helpers
             doc.Blocks.Add(para);
         }
 
-        private static void AddCodeBlock(FlowDocument doc, CodeBlock codeBlock, bool isDarkMode)
+        private static void AddCodeBlock(FlowDocument doc, CodeBlock codeBlock, bool isDarkMode, object dataContext)
         {
             var code = codeBlock is FencedCodeBlock fenced
                 ? string.Join("\n", fenced.Lines)
@@ -345,8 +346,52 @@ namespace AiCallPlatform.Helpers
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 IsTabStop = false,
-                Cursor = System.Windows.Input.Cursors.IBeam
+                Cursor = System.Windows.Input.Cursors.IBeam,
+                Tag = dataContext  // ⭐ 保存Message对象，用于右键菜单
             };
+
+            // ⭐ 为代码块添加右键菜单
+            var contextMenu = new ContextMenu();
+            
+            var copyMenuItem = new MenuItem { Header = "📋 复制消息", Tag = dataContext };
+            copyMenuItem.Click += (s, e) =>
+            {
+                if (Application.Current.MainWindow is Window mainWindow)
+                {
+                    var method = mainWindow.GetType().GetMethod("CopyMessage_Click",
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    method?.Invoke(mainWindow, new object[] { s, e });
+                }
+            };
+            contextMenu.Items.Add(copyMenuItem);
+
+            var quoteMenuItem = new MenuItem { Header = "📑 复制为引用", Tag = dataContext };
+            quoteMenuItem.Click += (s, e) =>
+            {
+                if (Application.Current.MainWindow is Window mainWindow)
+                {
+                    var method = mainWindow.GetType().GetMethod("CopyAsQuote_Click",
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    method?.Invoke(mainWindow, new object[] { s, e });
+                }
+            };
+            contextMenu.Items.Add(quoteMenuItem);
+
+            contextMenu.Items.Add(new Separator());
+
+            var phraseMenuItem = new MenuItem { Header = "💬 添加为快捷短语", Tag = dataContext };
+            phraseMenuItem.Click += (s, e) =>
+            {
+                if (Application.Current.MainWindow is Window mainWindow)
+                {
+                    var method = mainWindow.GetType().GetMethod("AddToQuickPhrase_Click",
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    method?.Invoke(mainWindow, new object[] { s, e });
+                }
+            };
+            contextMenu.Items.Add(phraseMenuItem);
+
+            codeTextBox.ContextMenu = contextMenu;
 
             Grid.SetRow(codeTextBox, 1);
             mainGrid.Children.Add(codeTextBox);

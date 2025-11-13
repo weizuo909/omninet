@@ -76,65 +76,17 @@ namespace AiCallPlatform.Services
         {
             var data = new AppData();
             
-            // 添加默认API配置模板（需用户自行填写密钥）
-            data.ApiConfigs.Add(new ApiConfig
-            {
-                Name = "GPT-4o 推荐",
-                Provider = "自定义",
-                ApiKey = "",
-                BaseUrl = "https://api.gptsapi.net/v1",
-                Model = "gpt-4o",
-                Temperature = 0.7,
-                MaxTokens = 2000,
-                IsDefault = true
-            });
-
+            // 添加默认API配置模板（最便宜的模型：gpt-4o-mini）
             data.ApiConfigs.Add(new ApiConfig
             {
                 Name = "GPT-4o Mini 经济",
-                Provider = "自定义",
+                Provider = "官网默认配置",
                 ApiKey = "",
                 BaseUrl = "https://api.gptsapi.net/v1",
                 Model = "gpt-4o-mini",
                 Temperature = 0.7,
                 MaxTokens = 2000,
-                IsDefault = false
-            });
-
-            data.ApiConfigs.Add(new ApiConfig
-            {
-                Name = "Claude Sonnet 4.5",
-                Provider = "自定义",
-                ApiKey = "",
-                BaseUrl = "https://api.gptsapi.net/v1",
-                Model = "claude-sonnet-4-5",
-                Temperature = 0.7,
-                MaxTokens = 2000,
-                IsDefault = false
-            });
-
-            data.ApiConfigs.Add(new ApiConfig
-            {
-                Name = "GPT-5 最新",
-                Provider = "自定义",
-                ApiKey = "",
-                BaseUrl = "https://api.gptsapi.net/v1",
-                Model = "gpt-5-chat",
-                Temperature = 0.7,
-                MaxTokens = 2000,
-                IsDefault = false
-            });
-
-            data.ApiConfigs.Add(new ApiConfig
-            {
-                Name = "Gemini 2.5 Pro",
-                Provider = "自定义",
-                ApiKey = "",
-                BaseUrl = "https://api.gptsapi.net/v1",
-                Model = "gemini-2.5-pro",
-                Temperature = 0.7,
-                MaxTokens = 2000,
-                IsDefault = false
+                IsDefault = true
             });
 
             return data;

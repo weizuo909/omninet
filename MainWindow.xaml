@@ -12,8 +12,9 @@
         Background="Transparent"
         AllowsTransparency="True"
         WindowStyle="None"
-        ResizeMode="NoResize"
+        ResizeMode="CanResize"
         MinWidth="800" MinHeight="500"
+        MaxWidth="1920" MaxHeight="1080"
         FontFamily="Segoe UI Emoji, Microsoft YaHei, Microsoft YaHei UI"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
@@ -657,9 +658,12 @@
 
                                     <!-- 右键菜单 -->
                                     <Grid.ContextMenu>
-                                        <ContextMenu>
+                                        <ContextMenu Opened="ConversationContextMenu_Opened">
                                             <MenuItem Header="✏️ 重命名" 
                                                      Click="RenameConversation_Click"
+                                                     Tag="{Binding}"/>
+                                            <MenuItem Header="📁 移动到分组" 
+                                                     x:Name="MoveToGroupMenuItem"
                                                      Tag="{Binding}"/>
                                             <Separator/>
                                             <MenuItem Header="🗑️ 删除" 
@@ -951,12 +955,12 @@
                         <DataTemplate>
                             <Grid Margin="0,0,0,20">
                                 <Border HorizontalAlignment="{Binding Role, Converter={StaticResource RoleToAlignmentConverter}}"
-                                       MaxWidth="700"
+                                       MaxWidth="800"
                                        MinWidth="120"
                                        Padding="15,12"
                                        CornerRadius="12"
                                        Background="{Binding Role, Converter={StaticResource RoleToBackgroundConverter}}">
-                                    <StackPanel Width="Auto" MaxWidth="670">
+                                    <StackPanel Width="Auto" MaxWidth="770">
                                         <TextBlock FontWeight="SemiBold" 
                                                   FontSize="13"
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
@@ -1046,6 +1050,7 @@
                                                     VerticalScrollBarVisibility="Disabled"
                                                     HorizontalScrollBarVisibility="Disabled"
                                                     Width="Auto"
+                                                    MaxHeight="2000"
                                                     HorizontalAlignment="Stretch">
                                             <!-- 右键菜单 -->
                                             <RichTextBox.ContextMenu>

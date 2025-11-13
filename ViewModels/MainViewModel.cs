@@ -364,23 +364,27 @@ namespace AiCallPlatform.ViewModels
             if (string.IsNullOrWhiteSpace(InputText) || CurrentApiConfig == null)
                 return;
 
-            // 验证全局配置
-            if (_appData.UserProfile.IsEnabled)
+            // ⚠️ 强制验证全局配置（必填项）
+            if (string.IsNullOrWhiteSpace(_appData.UserProfile.Name) || 
+                string.IsNullOrWhiteSpace(_appData.UserProfile.Occupation))
             {
-                if (string.IsNullOrWhiteSpace(_appData.UserProfile.Name) || 
-                    string.IsNullOrWhiteSpace(_appData.UserProfile.Occupation))
+                var result = MessageBox.Show(
+                    "⚠️ 全局配置为必填项！\n\n" +
+                    "必须填写以下信息才能发送消息：\n" +
+                    "• 称呼/姓名\n" +
+                    "• 职业\n\n" +
+                    "这些信息将帮助AI更好地理解您的背景，提供更精准的回答。\n\n" +
+                    "是否立即前往设置页面填写？",
+                    "全局配置未完成",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                
+                if (result == MessageBoxResult.Yes)
                 {
-                    MessageBox.Show(
-                        "您已启用全局用户配置，但未填写完整！\n\n" +
-                        "请前往【设置 → 全局配置】填写必填项：\n" +
-                        "• 称呼/姓名\n" +
-                        "• 职业\n\n" +
-                        "或者关闭全局配置功能。",
-                        "配置验证失败",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                    return;
+                    // 打开设置窗口
+                    OpenSettingsCommand?.Execute(null);
                 }
+                return;
             }
 
             // 如果没有当前对话，创建新对话
@@ -558,6 +562,12 @@ namespace AiCallPlatform.ViewModels
             Conversations.Insert(0, conversation);
             CurrentConversation = conversation;
             SaveData();
+            
+            // 确保界面更新并滚动到新对话
+            Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                OnPropertyChanged(nameof(CurrentConversation));
+            }, System.Windows.Threading.DispatcherPriority.Background);
         }
 
         /// <summary>
@@ -1025,9 +1035,13 @@ namespace AiCallPlatform.ViewModels
             // 创建副本，避免修改原始数据
             var messagesToSend = new List<Message>();
             
-            // 🔥 如果启用了全局用户配置，在消息最前面添加系统提示词
-            if (_appData?.UserProfile?.IsEnabled == true)
+            // 🔥 强制添加全局用户配置系统提示词（因为是必填项）
+            if (_appData?.UserProfile != null)
             {
+                // 临时启用以生成系统提示词
+                bool wasEnabled = _appData.UserProfile.IsEnabled;
+                _appData.UserProfile.IsEnabled = true;
+                
                 var systemPrompt = _appData.UserProfile.GenerateSystemPrompt();
                 if (!string.IsNullOrWhiteSpace(systemPrompt))
                 {
@@ -1039,6 +1053,9 @@ namespace AiCallPlatform.ViewModels
                     });
                     System.Diagnostics.Debug.WriteLine($"✅ 已添加全局用户配置到消息中");
                 }
+                
+                // 恢复原始状态
+                _appData.UserProfile.IsEnabled = wasEnabled;
             }
             
             for (int i = 0; i < recentMessages.Count; i++)

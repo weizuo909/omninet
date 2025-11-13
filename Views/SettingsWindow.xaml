@@ -9,6 +9,7 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         MinWidth="800" MinHeight="600"
+        MaxWidth="1600" MaxHeight="900"
         FontFamily="Segoe UI Emoji, Microsoft YaHei, Microsoft YaHei UI"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
@@ -498,10 +499,9 @@
                             <ComboBox x:Name="CmbProvider" 
                                      Margin="0,0,0,15"
                                      Height="36"
-                                                     BorderThickness="1">
-                                <ComboBoxItem Content="OpenAI" IsSelected="True"/>
-                                <ComboBoxItem Content="Claude"/>
-                                <ComboBoxItem Content="Azure OpenAI"/>
+                                     BorderThickness="1"
+                                     IsEnabled="False">
+                                <ComboBoxItem Content="官网默认配置"/>
                                 <ComboBoxItem Content="自定义"/>
                             </ComboBox>
 
@@ -538,9 +538,26 @@
 
                             <!-- 基础URL -->
                             <TextBlock Text="基础 URL" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                            <TextBox x:Name="TxtBaseUrl" 
-                                    Text="https://api.openai.com/v1"
-                                    Margin="0,0,0,15"/>
+                            <Grid Margin="0,0,0,15">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                
+                                <CheckBox x:Name="ChkUseDefaultUrl" 
+                                         Grid.Row="0"
+                                         Content="使用官网默认配置（推荐）"
+                                         IsChecked="True"
+                                         Margin="0,0,0,8"
+                                         Checked="ChkUseDefaultUrl_Changed"
+                                         Unchecked="ChkUseDefaultUrl_Changed"/>
+                                
+                                <TextBox x:Name="TxtBaseUrl" 
+                                        Grid.Row="1"
+                                        Text="https://api.gptsapi.net/v1"
+                                        IsEnabled="False"
+                                        ToolTip="勾选上方复选框使用官网配置，取消勾选可自定义URL"/>
+                            </Grid>
 
                             <!-- 模型 -->
                             <Grid Margin="0,0,0,5">
@@ -689,87 +706,191 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-                                    <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="20">
+                                <StackPanel Margin="20,20,20,80">
                                     <TextBlock Text="👤 全局用户配置" 
                                               FontSize="18" 
                                               FontWeight="Bold"
                                               Foreground="{DynamicResource TextBrush}"
-                                              Margin="0,0,0,15"/>
+                                              Margin="0,0,0,10"/>
                                     
-                                    <TextBlock Text="这些信息将在发送给AI之前自动附加，帮助AI更好地理解你的背景和需求。" 
-                                              FontSize="12" 
-                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                              TextWrapping="Wrap"
-                                              Margin="0,0,0,20"/>
+                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                           BorderBrush="#FF9C27B0"
+                                           BorderThickness="2"
+                                           CornerRadius="6"
+                                           Padding="12"
+                                           Margin="0,0,0,15">
+                                        <StackPanel>
+                                            <TextBlock FontWeight="Bold" FontSize="12" Foreground="#FF9C27B0" Margin="0,0,0,5">
+                                                <Run Text="⚠️ 必填项"/>
+                                            </TextBlock>
+                                            <TextBlock Text="全局配置为必填项，必须填写完整后才能发送消息。这些信息将自动添加到每次对话中，帮助AI更好地理解您的背景和需求，提供更精准的回答。" 
+                                                      FontSize="11" 
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
 
-                            <!-- 启用开关 -->
+                            <!-- 隐藏的启用开关（默认启用） -->
                             <CheckBox x:Name="ChkEnableUserProfile" 
-                                     Content="启用全局用户配置（启用后必须填写完整才能发送消息）"
-                                     FontWeight="SemiBold"
-                                     Margin="0,0,0,20"/>
+                                     Content=""
+                                     IsChecked="True"
+                                     Visibility="Collapsed"/>
 
-                                    <!-- 称呼 -->
-                                    <TextBlock Text="称呼/姓名" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                                    <TextBox x:Name="TxtUserName" 
-                                            ToolTip="例如：小明、张老师"
-                                            Margin="0,0,0,15"/>
+                                    <!-- 基础信息（横向排列） -->
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <!-- 称呼/姓名 -->
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="称呼/姓名" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="TxtUserName" 
+                                                    ToolTip="例如：小明、张老师"
+                                                    Height="32"/>
+                                        </StackPanel>
+                                        
+                                        <!-- 年龄 -->
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="年龄（选填）" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="TxtUserAge" 
+                                                    ToolTip="例如：25"
+                                                    Height="32"/>
+                                        </StackPanel>
+                                    </Grid>
 
-                                    <!-- 年龄 -->
-                                    <TextBlock Text="年龄（选填）" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                                    <TextBox x:Name="TxtUserAge" 
-                                            ToolTip="例如：25"
-                                            Margin="0,0,0,15"/>
-
-                                    <!-- 职业 -->
-                                    <TextBlock Text="职业" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                                    <TextBox x:Name="TxtUserOccupation" 
-                                            ToolTip="例如：软件工程师、学生"
-                                            Margin="0,0,0,15"/>
+                                    <!-- 职业和语言（横向排列） -->
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <!-- 职业 -->
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="职业" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="TxtUserOccupation" 
+                                                    ToolTip="例如：软件工程师、学生"
+                                                    Height="32"/>
+                                        </StackPanel>
+                                        
+                                        <!-- 首选语言 -->
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="首选语言" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="CmbUserLanguage" Height="32">
+                                                <ComboBoxItem Content="中文" IsSelected="True"/>
+                                                <ComboBoxItem Content="English"/>
+                                                <ComboBoxItem Content="日本語"/>
+                                                <ComboBoxItem Content="한국어"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
 
                                     <!-- 兴趣爱好 -->
-                                    <TextBlock Text="兴趣爱好" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
+                                    <TextBlock Text="兴趣爱好" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                     <TextBox x:Name="TxtUserHobbies" 
                                             ToolTip="例如：编程、阅读、旅行"
                                             AcceptsReturn="True"
                                             TextWrapping="Wrap"
-                                            MinHeight="60"
+                                            Height="45"
                                             Margin="0,0,0,15"/>
 
-                                    <!-- 首选语言 -->
-                                    <TextBlock Text="首选语言" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                                    <ComboBox x:Name="CmbUserLanguage" 
-                                             Height="36"
-                                             Margin="0,0,0,15">
-                                        <ComboBoxItem Content="中文" IsSelected="True"/>
-                                        <ComboBoxItem Content="English"/>
-                                        <ComboBoxItem Content="日本語"/>
-                                        <ComboBoxItem Content="한국어"/>
-                                        <ComboBoxItem Content="Español"/>
-                                        <ComboBoxItem Content="Français"/>
-                                    </ComboBox>
+                                    <!-- AI精准设置 -->
+                                    <TextBlock Text="🎯 AI精准设置" 
+                                              FontSize="16" 
+                                              FontWeight="Bold"
+                                              Foreground="{DynamicResource TextBrush}"
+                                              Margin="0,10,0,10"/>
+
+                                    <!-- 回答风格和详细度（横向排列） -->
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <!-- 回答风格 -->
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="回答风格" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="CmbResponseStyle" Height="32">
+                                                <ComboBoxItem Content="专业严谨" IsSelected="True"/>
+                                                <ComboBoxItem Content="通俗易懂"/>
+                                                <ComboBoxItem Content="友好随意"/>
+                                                <ComboBoxItem Content="教学式"/>
+                                                <ComboBoxItem Content="简洁直接"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        
+                                        <!-- 回答详细度 -->
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="回答详细度" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="CmbDetailLevel" Height="32">
+                                                <ComboBoxItem Content="简洁"/>
+                                                <ComboBoxItem Content="适中" IsSelected="True"/>
+                                                <ComboBoxItem Content="详细"/>
+                                                <ComboBoxItem Content="非常详细"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- 专业领域和响应格式（横向排列） -->
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <!-- 专业领域 -->
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="专业领域" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="CmbExpertiseField" Height="32">
+                                                <ComboBoxItem Content="通用" IsSelected="True"/>
+                                                <ComboBoxItem Content="编程开发"/>
+                                                <ComboBoxItem Content="设计创意"/>
+                                                <ComboBoxItem Content="商务管理"/>
+                                                <ComboBoxItem Content="学术研究"/>
+                                                <ComboBoxItem Content="教育培训"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        
+                                        <!-- 响应格式偏好 -->
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="响应格式偏好" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="CmbResponseFormat" Height="32">
+                                                <ComboBoxItem Content="纯文本"/>
+                                                <ComboBoxItem Content="Markdown" IsSelected="True"/>
+                                                <ComboBoxItem Content="带代码示例"/>
+                                                <ComboBoxItem Content="列表形式"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
 
                                     <!-- 预览效果 -->
                                     <Border Background="{DynamicResource SidebarBackgroundBrush}"
                                            BorderBrush="{DynamicResource BorderBrush}"
                                            BorderThickness="1"
                                            CornerRadius="6"
-                                           Padding="15"
-                                           Margin="0,10,0,0">
+                                           Padding="12"
+                                           Margin="0,5,0,0">
                                         <StackPanel>
                                             <TextBlock Text="🔍 预览效果" 
                                                       FontWeight="SemiBold" 
+                                                      FontSize="12"
                                                       Foreground="{DynamicResource TextBrush}"
-                                                      Margin="0,0,0,10"/>
+                                                      Margin="0,0,0,8"/>
                                             <TextBlock x:Name="TxtPreview" 
                                                       Text="启用后，这些信息将自动添加到每次对话中..."
-                                                      FontSize="12"
+                                                      FontSize="11"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                     </StackPanel>
-                                </ScrollViewer>
 
                                 <Border Grid.Row="1" 
                                         Background="{DynamicResource ContentBackgroundBrush}"
