@@ -59,16 +59,57 @@ namespace AiCallPlatform.Views
         }
 
         /// <summary>
-        /// ⭐ 关闭窗口 - 退出整个应用程序
+        /// ⭐ 关闭窗口 - 优雅淡出并退出应用
         /// </summary>
         private void CloseWindow()
         {
             _timer?.Stop();
             _progressTimer?.Stop();
             
-            // ⭐ 无论是否激活，点击关闭按钮都退出整个应用
-            System.Diagnostics.Debug.WriteLine("⚠️ 用户点击关闭按钮，退出应用");
-            Application.Current.Shutdown();
+            System.Diagnostics.Debug.WriteLine("⚠️ 用户点击关闭按钮，开始优雅退出");
+            
+            try
+            {
+                // 创建淡出动画
+                var fadeOut = new DoubleAnimation
+                {
+                    From = 1,
+                    To = 0,
+                    Duration = TimeSpan.FromSeconds(0.4),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                };
+                
+                fadeOut.Completed += (s, e) =>
+                {
+                    System.Diagnostics.Debug.WriteLine("✓ 淡出动画完成，设置DialogResult并关闭");
+                    try
+                    {
+                        // 设置DialogResult为false表示用户取消
+                        DialogResult = false;
+                    }
+                    catch
+                    {
+                        // 如果设置失败，直接关闭
+                        Close();
+                    }
+                };
+                
+                MainBorder.BeginAnimation(OpacityProperty, fadeOut);
+                System.Diagnostics.Debug.WriteLine("✓ 淡出动画已启动");
+            }
+            catch (Exception ex)
+            {
+                // 如果动画失败，直接设置DialogResult
+                System.Diagnostics.Debug.WriteLine($"✗ 淡出动画失败: {ex.Message}，直接关闭");
+                try
+                {
+                    DialogResult = false;
+                }
+                catch
+                {
+                    Close();
+                }
+            }
         }
 
         private async void WelcomeScreen_Loaded(object sender, RoutedEventArgs e)
@@ -97,7 +138,7 @@ namespace AiCallPlatform.Views
                 }
                 
                 // ⭐ 延迟一下再验证，让动画先播放
-                await System.Threading.Tasks.Task.Delay(500);
+                await System.Threading.Tasks.Task.Delay(800);
                 
                 // ⭐ 使用已保存的密钥进行验证
                 bool isValid = await ValidateApiKey(_appData.TraySettings.ActivationApiKey);
@@ -107,7 +148,7 @@ namespace AiCallPlatform.Views
                     // 验证通过：正常启动
                     System.Diagnostics.Debug.WriteLine("✓ 密钥验证通过，正常启动");
                     LoadingText.Text = "验证通过，正在启动...";
-                    await System.Threading.Tasks.Task.Delay(500);
+                    await System.Threading.Tasks.Task.Delay(300);
                     StartNormalBoot();
                 }
                 else
@@ -165,21 +206,9 @@ namespace AiCallPlatform.Views
         /// </summary>
         private void StartNormalBoot()
         {
-            try
-            {
-                // 播放进入动画
-                var storyboard = (Storyboard)FindResource("FadeInStoryboard");
-                storyboard.Begin();
-
-                // 进度条动画
-                StartProgressAnimation();
-            }
-            catch (Exception ex)
-            {
-                // 如果动画加载失败，直接显示界面
-                System.Diagnostics.Debug.WriteLine($"动画加载失败: {ex.Message}");
-                MainBorder.Opacity = 1;
-            }
+            // 只启动进度条动画，不重复播放淡入动画
+            // （淡入动画已在 WelcomeScreen_Loaded 中播放过了）
+            StartProgressAnimation();
 
             // 3秒后自动关闭
             _timer = new DispatcherTimer
@@ -210,14 +239,10 @@ namespace AiCallPlatform.Views
                             DialogResult = true;
                             System.Diagnostics.Debug.WriteLine("✓ DialogResult已设置为true");
                         }
-                        catch (Exception dex)
+                        catch
                         {
-                            System.Diagnostics.Debug.WriteLine($"⚠️ 设置DialogResult失败: {dex.Message}");
+                            Close();
                         }
-                        
-                        System.Diagnostics.Debug.WriteLine("✓ 调用Close()关闭窗口");
-                        Close();
-                        System.Diagnostics.Debug.WriteLine("✓ Close()已调用");
                     };
                     MainBorder.BeginAnimation(OpacityProperty, fadeOut);
                     System.Diagnostics.Debug.WriteLine("✓ 淡出动画已启动");
@@ -230,12 +255,10 @@ namespace AiCallPlatform.Views
                     {
                         DialogResult = true;
                     }
-                    catch (Exception dex)
+                    catch
                     {
-                        System.Diagnostics.Debug.WriteLine($"⚠️ 设置DialogResult失败: {dex.Message}");
+                        Close();
                     }
-                    System.Diagnostics.Debug.WriteLine("✓ 直接关闭窗口");
-                    Close();
                 }
             };
             _timer.Start();

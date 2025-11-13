@@ -63,7 +63,8 @@
             CornerRadius="20"
             Background="#FF0A0E27"
             BorderBrush="#FF1E88E5"
-            BorderThickness="2">
+            BorderThickness="2"
+            Opacity="0">
         
         <Border.Effect>
             <DropShadowEffect Color="#FF1E88E5" 

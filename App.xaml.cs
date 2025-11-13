@@ -37,7 +37,17 @@ namespace AiCallPlatform
                     // ⭐ 显示欢迎界面（模态对话框）
                     var result = welcomeScreen.ShowDialog();
                     
-                    System.Diagnostics.Debug.WriteLine($"✓ 欢迎界面已关闭，结果: {result}，准备显示主窗口");
+                    System.Diagnostics.Debug.WriteLine($"✓ 欢迎界面已关闭，结果: {result}");
+                    
+                    // ⭐ 如果用户点击了关闭按钮（DialogResult为false或null），退出应用
+                    if (result != true)
+                    {
+                        System.Diagnostics.Debug.WriteLine("⚠️ 用户取消启动，退出应用");
+                        this.Shutdown();
+                        return;
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
                 }
                 catch (Exception ex)
                 {
