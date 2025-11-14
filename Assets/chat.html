@@ -837,6 +837,25 @@
             },
             
             /**
+             * 聚焦输入框
+             */
+            focusInput() {
+                inputEl.focus();
+                // 将光标移到末尾
+                const range = document.createRange();
+                const sel = window.getSelection();
+                if (inputEl.childNodes.length > 0) {
+                    const lastNode = inputEl.childNodes[inputEl.childNodes.length - 1];
+                    range.setStartAfter(lastNode);
+                } else {
+                    range.setStart(inputEl, 0);
+                }
+                range.collapse(true);
+                sel.removeAllRanges();
+                sel.addRange(range);
+            },
+            
+            /**
              * 获取待发送的图片
              */
             getPendingImages() {

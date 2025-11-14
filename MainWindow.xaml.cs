@@ -365,10 +365,14 @@ namespace AiCallPlatform
                 return;
             }
             
-            // ✅ Shift + Esc：聚焦聊天输入框
+            // ✅ Shift + Esc：聚焦 WebView2 内部的聊天输入框
             if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.Shift)
             {
-                InputTextBox?.Focus();
+                System.Diagnostics.Debug.WriteLine("🔍 Shift+ESC 触发，尝试聚焦 WebView2 输入框");
+                
+                // 通过 JavaScript 聚焦 WebView2 内部的输入框
+                _ = FocusWebViewInputAsync();
+                
                 e.Handled = true;
                 return;
             }
@@ -2552,7 +2556,8 @@ namespace AiCallPlatform
                         new { Keys = "Ctrl + Shift + O", Description = "打开新聊天" },
                         new { Keys = "Ctrl + Shift + Backspace", Description = "删除当前聊天" },
                         new { Keys = "F2", Description = "重命名当前对话" },
-                        new { Keys = "↑ / ↓", Description = "上下选择对话列表" }
+                        new { Keys = "↑ / ↓", Description = "上下选择对话列表" },
+                        new { Keys = "Ctrl + A", Description = "全选对话列表（聚焦对话列表时）" }
                     }
                 },
                 new { Category = "消息输入", Items = new[]
@@ -3876,6 +3881,58 @@ namespace AiCallPlatform
             {
                 System.Diagnostics.Debug.WriteLine($"⚠️ 保存图片失败：{ex.Message}");
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// 聚焦 WebView2 内部的输入框
+        /// </summary>
+        private async Task FocusWebViewInputAsync()
+        {
+            if (!_isWebViewInitialized)
+            {
+                System.Diagnostics.Debug.WriteLine("❌ WebView2 未初始化，无法聚焦输入框");
+                return;
+            }
+
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("🔍 开始聚焦流程...");
+                
+                // ⭐ 步骤1：确保在 UI 线程上执行
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    // ⭐ 步骤2：先让 WebView2 控件本身获得焦点
+                    var focusResult = ChatView.Focus();
+                    System.Diagnostics.Debug.WriteLine($"✅ WebView2.Focus() 返回: {focusResult}");
+                    
+                    // 确保焦点真正设置
+                    Keyboard.Focus(ChatView);
+                    System.Diagnostics.Debug.WriteLine("✅ Keyboard.Focus(ChatView) 已调用");
+                    
+                    // ⭐ 步骤3：等待焦点设置完成
+                    await Task.Delay(100);
+                    
+                    // ⭐ 步骤4：调用 JavaScript API 聚焦内部输入框
+                    var script = @"
+                        try {
+                            window.chatApi.focusInput();
+                            'success';
+                        } catch (e) {
+                            'error: ' + e.message;
+                        }
+                    ";
+                    var result = await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                    System.Diagnostics.Debug.WriteLine($"✅ JavaScript 执行结果: {result}");
+                    
+                }, System.Windows.Threading.DispatcherPriority.Input);
+                
+                System.Diagnostics.Debug.WriteLine("✅ WebView2 输入框聚焦流程完成");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 聚焦 WebView2 输入框失败：{ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"   堆栈: {ex.StackTrace}");
             }
         }
 
