@@ -131,15 +131,48 @@ namespace AiCallPlatform.Views
 
         private async void WelcomeScreen_Loaded(object sender, RoutedEventArgs e)
         {
-            // ⭐ 检查是否已保存过密钥（已激活且选择了自动登录）
-            _isActivated = _appData.TraySettings.IsActivated;
+            System.Diagnostics.Debug.WriteLine("");
+            System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+            System.Diagnostics.Debug.WriteLine("🚀 WelcomeScreen_Loaded 开始执行");
+            System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+            
+            // ⭐ 检查数据是否正确加载
+            if (_appData == null)
+            {
+                System.Diagnostics.Debug.WriteLine("❌❌❌ 严重错误: _appData 为 null！");
+                MessageBox.Show("数据加载失败！请联系技术支持。", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                DialogResult = false;
+                return;
+            }
+            
+            if (_appData.TraySettings == null)
+            {
+                System.Diagnostics.Debug.WriteLine("❌❌❌ 严重错误: _appData.TraySettings 为 null！");
+                System.Diagnostics.Debug.WriteLine("尝试创建默认的 TraySettings...");
+                _appData.TraySettings = new TraySettings();
+            }
             
             // ⭐ 调试信息：查看加载的数据
-            System.Diagnostics.Debug.WriteLine("=== 启动页加载数据检查 ===");
-            System.Diagnostics.Debug.WriteLine($"IsActivated: {_appData.TraySettings.IsActivated}");
-            System.Diagnostics.Debug.WriteLine($"ActivationApiKey: {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? "已保存(" + _appData.TraySettings.ActivationApiKey.Length + "字符)" : "空")}");
-            System.Diagnostics.Debug.WriteLine($"ActivationDate: {_appData.TraySettings.ActivationDate}");
-            System.Diagnostics.Debug.WriteLine("========================");
+            System.Diagnostics.Debug.WriteLine("");
+            System.Diagnostics.Debug.WriteLine("📋 启动页数据检查:");
+            System.Diagnostics.Debug.WriteLine("─────────────────────────────────────────────────────────");
+            System.Diagnostics.Debug.WriteLine($"✓ _appData: {(_appData != null ? "已加载" : "null")}");
+            System.Diagnostics.Debug.WriteLine($"✓ _appData.TraySettings: {(_appData.TraySettings != null ? "已加载" : "null")}");
+            
+            if (_appData.TraySettings != null)
+            {
+                System.Diagnostics.Debug.WriteLine($"✓ IsActivated: {_appData.TraySettings.IsActivated}");
+                System.Diagnostics.Debug.WriteLine($"✓ ActivationApiKey: {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? $"已保存({_appData.TraySettings.ActivationApiKey.Length}字符)" : "空或null")}");
+                System.Diagnostics.Debug.WriteLine($"✓ ActivationDate: {_appData.TraySettings.ActivationDate?.ToString() ?? "null"}");
+            }
+            System.Diagnostics.Debug.WriteLine("─────────────────────────────────────────────────────────");
+            System.Diagnostics.Debug.WriteLine("");
+            
+            // ⭐ 检查是否已保存过密钥（已激活且选择了自动登录）
+            _isActivated = _appData.TraySettings?.IsActivated ?? false;
+            
+            System.Diagnostics.Debug.WriteLine($"🔍 判断结果: _isActivated = {_isActivated}");
+            System.Diagnostics.Debug.WriteLine($"🔍 密钥存在: {!string.IsNullOrWhiteSpace(_appData.TraySettings?.ActivationApiKey)}");
             
             if (_isActivated && !string.IsNullOrWhiteSpace(_appData.TraySettings.ActivationApiKey))
             {
@@ -342,31 +375,36 @@ namespace AiCallPlatform.Views
                     // ⭐ 根据"记住密钥"选项决定是否保存
                     bool autoLogin = ChkAutoLogin.IsChecked == true;
                     
-                    System.Diagnostics.Debug.WriteLine("=== 保存激活信息 ===");
-                    System.Diagnostics.Debug.WriteLine($"自动登录选项: {autoLogin}");
+                    System.Diagnostics.Debug.WriteLine("=================================================================");
+                    System.Diagnostics.Debug.WriteLine("=== 🔐 保存激活信息 ===");
+                    System.Diagnostics.Debug.WriteLine($"📋 自动登录选项勾选状态: {autoLogin}");
+                    System.Diagnostics.Debug.WriteLine($"📋 API Key: {apiKey.Substring(0, Math.Min(10, apiKey.Length))}... (共{apiKey.Length}字符)");
                     
                     if (autoLogin)
                     {
-                        // 保存密钥，下次自动登录
-                        System.Diagnostics.Debug.WriteLine("✓ 用户选择记住密钥，保存激活信息");
+                        // ✅ 保存密钥，下次自动登录
+                        System.Diagnostics.Debug.WriteLine("✅ 用户选择【记住密钥】，保存激活信息到配置文件");
                         _appData.TraySettings.IsActivated = true;
                         _appData.TraySettings.ActivationApiKey = apiKey;
                         _appData.TraySettings.ActivationDate = DateTime.Now;
                     }
                     else
                     {
-                        // 不保存密钥，每次都要手动输入
-                        System.Diagnostics.Debug.WriteLine("⚠️ 用户未选择记住密钥，不保存激活信息");
+                        // ⚠️ 不保存密钥，每次都要手动输入
+                        System.Diagnostics.Debug.WriteLine("⚠️ 用户【未勾选】记住密钥，不保存激活信息（每次启动都需要输入）");
                         _appData.TraySettings.IsActivated = false;
                         _appData.TraySettings.ActivationApiKey = "";
+                        _appData.TraySettings.ActivationDate = null;
                     }
                     
-                    System.Diagnostics.Debug.WriteLine($"保存后 IsActivated: {_appData.TraySettings.IsActivated}");
-                    System.Diagnostics.Debug.WriteLine($"保存后 ActivationApiKey: {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? _appData.TraySettings.ActivationApiKey.Length + "字符" : "空")}");
+                    System.Diagnostics.Debug.WriteLine($"📝 设置后 IsActivated = {_appData.TraySettings.IsActivated}");
+                    System.Diagnostics.Debug.WriteLine($"📝 设置后 ActivationApiKey = {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? $"已保存({_appData.TraySettings.ActivationApiKey.Length}字符)" : "空字符串")}");
+                    System.Diagnostics.Debug.WriteLine($"📝 设置后 ActivationDate = {_appData.TraySettings.ActivationDate}");
                     
                     // ⭐ 创建默认API配置（如果没有）
                     if (_appData.ApiConfigs.Count == 0)
                     {
+                        System.Diagnostics.Debug.WriteLine("➕ 创建默认API配置");
                         var defaultConfig = new ApiConfig
                         {
                             Name = "默认配置",
@@ -379,17 +417,59 @@ namespace AiCallPlatform.Views
                             IsDefault = true
                         };
                         _appData.ApiConfigs.Add(defaultConfig);
+                        System.Diagnostics.Debug.WriteLine($"✅ 默认API配置已添加: {defaultConfig.Name}");
                     }
                     
-                    _dataService.SaveData(_appData);
-                    System.Diagnostics.Debug.WriteLine("✓ 数据已保存到文件");
+                    // ⭐⭐⭐ 关键：保存到文件
+                    System.Diagnostics.Debug.WriteLine("💾 正在保存数据到文件...");
+                    try
+                    {
+                        _dataService.SaveData(_appData);
+                        System.Diagnostics.Debug.WriteLine("✅✅✅ 数据已成功保存到文件！");
+                    }
+                    catch (Exception saveEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"❌ 保存失败：{saveEx.Message}");
+                        System.Diagnostics.Debug.WriteLine($"❌ 异常堆栈：{saveEx.StackTrace}");
+                        throw; // 重新抛出异常，让外层catch处理
+                    }
                     
-                    // ⭐ 立即验证：重新加载数据确认保存成功
-                    var verifyData = _dataService.LoadData();
-                    System.Diagnostics.Debug.WriteLine("=== 验证保存结果 ===");
-                    System.Diagnostics.Debug.WriteLine($"重新加载后 IsActivated: {verifyData.TraySettings?.IsActivated}");
-                    System.Diagnostics.Debug.WriteLine($"重新加载后 ActivationApiKey: {(verifyData.TraySettings?.ActivationApiKey?.Length > 0 ? $"{verifyData.TraySettings.ActivationApiKey.Length}字符" : "空")}");
-                    System.Diagnostics.Debug.WriteLine("====================");
+                    // ⭐⭐⭐ 立即验证：重新加载数据确认保存成功
+                    System.Diagnostics.Debug.WriteLine("🔍 验证保存结果：重新加载数据文件...");
+                    try
+                    {
+                        var verifyData = _dataService.LoadData();
+                        System.Diagnostics.Debug.WriteLine("=== 📊 验证结果 ===");
+                        System.Diagnostics.Debug.WriteLine($"✔️ 重新加载后 IsActivated = {verifyData.TraySettings?.IsActivated}");
+                        System.Diagnostics.Debug.WriteLine($"✔️ 重新加载后 ActivationApiKey = {(verifyData.TraySettings?.ActivationApiKey?.Length > 0 ? $"已保存({verifyData.TraySettings.ActivationApiKey.Length}字符)" : "空字符串")}");
+                        System.Diagnostics.Debug.WriteLine($"✔️ 重新加载后 ActivationDate = {verifyData.TraySettings?.ActivationDate}");
+                        
+                        // 🔥 关键验证：检查保存是否真的成功
+                        if (autoLogin)
+                        {
+                            if (verifyData.TraySettings?.IsActivated == true && 
+                                !string.IsNullOrWhiteSpace(verifyData.TraySettings?.ActivationApiKey))
+                            {
+                                System.Diagnostics.Debug.WriteLine("✅✅✅ 验证通过！自动登录信息已成功保存！");
+                            }
+                            else
+                            {
+                                System.Diagnostics.Debug.WriteLine("❌❌❌ 验证失败！数据未正确保存！");
+                                System.Diagnostics.Debug.WriteLine($"❌ IsActivated期望=true, 实际={verifyData.TraySettings?.IsActivated}");
+                                System.Diagnostics.Debug.WriteLine($"❌ ActivationApiKey期望=有内容, 实际={(verifyData.TraySettings?.ActivationApiKey?.Length > 0 ? "有内容" : "空")}");
+                            }
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine("⚠️ 用户未勾选自动登录，下次启动仍需手动输入密钥");
+                        }
+                        System.Diagnostics.Debug.WriteLine("==================");
+                    }
+                    catch (Exception loadEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"❌ 验证加载失败：{loadEx.Message}");
+                    }
+                    System.Diagnostics.Debug.WriteLine("=================================================================");
 
                     // 延迟1秒后切换到正常启动流程
                     await System.Threading.Tasks.Task.Delay(1000);

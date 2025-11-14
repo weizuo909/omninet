@@ -48,6 +48,12 @@ namespace AiCallPlatform
                     }
                     
                     System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
+                    
+                    // ⭐⭐⭐ 关键修复：WelcomeScreen 关闭后，重新加载主窗口数据
+                    // 因为用户可能在 WelcomeScreen 中激活了程序，保存了新的激活状态
+                    System.Diagnostics.Debug.WriteLine("🔄 重新加载主窗口数据，以获取最新的激活状态...");
+                    mainWindow.ReloadData();
+                    System.Diagnostics.Debug.WriteLine("✅ 主窗口数据已重新加载");
                 }
                 catch (Exception ex)
                 {

@@ -3880,5 +3880,39 @@ namespace AiCallPlatform
         }
 
         #endregion
+        
+        /// <summary>
+        /// 重新加载数据（用于 WelcomeScreen 关闭后刷新激活状态）
+        /// </summary>
+        public void ReloadData()
+        {
+            System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+            System.Diagnostics.Debug.WriteLine("🔄 MainWindow.ReloadData() 开始执行");
+            System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+            
+            if (_viewModel != null)
+            {
+                // 使用反射调用 ViewModel 的 LoadData 方法
+                var loadDataMethod = _viewModel.GetType().GetMethod("LoadData",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                
+                if (loadDataMethod != null)
+                {
+                    System.Diagnostics.Debug.WriteLine("✓ 找到 LoadData 方法，开始重新加载数据...");
+                    loadDataMethod.Invoke(_viewModel, null);
+                    System.Diagnostics.Debug.WriteLine("✅ 数据重新加载完成");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("❌ 未找到 LoadData 方法");
+                }
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine("❌ _viewModel 为 null");
+            }
+            
+            System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+        }
     }
 }

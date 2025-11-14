@@ -10,16 +10,49 @@ namespace AiCallPlatform.Services
     /// </summary>
     public class DataService
     {
-        // ⭐ 数据保存在用户的AppData目录（避免VS调试时被清空）
-        private static readonly string DataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "OMNINET");
+        // ⭐ 获取统一的数据存储目录（无论Debug还是Release都使用同一个位置）
+        private static string GetDataFolder()
+        {
+            // 方案1: 优先使用 exe 所在目录的 Data 文件夹（发布版本）
+            string exeDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            string dataDir = Path.Combine(exeDir, "Data");
+            
+            // 如果是在 bin\Debug 或 bin\Release 目录，向上查找到项目根目录
+            if (exeDir.Contains(@"\bin\Debug") || exeDir.Contains(@"\bin\Release"))
+            {
+                // 开发模式：使用项目根目录的 Data 文件夹
+                DirectoryInfo parent = Directory.GetParent(exeDir); // bin\Debug 或 bin\Release
+                if (parent != null)
+                {
+                    parent = Directory.GetParent(parent.FullName); // bin
+                    if (parent != null)
+                    {
+                        parent = Directory.GetParent(parent.FullName); // 项目根目录
+                        if (parent != null)
+                        {
+                            dataDir = Path.Combine(parent.FullName, "AppData");
+                            System.Diagnostics.Debug.WriteLine($"🔧 检测到开发模式，使用项目根目录: {dataDir}");
+                        }
+                    }
+                }
+            }
+            
+            return dataDir;
+        }
+        
+        private static readonly string DataFolder = GetDataFolder();
         private static readonly string DataFile = Path.Combine(DataFolder, "data.json");
         
         // 调试：输出数据文件路径
         static DataService()
         {
-            System.Diagnostics.Debug.WriteLine($"数据文件路径: {DataFile}");
+            System.Diagnostics.Debug.WriteLine("════════════════════════════════════════════════════════════");
+            System.Diagnostics.Debug.WriteLine($"📁 数据文件路径: {DataFile}");
+            System.Diagnostics.Debug.WriteLine($"📁 数据文件夹: {DataFolder}");
+            System.Diagnostics.Debug.WriteLine($"📁 EXE位置: {System.Reflection.Assembly.GetExecutingAssembly().Location}");
+            System.Diagnostics.Debug.WriteLine($"📁 当前目录: {Environment.CurrentDirectory}");
+            System.Diagnostics.Debug.WriteLine($"📁 BaseDirectory: {AppDomain.CurrentDomain.BaseDirectory}");
+            System.Diagnostics.Debug.WriteLine("════════════════════════════════════════════════════════════");
         }
 
         public DataService()
