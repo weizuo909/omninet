@@ -1,10 +1,35 @@
-# OMNINET（万智天网） v3.6.0
+# OMNINET（万智天网） v3.6.1
 
-一个功能强大、界面美观的现代化 AI 对话平台，支持 80+ AI 模型。
+一个功能强大、界面美观的现代化 AI 对话平台，支持 80+ AI 模型，现已支持多模型联网搜索！
 
-![Version](https://img.shields.io/badge/version-3.6.0-blue)
+![Version](https://img.shields.io/badge/version-3.6.1-blue)
 ![.NET](https://img.shields.io/badge/.NET-4.7.2-purple)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+---
+
+## 🚀 快速开始
+
+> **首次使用？** 双击项目外的 `启动 OMNINET.bat` 即可运行！  
+> **详细教程？** 查看 [`快速开始.md`](快速开始.md) 了解完整使用方法
+
+### 三步开始使用
+
+1. **启动程序**: 双击 `启动 OMNINET.bat`（在项目文件夹外）
+2. **配置 API**: 点击左下角「⚙ 设置」添加你的 API Key
+3. **开始对话**: 创建新对话，输入问题即可！
+
+### 联网搜索功能 🌐
+
+- ✅ 支持 OpenAI GPT-4o 系列
+- ✅ 支持 Google Gemini 系列  
+- ✅ 支持 Anthropic Claude 系列
+- ✅ 支持 DeepSeek-R1（夸克搜索）
+
+**使用方法**: 点击顶部「🌐 联网」开关，然后提问即可！  
+**详细说明**: 查看 [`联网搜索多模型支持说明.md`](联网搜索多模型支持说明.md)
+
+---
 
 ## ✨ 主要特性
 

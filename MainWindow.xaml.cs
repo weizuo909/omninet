@@ -40,6 +40,9 @@ namespace AiCallPlatform
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
             
+            // ⭐ 初始化 WebView2 聊天界面
+            _ = InitializeWebViewAsync();
+            
             // ⭐ 监听 IsToolStepsPanelVisible 变化，控制面板动画
             _viewModel.PropertyChanged += (s, e) =>
             {
@@ -65,7 +68,7 @@ namespace AiCallPlatform
             // 监听窗口状态变化以更新最大化按钮图标
             this.StateChanged += (s, e) => UpdateMaximizeButton();
 
-            // 监听消息集合变化，自动滚动到底部
+            // ⭐ 监听消息集合变化（用于 WebView2 同步）
             _viewModel.Messages.CollectionChanged += Messages_CollectionChanged;
             
             // ⭐ 先初始化托盘图标（在窗口显示前）
@@ -164,33 +167,12 @@ namespace AiCallPlatform
         /// </summary>
         private void RefreshMessageList()
         {
-            Dispatcher.InvokeAsync(() =>
+            // ⭐ 主题切换时重新同步消息到 WebView2（WebView2 会自动应用新主题）
+            Dispatcher.InvokeAsync(async () =>
             {
-                // ⭐ 强制刷新所有消息的 Markdown 渲染（触发重新渲染以应用新主题）
-                if (_viewModel?.Messages != null)
+                if (_isWebViewInitialized && _viewModel?.Messages != null)
                 {
-                    foreach (var message in _viewModel.Messages)
-                    {
-                        // 通过重新设置 Content 来触发 FlowDocumentBehavior 重新渲染
-                        var content = message.Content;
-                        message.Content = null;
-                        message.Content = content;
-                    }
-                }
-                
-                // 强制刷新消息列表 ItemsControl
-                if (MessagesControl != null)
-                {
-                    MessagesControl.Items.Refresh();
-                    MessagesControl.InvalidateVisual();
-                    MessagesControl.UpdateLayout();
-                }
-                
-                // 刷新 ScrollViewer
-                if (MessageScrollViewer != null)
-                {
-                    MessageScrollViewer.InvalidateVisual();
-                    MessageScrollViewer.UpdateLayout();
+                    await SyncMessagesToWebView();
                 }
             }, System.Windows.Threading.DispatcherPriority.Render);
         }
@@ -371,38 +353,7 @@ namespace AiCallPlatform
             }
         }
         
-        private void Messages_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
-        {
-            // 当添加新消息时，监听其属性变化
-            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
-            {
-                foreach (var item in e.NewItems)
-                {
-                    if (item is Models.Message message)
-                    {
-                        message.PropertyChanged += Message_PropertyChanged;
-                    }
-                }
-            }
-
-            // 自动滚动到底部
-            Dispatcher.InvokeAsync(() =>
-            {
-                MessageScrollViewer.ScrollToEnd();
-            }, System.Windows.Threading.DispatcherPriority.Loaded);
-        }
-
-        private void Message_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
-        {
-            // 当消息内容变化时（流式更新），滚动到底部
-            if (e.PropertyName == nameof(Models.Message.Content))
-            {
-                Dispatcher.InvokeAsync(() =>
-                {
-                    MessageScrollViewer.ScrollToEnd();
-                }, System.Windows.Threading.DispatcherPriority.Background);
-            }
-        }
+        // ⚠️ 旧的滚动方法已移除，现在使用 WebView2 自动滚动
 
         /// <summary>
         /// 切换侧边栏显示/隐藏
@@ -3643,6 +3594,195 @@ namespace AiCallPlatform
                 };
                 
                 ToolStepsColumn.BeginAnimation(ColumnDefinition.WidthProperty, animation);
+            }
+        }
+
+        #endregion
+
+        #region WebView2 聊天界面
+
+        private bool _isWebViewInitialized = false;
+
+        /// <summary>
+        /// 初始化 WebView2
+        /// </summary>
+        private async Task InitializeWebViewAsync()
+        {
+            try
+            {
+                await ChatView.EnsureCoreWebView2Async();
+
+                // 加载 chat.html
+                string htmlPath = System.IO.Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "Assets",
+                    "chat.html");
+
+                if (!System.IO.File.Exists(htmlPath))
+                {
+                    MessageBox.Show($"未找到 chat.html 文件：{htmlPath}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                ChatView.CoreWebView2.Navigate($"file:///{htmlPath.Replace("\\", "/")}");
+
+                // 监听页面消息（用于 JS 向 C# 通信）
+                ChatView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
+
+                _isWebViewInitialized = true;
+                System.Diagnostics.Debug.WriteLine("✅ WebView2 初始化成功");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"WebView2 初始化失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 处理从 WebView2 页面发来的消息
+        /// </summary>
+        private void CoreWebView2_WebMessageReceived(object sender, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            try
+            {
+                var json = e.WebMessageAsJson;
+                var message = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, object>>(json);
+
+                if (message != null && message.TryGetValue("type", out var type))
+                {
+                    var messageType = type.ToString();
+
+                    switch (messageType)
+                    {
+                        case "pageLoaded":
+                            System.Diagnostics.Debug.WriteLine("✅ WebView2 页面加载完成");
+                            // 页面加载完成后，同步现有消息
+                            _ = SyncMessagesToWebView();
+                            break;
+
+                        case "sendMessage":
+                            // 用户从页面点击了发送按钮（可选功能，主要还是用 WPF 的发送按钮）
+                            if (message.TryGetValue("text", out var text))
+                            {
+                                _viewModel.InputText = text.ToString();
+                                _viewModel.SendMessageCommand.Execute(null);
+                            }
+                            break;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 处理 WebView2 消息失败：{ex.Message}");
+            }
+        }
+
+        // 记录每个流式消息的上次内容长度（用于计算增量）
+        private readonly System.Collections.Generic.Dictionary<Message, int> _streamingMessageLastLength = 
+            new System.Collections.Generic.Dictionary<Message, int>();
+
+        /// <summary>
+        /// 消息集合变化时的处理（同步到 WebView2）
+        /// </summary>
+        private async void Messages_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (!_isWebViewInitialized) return;
+
+            try
+            {
+                // 新增消息
+                if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
+                {
+                    foreach (Message msg in e.NewItems)
+                    {
+                        // 如果是流式输出的消息，开始流式模式
+                        if (msg.IsStreaming)
+                        {
+                            await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                $"window.chatApi.startStreaming('{msg.Role.ToString().ToLower()}')");
+
+                            // 初始化长度记录
+                            _streamingMessageLastLength[msg] = 0;
+
+                            // 监听消息内容变化
+                            msg.PropertyChanged += async (s, pe) =>
+                            {
+                                if (pe.PropertyName == nameof(msg.Content))
+                                {
+                                    // 计算新增的内容块（增量）
+                                    var currentContent = msg.Content ?? "";
+                                    var lastLength = _streamingMessageLastLength.ContainsKey(msg) ? _streamingMessageLastLength[msg] : 0;
+                                    
+                                    if (currentContent.Length > lastLength)
+                                    {
+                                        var chunk = currentContent.Substring(lastLength);
+                                        _streamingMessageLastLength[msg] = currentContent.Length;
+                                        
+                                        var escapedChunk = System.Text.Json.JsonSerializer.Serialize(chunk);
+                                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                            $"window.chatApi.appendStreamChunk({escapedChunk})");
+                                    }
+                                }
+                                else if (pe.PropertyName == nameof(msg.IsStreaming) && !msg.IsStreaming)
+                                {
+                                    // 流式输出结束
+                                    await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                        "window.chatApi.endStreaming()");
+                                    
+                                    // 清理记录
+                                    _streamingMessageLastLength.Remove(msg);
+                                }
+                            };
+                        }
+                        else
+                        {
+                            // 普通消息，直接显示
+                            var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
+                            var role = msg.Role.ToString().ToLower();
+                            await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                $"window.chatApi.appendMessage('{role}', {content})");
+                        }
+                    }
+                }
+                // 清空消息
+                else if (e.Action == NotifyCollectionChangedAction.Reset)
+                {
+                    await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.clearChat()");
+                    _streamingMessageLastLength.Clear();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步消息到 WebView2 失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 同步现有消息到 WebView2（页面加载后调用）
+        /// </summary>
+        private async Task SyncMessagesToWebView()
+        {
+            if (!_isWebViewInitialized || _viewModel == null) return;
+
+            try
+            {
+                // 清空聊天记录
+                await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.clearChat()");
+
+                // 添加所有现有消息
+                foreach (var msg in _viewModel.Messages)
+                {
+                    var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
+                    var role = msg.Role.ToString().ToLower();
+                    await ChatView.CoreWebView2.ExecuteScriptAsync(
+                        $"window.chatApi.appendMessage('{role}', {content})");
+                }
+
+                System.Diagnostics.Debug.WriteLine($"✅ 已同步 {_viewModel.Messages.Count} 条消息到 WebView2");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步消息到 WebView2 失败：{ex.Message}");
             }
         }
 

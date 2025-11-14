@@ -6,6 +6,7 @@
         xmlns:local="clr-namespace:AiCallPlatform"
         xmlns:conv="clr-namespace:AiCallPlatform.Converters"
         xmlns:helpers="clr-namespace:AiCallPlatform.Helpers"
+        xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
         Title="OMNINET（万智天网） v3.6.0 ©WeiZuo" Height="750" Width="1200"
         WindowStartupLocation="CenterScreen"
@@ -989,167 +990,9 @@
                 </Grid>
             </Border>
 
-            <!-- 消息列表 -->
-            <ScrollViewer Grid.Row="1" 
-                         x:Name="MessageScrollViewer"
-                         VerticalScrollBarVisibility="Auto"
-                         Background="{DynamicResource WindowBackgroundBrush}"
-                         Padding="20">
-                <ItemsControl x:Name="MessagesControl" ItemsSource="{Binding Messages}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Margin="0,0,0,20">
-                                <Border HorizontalAlignment="{Binding Role, Converter={StaticResource RoleToAlignmentConverter}}"
-                                       MaxWidth="800"
-                                       MinWidth="120"
-                                       Padding="15,12"
-                                       CornerRadius="12"
-                                       Background="{Binding Role, Converter={StaticResource RoleToBackgroundConverter}}">
-                                    <StackPanel Width="Auto" MaxWidth="770">
-                                        <TextBlock FontWeight="SemiBold" 
-                                                  FontSize="13"
-                                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                                  Margin="0,0,0,8"
-                                                  TextWrapping="NoWrap">
-                                            <TextBlock.Text>
-                                                <MultiBinding StringFormat="{}{0} · {1:HH:mm:ss}">
-                                                    <Binding Path="Role"/>
-                                                    <Binding Path="Timestamp"/>
-                                                </MultiBinding>
-                                            </TextBlock.Text>
-                                        </TextBlock>
-
-                                        <!-- 图片附件显示 -->
-                                        <ItemsControl ItemsSource="{Binding Attachments}" Margin="0,0,0,8">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{DynamicResource ListItemHoverBrush}" 
-                                                           CornerRadius="8" 
-                                                           Padding="8"
-                                                           Margin="0,0,0,8"
-                                                           Cursor="Hand"
-                                                           MouseLeftButtonDown="ImageAttachment_Click"
-                                                           Tag="{Binding FilePath}">
-                                                        <!-- 右键菜单 -->
-                                                        <Border.ContextMenu>
-                                                            <ContextMenu>
-                                                                <MenuItem Header="🔍 查看大图" Click="ViewImageMenuItem_Click" Tag="{Binding FilePath}"/>
-                                                                <MenuItem Header="📋 复制图片" Click="CopyImageMenuItem_Click" Tag="{Binding FilePath}"/>
-                                                                <MenuItem Header="💾 下载图片" Click="DownloadImageMenuItem_Click">
-                                                                    <MenuItem.Tag>
-                                                                        <MultiBinding StringFormat="{}{0}|{1}">
-                                                                            <Binding Path="FilePath"/>
-                                                                            <Binding Path="FileName"/>
-                                                                        </MultiBinding>
-                                                                    </MenuItem.Tag>
-                                                                </MenuItem>
-                                                                <Separator/>
-                                                                <MenuItem Header="📂 打开文件位置" Click="OpenImageLocationMenuItem_Click" Tag="{Binding FilePath}"/>
-                                                            </ContextMenu>
-                                                        </Border.ContextMenu>
-                                                        
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            
-                                                            <!-- 缩略图 -->
-                                                            <Border Grid.Column="0" 
-                                                                   Width="80" 
-                                                                   Height="80" 
-                                                                   CornerRadius="6"
-                                                                   ClipToBounds="True"
-                                                                   Margin="0,0,10,0">
-                                                                <Image Source="{Binding FilePath}" 
-                                                                      Stretch="UniformToFill"/>
-                                                            </Border>
-                                                            
-                                                            <!-- 文件信息 -->
-                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding FileName}" 
-                                                                          FontSize="13"
-                                                                          FontWeight="SemiBold"
-                                                                          Foreground="{DynamicResource TextBrush}"
-                                                                          TextTrimming="CharacterEllipsis"
-                                                                          Margin="0,0,0,4"/>
-                                                                <TextBlock Text="📷 图片附件 · 点击查看 | 右键操作" 
-                                                                          FontSize="11"
-                                                                          Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <!-- ⭐ 支持Markdown渲染的富文本框 -->
-                                        <RichTextBox helpers:FlowDocumentBehavior.MarkdownText="{Binding Content}"
-                                                    IsReadOnly="True"
-                                                    IsDocumentEnabled="True"
-                                                    BorderThickness="0"
-                                                    Background="Transparent"
-                                                    Padding="0"
-                                                    IsTabStop="False"
-                                                    Cursor="IBeam"
-                                                    VerticalScrollBarVisibility="Disabled"
-                                                    HorizontalScrollBarVisibility="Disabled"
-                                                    Width="Auto"
-                                                    MaxHeight="2000"
-                                                    HorizontalAlignment="Stretch">
-                                            <!-- 右键菜单 -->
-                                            <RichTextBox.ContextMenu>
-                                                <ContextMenu>
-                                                    <MenuItem Header="📋 复制消息" Click="CopyMessage_Click" Tag="{Binding}"/>
-                                                    <MenuItem Header="📑 复制为引用" Click="CopyAsQuote_Click" Tag="{Binding}"/>
-                                                    <Separator/>
-                                                    <MenuItem Header="💬 添加为快捷短语" Click="AddToQuickPhrase_Click" Tag="{Binding}"/>
-                                                </ContextMenu>
-                                            </RichTextBox.ContextMenu>
-                                            <!-- 移除默认样式边框 -->
-                                            <RichTextBox.Resources>
-                                                <Style TargetType="{x:Type Paragraph}">
-                                                    <Setter Property="Margin" Value="0"/>
-                                                </Style>
-                                            </RichTextBox.Resources>
-                                        </RichTextBox>
-
-                                        <!-- 流式响应指示器 -->
-                                        <StackPanel Orientation="Horizontal" 
-                                                   Margin="0,8,0,0"
-                                                   Visibility="{Binding IsStreaming, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <TextBlock Text="●" 
-                                                      Foreground="#2196F3"
-                                                      FontSize="16"
-                                                      Margin="0,0,5,0">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Style.Triggers>
-                                                            <EventTrigger RoutedEvent="Loaded">
-                                                                <BeginStoryboard>
-                                                                    <Storyboard RepeatBehavior="Forever">
-                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                                       From="1.0" To="0.0" Duration="0:0:1"
-                                                                                       AutoReverse="True"/>
-                                                                    </Storyboard>
-                                                                </BeginStoryboard>
-                                                            </EventTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <TextBlock Text="正在回复..." 
-                                                      FontSize="12" 
-                                                      Foreground="{DynamicResource TextSecondaryBrush}"
-                                                      VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+            <!-- WebView2 聊天界面（支持彩色 Emoji + Markdown + 代码高亮） -->
+            <wpf:WebView2 Grid.Row="1" 
+                          x:Name="ChatView"/>
 
             <!-- 输入区域 -->
             <Border Grid.Row="2" 
