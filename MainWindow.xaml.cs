@@ -3521,29 +3521,21 @@ namespace AiCallPlatform
         /// <summary>
         /// 快捷短语菜单项点击
         /// </summary>
-        private void QuickPhraseItem_Click(object sender, RoutedEventArgs e)
+        private async void QuickPhraseItem_Click(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as MenuItem;
             var phrase = menuItem?.Tag as Models.QuickPhrase;
 
-            if (phrase != null)
+            if (phrase != null && _isWebViewInitialized)
             {
-                // 将短语内容插入到输入框
-                if (!string.IsNullOrEmpty(_viewModel.InputText))
-                {
-                    _viewModel.InputText += "\n" + phrase.Content;
-                }
-                else
-                {
-                    _viewModel.InputText = phrase.Content;
-                }
+                // 将快捷短语插入到 WebView2 输入框
+                var escapedContent = System.Text.Json.JsonSerializer.Serialize(phrase.Content);
+                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                    $"window.chatApi.insertText({escapedContent})");
 
                 // 更新使用次数
                 phrase.UseCount++;
                 _viewModel.SaveData();
-
-                // 聚焦到输入框
-                InputTextBox.Focus();
             }
         }
 
@@ -3661,11 +3653,46 @@ namespace AiCallPlatform
                             break;
 
                         case "sendMessage":
-                            // 用户从页面点击了发送按钮（可选功能，主要还是用 WPF 的发送按钮）
+                            // 用户从 WebView2 输入框发送消息
                             if (message.TryGetValue("text", out var text))
                             {
                                 _viewModel.InputText = text.ToString();
+                                
+                                // 处理图片
+                                if (message.TryGetValue("images", out var images) && images is System.Text.Json.JsonElement imagesJson)
+                                {
+                                    if (imagesJson.ValueKind == System.Text.Json.JsonValueKind.Array)
+                                    {
+                                        foreach (var imageBase64 in imagesJson.EnumerateArray())
+                                        {
+                                            var base64 = imageBase64.GetString();
+                                            if (!string.IsNullOrEmpty(base64))
+                                            {
+                                                // 保存图片并添加到附件
+                                                var imagePath = SaveBase64Image(base64);
+                                                if (!string.IsNullOrEmpty(imagePath))
+                                                {
+                                                    _viewModel.AddAttachment(imagePath);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                
                                 _viewModel.SendMessageCommand.Execute(null);
+                            }
+                            break;
+                            
+                        case "imageDropped":
+                        case "imagePasted":
+                            // 用户拖放或粘贴图片
+                            if (message.TryGetValue("base64", out var imgBase64))
+                            {
+                                var imagePath = SaveBase64Image(imgBase64.ToString());
+                                if (!string.IsNullOrEmpty(imagePath))
+                                {
+                                    _viewModel.AddAttachment(imagePath);
+                                }
                             }
                             break;
                     }
@@ -3783,6 +3810,34 @@ namespace AiCallPlatform
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"⚠️ 同步消息到 WebView2 失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 保存 Base64 图片到本地
+        /// </summary>
+        private string SaveBase64Image(string base64)
+        {
+            try
+            {
+                var bytes = Convert.FromBase64String(base64);
+                var fileName = $"{Guid.NewGuid()}.png";
+                var attachmentFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Attachments");
+                
+                if (!System.IO.Directory.Exists(attachmentFolder))
+                {
+                    System.IO.Directory.CreateDirectory(attachmentFolder);
+                }
+                
+                var filePath = System.IO.Path.Combine(attachmentFolder, fileName);
+                System.IO.File.WriteAllBytes(filePath, bytes);
+                
+                return filePath;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 保存图片失败：{ex.Message}");
+                return null;
             }
         }
 
