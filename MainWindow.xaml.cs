@@ -3695,6 +3695,12 @@ namespace AiCallPlatform
                                 }
                             }
                             break;
+                            
+                        case "stopGeneration":
+                            // ⭐ 用户点击停止按钮，中断AI响应
+                            System.Diagnostics.Debug.WriteLine("🛑 收到停止生成请求");
+                            _viewModel.StopGenerationCommand.Execute(null);
+                            break;
                     }
                 }
             }

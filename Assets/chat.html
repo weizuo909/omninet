@@ -132,7 +132,9 @@
         
         /* 输入区域 */
         #inputArea {
+            position: relative;
             display: flex;
+            flex-wrap: wrap;
             gap: 12px;
             padding: 12px 16px;
         }
@@ -178,7 +180,8 @@
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
-            transition: opacity 0.2s;
+            transition: all 0.3s;
+            position: relative;
         }
         
         #sendBtn:hover {
@@ -194,16 +197,60 @@
             cursor: not-allowed;
         }
         
-        /* Emoji 面板样式 */
+        /* 发送按钮加载状态 */
+        #sendBtn.loading {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+        }
+        
+        #sendBtn.loading::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            top: 50%;
+            left: 50%;
+            margin-left: -8px;
+            margin-top: -8px;
+            border: 2px solid white;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Emoji 面板样式 - 从上方弹出 */
         #emojiPanel {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            right: 0;
             background: white;
-            border-top: 1px solid #e0e0e0;
-            max-height: 300px;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px 12px 0 0;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            max-height: 320px;
             overflow: hidden;
+            transform-origin: bottom;
+            animation: slideUpIn 0.2s ease-out;
         }
         
         #emojiPanel.hidden {
             display: none;
+        }
+        
+        @keyframes slideUpIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
         
         .emoji-tabs {
@@ -522,18 +569,18 @@
         
         <!-- 输入框 -->
         <div id="inputArea">
+            <!-- Emoji 选择面板（从上方弹出） -->
+            <div id="emojiPanel" class="hidden">
+                <div class="emoji-tabs">
+                    <button class="emoji-tab active" data-category="smileys">😊 表情</button>
+                    <button class="emoji-tab" data-category="gestures">👋 手势</button>
+                    <button class="emoji-tab" data-category="symbols">❤️ 符号</button>
+                </div>
+                <div class="emoji-content" id="emojiContent"></div>
+            </div>
+            
             <div id="input" contenteditable="true" placeholder="输入消息... (Ctrl+Enter 发送)"></div>
             <button id="sendBtn">发送</button>
-        </div>
-        
-        <!-- Emoji 选择面板 -->
-        <div id="emojiPanel" class="hidden">
-            <div class="emoji-tabs">
-                <button class="emoji-tab active" data-category="smileys">😊 表情</button>
-                <button class="emoji-tab" data-category="gestures">👋 手势</button>
-                <button class="emoji-tab" data-category="symbols">❤️ 符号</button>
-            </div>
-            <div class="emoji-content" id="emojiContent"></div>
         </div>
     </div>
     
@@ -558,6 +605,27 @@
         
         // 当前流式输出的消息元素
         let currentStreamingMsg = null;
+        
+        // 发送按钮状态管理
+        let isAIResponding = false;
+        
+        // 重置发送按钮状态（内部函数）
+        function _resetSendButton() {
+            sendBtn.classList.remove('loading');
+            sendBtn.textContent = '发送';
+            sendBtn.disabled = false;
+            isAIResponding = false;
+        }
+        
+        // 停止AI响应
+        function stopAIResponse() {
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'stopGeneration'
+                });
+            }
+            _resetSendButton();
+        }
         
         // 对外暴露的 API
         window.chatApi = {
@@ -641,6 +709,8 @@
                     currentStreamingMsg.element.classList.remove('streaming');
                     currentStreamingMsg = null;
                 }
+                // 重置发送按钮状态
+                this.resetSendButton();
             },
             
             /**
@@ -732,6 +802,22 @@
              */
             appendSystemMessage(text) {
                 this.appendMessage('system', text);
+            },
+            
+            /**
+             * 重置发送按钮状态（AI响应完成后调用）
+             */
+            resetSendButton() {
+                _resetSendButton();
+            },
+            
+            /**
+             * 设置按钮为加载状态
+             */
+            setSendButtonLoading() {
+                sendBtn.classList.add('loading');
+                sendBtn.textContent = '停止';
+                isAIResponding = true;
             }
         };
         
@@ -946,12 +1032,24 @@
         });
         
         // 修改发送消息函数，清空预览
-        const originalSendMessage = sendMessage;
         function sendMessage() {
             const text = window.chatApi.getInputText();
+            
+            // 如果正在AI回答中，则点击停止
+            if (isAIResponding) {
+                stopAIResponse();
+                return;
+            }
+            
             if (!text && pendingImages.length === 0) {
                 return;
             }
+            
+            // 设置发送按钮为加载状态
+            sendBtn.classList.add('loading');
+            sendBtn.textContent = '停止';
+            sendBtn.disabled = false;
+            isAIResponding = true;
             
             // 通知 WPF 发送消息
             if (window.chrome && window.chrome.webview) {
