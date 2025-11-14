@@ -39,9 +39,11 @@
 
 #### 功能修复 - WebView2 输入框聚焦 🎯
 - **Shift+ESC 修复** - 修复无法聚焦 WebView2 内部输入框的问题
+- **两步聚焦** - 先聚焦 WebView2 控件（ChatView.Focus + Keyboard.Focus），再聚焦内部 HTML 元素
 - **JavaScript API** - 在 chat.html 添加 `focusInput()` API 方法
 - **跨域通信** - 使用 `ExecuteScriptAsync` 从 WPF 调用 WebView2 内部 API
 - **光标定位** - 聚焦时自动将光标移到输入框末尾
+- **性能优化** - 延迟从 100ms 优化到 30ms，响应更快
 - **Ctrl+A 全选** - 对话列表已支持 Ctrl+A 全选（SelectionMode=Extended）
 - **调试日志** - 添加快捷键触发的详细日志输出
 

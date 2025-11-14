@@ -3904,14 +3904,14 @@ namespace AiCallPlatform
                 {
                     // ⭐ 步骤2：先让 WebView2 控件本身获得焦点
                     var focusResult = ChatView.Focus();
-                    System.Diagnostics.Debug.WriteLine($"✅ WebView2.Focus() 返回: {focusResult}");
+                    System.Diagnostics.Debug.WriteLine($"  ├─ WebView2.Focus() 返回: {focusResult}");
                     
                     // 确保焦点真正设置
                     Keyboard.Focus(ChatView);
-                    System.Diagnostics.Debug.WriteLine("✅ Keyboard.Focus(ChatView) 已调用");
+                    System.Diagnostics.Debug.WriteLine("  ├─ Keyboard.Focus(ChatView) 已调用");
                     
-                    // ⭐ 步骤3：等待焦点设置完成
-                    await Task.Delay(100);
+                    // ⭐ 步骤3：短暂等待焦点设置（优化延迟 30ms）
+                    await Task.Delay(30);
                     
                     // ⭐ 步骤4：调用 JavaScript API 聚焦内部输入框
                     var script = @"
@@ -3923,11 +3923,10 @@ namespace AiCallPlatform
                         }
                     ";
                     var result = await ChatView.CoreWebView2.ExecuteScriptAsync(script);
-                    System.Diagnostics.Debug.WriteLine($"✅ JavaScript 执行结果: {result}");
+                    System.Diagnostics.Debug.WriteLine($"  ├─ JavaScript 执行: {result}");
+                    System.Diagnostics.Debug.WriteLine("  └─ ✅ 聚焦完成！");
                     
                 }, System.Windows.Threading.DispatcherPriority.Input);
-                
-                System.Diagnostics.Debug.WriteLine("✅ WebView2 输入框聚焦流程完成");
             }
             catch (Exception ex)
             {
