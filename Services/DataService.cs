@@ -13,28 +13,38 @@ namespace AiCallPlatform.Services
         // ⭐ 获取统一的数据存储目录（无论Debug还是Release都使用同一个位置）
         private static string GetDataFolder()
         {
-            // 方案1: 优先使用 exe 所在目录的 Data 文件夹（发布版本）
+            // 获取 exe 所在目录
             string exeDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
             string dataDir = Path.Combine(exeDir, "Data");
+            
+            System.Diagnostics.Debug.WriteLine($"🔍 EXE目录: {exeDir}");
             
             // 如果是在 bin\Debug 或 bin\Release 目录，向上查找到项目根目录
             if (exeDir.Contains(@"\bin\Debug") || exeDir.Contains(@"\bin\Release"))
             {
-                // 开发模式：使用项目根目录的 Data 文件夹
-                DirectoryInfo parent = Directory.GetParent(exeDir); // bin\Debug 或 bin\Release
+                // 开发模式：使用项目根目录的 AppData 文件夹
+                // 路径示例: D:\gitdemo\Aipt-v3.5\bin\Debug
+                // 向上2层: bin\Debug → bin → Aipt-v3.5（项目根目录）
+                
+                DirectoryInfo parent = Directory.GetParent(exeDir); // → bin\Debug => bin
+                System.Diagnostics.Debug.WriteLine($"🔍 向上1层: {parent?.FullName}");
+                
                 if (parent != null)
                 {
-                    parent = Directory.GetParent(parent.FullName); // bin
+                    parent = Directory.GetParent(parent.FullName); // → bin => Aipt-v3.5（项目根目录）
+                    System.Diagnostics.Debug.WriteLine($"🔍 向上2层（项目根目录）: {parent?.FullName}");
+                    
                     if (parent != null)
                     {
-                        parent = Directory.GetParent(parent.FullName); // 项目根目录
-                        if (parent != null)
-                        {
-                            dataDir = Path.Combine(parent.FullName, "AppData");
-                            System.Diagnostics.Debug.WriteLine($"🔧 检测到开发模式，使用项目根目录: {dataDir}");
-                        }
+                        dataDir = Path.Combine(parent.FullName, "AppData");
+                        System.Diagnostics.Debug.WriteLine($"✅ 开发模式数据目录: {dataDir}");
                     }
                 }
+            }
+            else
+            {
+                // 发布模式：使用 exe 所在目录的 Data 文件夹
+                System.Diagnostics.Debug.WriteLine($"✅ 发布模式数据目录: {dataDir}");
             }
             
             return dataDir;

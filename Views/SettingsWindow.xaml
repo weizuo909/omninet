@@ -756,7 +756,8 @@
                                             <TextBlock Text="称呼/姓名" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                             <TextBox x:Name="TxtUserName" 
                                                     ToolTip="例如：小明、张老师"
-                                                    Height="32"/>
+                                                    Height="38"
+                                                    VerticalContentAlignment="Center"/>
                                         </StackPanel>
                                         
                                         <!-- 年龄 -->
@@ -764,7 +765,8 @@
                                             <TextBlock Text="年龄（选填）" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                             <TextBox x:Name="TxtUserAge" 
                                                     ToolTip="例如：25"
-                                                    Height="32"/>
+                                                    Height="38"
+                                                    VerticalContentAlignment="Center"/>
                                         </StackPanel>
                                     </Grid>
 
@@ -781,13 +783,14 @@
                                             <TextBlock Text="职业" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                             <TextBox x:Name="TxtUserOccupation" 
                                                     ToolTip="例如：软件工程师、学生"
-                                                    Height="32"/>
+                                                    Height="38"
+                                                    VerticalContentAlignment="Center"/>
                                         </StackPanel>
                                         
                                         <!-- 首选语言 -->
                                         <StackPanel Grid.Column="2">
                                             <TextBlock Text="首选语言" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
-                                            <ComboBox x:Name="CmbUserLanguage" Height="32">
+                                            <ComboBox x:Name="CmbUserLanguage" Height="38">
                                                 <ComboBoxItem Content="中文" IsSelected="True"/>
                                                 <ComboBoxItem Content="English"/>
                                                 <ComboBoxItem Content="日本語"/>
@@ -802,7 +805,9 @@
                                             ToolTip="例如：编程、阅读、旅行"
                                             AcceptsReturn="True"
                                             TextWrapping="Wrap"
-                                            Height="45"
+                                            Height="60"
+                                            VerticalContentAlignment="Top"
+                                            Padding="8"
                                             Margin="0,0,0,15"/>
 
                                     <!-- AI精准设置 -->
@@ -1440,7 +1445,7 @@
                              FontWeight="SemiBold"
                              FontSize="13"
                              Foreground="{DynamicResource TextBrush}"/>
-                        <Run Text=" v3.6.0" 
+                        <Run Text=" v3.7.0" 
                              FontSize="12"
                              Foreground="{DynamicResource TextSecondaryBrush}"/>
                     </TextBlock>

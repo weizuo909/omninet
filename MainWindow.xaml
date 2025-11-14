@@ -8,7 +8,7 @@
         xmlns:helpers="clr-namespace:AiCallPlatform.Helpers"
         xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
-        Title="OMNINET（万智天网） v3.6.0 ©WeiZuo" Height="750" Width="1200"
+        Title="OMNINET（万智天网） v3.7.0 ©WeiZuo" Height="750" Width="1200"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
         AllowsTransparency="True"
@@ -455,7 +455,7 @@
                                            FontWeight="Bold" 
                                   Foreground="{DynamicResource TextBrush}"
                                   VerticalAlignment="Center"/>
-                        <TextBlock Text="v3.6.0 ©WeiZuo" 
+                        <TextBlock Text="v3.7.0 ©WeiZuo" 
                                            FontSize="11" 
                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                   VerticalAlignment="Center"
@@ -1273,7 +1273,7 @@
 
                     <!-- 版权信息 -->
                     <TextBlock Grid.Row="4"
-                              Text="v3.6.0 ©WeiZuo"
+                              Text="v3.7.0 ©WeiZuo"
                               FontSize="11"
                               Foreground="{DynamicResource TextSecondaryBrush}"
                               HorizontalAlignment="Center"

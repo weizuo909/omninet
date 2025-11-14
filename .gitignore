@@ -3,10 +3,15 @@
 # ============================================
 
 # ========== 用户数据和私密信息 ==========
+# ⭐ 用户数据文件夹（包含聊天记录、API 密钥等）
+AppData/
+**/AppData/
+
 # 配置文件（包含 API Key）
 **/AppData.json
 **/appdata.json
 **/config.json
+data.json
 
 # 对话历史和缓存
 **/Conversations/
@@ -101,3 +106,27 @@ logs/
 *.bak
 *.backup
 *.old
+
+# ========== 临时文档和测试文件（不提交） ==========
+# 不提交临时创建的说明文档
+✅*.md
+🎯*.txt
+🎯*.md
+🧪*.*
+🔧*.ps1
+🚀*.ps1
+⚡*.txt
+📁*.md
+📢*.md
+🔑*.txt
+🌙*.txt
+*测试*.txt
+*测试*.html
+*清单*.txt
+备份_*/
+
+# 只保留以下文档
+!README.md
+!CHANGELOG.md
+!📖*.md
+!.ai-rules.md
