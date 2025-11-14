@@ -172,9 +172,38 @@ namespace AiCallPlatform
             {
                 if (_isWebViewInitialized && _viewModel?.Messages != null)
                 {
+                    // 同步主题到 WebView2
+                    await SyncThemeToWebView();
+                    
+                    // 重新同步消息
                     await SyncMessagesToWebView();
                 }
             }, System.Windows.Threading.DispatcherPriority.Render);
+        }
+        
+        /// <summary>
+        /// 同步主题到 WebView2
+        /// </summary>
+        private async System.Threading.Tasks.Task SyncThemeToWebView()
+        {
+            if (!_isWebViewInitialized) return;
+            
+            try
+            {
+                // 判断当前是否为暗色主题
+                bool isDark = _currentTheme == Helpers.ThemeMode.Dark || 
+                             (_currentTheme == Helpers.ThemeMode.Auto && Helpers.ThemeManager.IsSystemDarkMode());
+                
+                var theme = isDark ? "dark" : "light";
+                
+                await ChatView.CoreWebView2.ExecuteScriptAsync($"window.chatApi.setTheme('{theme}')");
+                
+                System.Diagnostics.Debug.WriteLine($"✅ WebView2 主题已切换到: {theme}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步主题到 WebView2 失败：{ex.Message}");
+            }
         }
         
         /// <summary>
@@ -3799,6 +3828,9 @@ namespace AiCallPlatform
 
             try
             {
+                // ⭐ 先同步主题
+                await SyncThemeToWebView();
+                
                 // 清空聊天记录
                 await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.clearChat()");
 
