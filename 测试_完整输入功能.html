@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebView2 输入功能测试 - 类似QQ</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: "Segoe UI", "Segoe UI Emoji", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            width: 600px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .demo-area {
+            padding: 20px;
+        }
+        
+        .feature-list {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .feature-list h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #333;
+        }
+        
+        .feature-list ul {
+            list-style: none;
+        }
+        
+        .feature-list li {
+            padding: 8px 0;
+            padding-left: 24px;
+            position: relative;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .feature-list li:before {
+            content: "✅";
+            position: absolute;
+            left: 0;
+        }
+        
+        /* 输入面板样式 */
+        #inputPanel {
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        #toolbar {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .tool-btn {
+            padding: 8px 16px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .tool-btn:hover {
+            background: #f0f4ff;
+            border-color: #667eea;
+        }
+        
+        .tool-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        
+        #imagePreview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px;
+            background: #fafafa;
+            min-height: 40px;
+        }
+        
+        #imagePreview:empty {
+            display: none;
+        }
+        
+        .preview-item {
+            position: relative;
+            width: 80px;
+            height: 80px;
+        }
+        
+        .preview-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+        
+        .preview-item .remove-btn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 20px;
+            height: 20px;
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #inputArea {
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            background: white;
+        }
+        
+        #input {
+            flex: 1;
+            min-height: 60px;
+            max-height: 150px;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            overflow-y: auto;
+            outline: none;
+            background: #fafafa;
+            line-height: 1.6;
+        }
+        
+        #input:focus {
+            border-color: #667eea;
+            background: white;
+        }
+        
+        #input:empty:before {
+            content: attr(placeholder);
+            color: #999;
+        }
+        
+        #input.drag-over {
+            border-color: #667eea;
+            background: #f0f4ff;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+        }
+        
+        #sendBtn {
+            padding: 0 24px;
+            height: 44px;
+            align-self: flex-end;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        
+        #sendBtn:hover {
+            opacity: 0.9;
+        }
+        
+        #emojiPanel {
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            max-height: 300px;
+        }
+        
+        #emojiPanel.hidden {
+            display: none;
+        }
+        
+        .emoji-tabs {
+            display: flex;
+            border-bottom: 1px solid #f0f0f0;
+            padding: 8px 12px;
+            gap: 4px;
+        }
+        
+        .emoji-tab {
+            padding: 8px 16px;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .emoji-tab:hover {
+            background: #f5f5f5;
+        }
+        
+        .emoji-tab.active {
+            background: #667eea;
+            color: white;
+        }
+        
+        .emoji-content {
+            padding: 12px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+            gap: 4px;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+        
+        .emoji-item {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            cursor: pointer;
+            border-radius: 6px;
+            background: transparent;
+            border: none;
+            transition: all 0.2s;
+        }
+        
+        .emoji-item:hover {
+            background: #f0f4ff;
+            transform: scale(1.2);
+        }
+        
+        .output {
+            margin-top: 20px;
+            padding: 16px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .output h3 {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #666;
+        }
+        
+        .output pre {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎉 WebView2 完整输入功能测试</h1>
+            <p>类似 QQ 的输入体验</p>
+        </div>
+        
+        <div class="demo-area">
+            <div class="feature-list">
+                <h3>✨ 功能清单</h3>
+                <ul>
+                    <li>内置彩色 Emoji 选择器（3个分类）</li>
+                    <li>图片上传按钮（支持多选）</li>
+                    <li>图片拖拽到输入框</li>
+                    <li>Ctrl+V 粘贴图片</li>
+                    <li>图片预览和删除</li>
+                    <li>Ctrl+Enter 快捷发送</li>
+                    <li>清空按钮</li>
+                </ul>
+            </div>
+            
+            <div id="inputPanel">
+                <div id="toolbar">
+                    <button id="emojiBtn" class="tool-btn" title="表情">😊</button>
+                    <button id="imageBtn" class="tool-btn" title="图片">📷</button>
+                    <button id="clearBtn" class="tool-btn" title="清空">🗑️</button>
+                </div>
+                
+                <div id="imagePreview"></div>
+                
+                <div id="inputArea">
+                    <div id="input" contenteditable="true" placeholder="输入消息... (Ctrl+Enter 发送)"></div>
+                    <button id="sendBtn">发送</button>
+                </div>
+                
+                <div id="emojiPanel" class="hidden">
+                    <div class="emoji-tabs">
+                        <button class="emoji-tab active" data-category="smileys">😊 表情</button>
+                        <button class="emoji-tab" data-category="gestures">👋 手势</button>
+                        <button class="emoji-tab" data-category="symbols">❤️ 符号</button>
+                    </div>
+                    <div class="emoji-content" id="emojiContent"></div>
+                </div>
+            </div>
+            
+            <div class="output">
+                <h3>📤 发送的数据（模拟）</h3>
+                <pre id="outputPre">等待发送...</pre>
+            </div>
+        </div>
+    </div>
+    
+    <input type="file" id="fileInput" accept="image/*" multiple style="display:none;">
+    
+    <script>
+        const inputEl = document.getElementById('input');
+        const sendBtn = document.getElementById('sendBtn');
+        const emojiBtn = document.getElementById('emojiBtn');
+        const emojiPanel = document.getElementById('emojiPanel');
+        const emojiContent = document.getElementById('emojiContent');
+        const imagePreviewEl = document.getElementById('imagePreview');
+        const imageBtn = document.getElementById('imageBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const fileInput = document.getElementById('fileInput');
+        const outputPre = document.getElementById('outputPre');
+        
+        let pendingImages = [];
+        
+        // Emoji 数据
+        const emojiData = {
+            smileys: ['😊', '😂', '🤣', '😍', '😘', '😋', '😜', '🤔', '😎', '🥰', '😇', '🙂', '🙃', '😉', '😌', '😔', '😴', '😪', '🤤', '😷', '🤒', '🤕', '🤢', '🤮', '🤧', '🥵', '🥶', '😵', '🤯', '🤠', '🥳', '😏', '😒', '😞', '😓', '😖', '😫', '😤', '😡', '😠', '🤬', '😈', '👿', '💀', '☠️', '💩', '🤡', '👹', '👺', '👻', '👽', '👾', '🤖'],
+            gestures: ['👋', '🤚', '🖐', '✋', '🖖', '👌', '🤏', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '👇', '☝️', '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '💪', '🦾', '🦿', '🦵', '🦶', '👂', '🦻', '👃', '🧠', '🦷', '🦴', '👀', '👁', '👅', '👄', '💋', '🩸'],
+            symbols: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟', '☮️', '✝️', '☪️', '🕉', '☸️', '✡️', '🔯', '🕎', '☯️', '☦️', '🛐', '⛎', '♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓', '⚡', '⭐', '🌟', '✨', '💫', '🔥', '💥', '💢', '💯', '🎯', '🎪', '🎭', '🎨', '🎬', '🎤', '🎧', '🎵', '🎶', '🎸', '🎹', '🎺', '🎻', '🎮', '🎰', '🎲', '🎳', '🎴', '♠️', '♥️', '♦️', '♣️']
+        };
+        
+        // Emoji 面板切换
+        emojiBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            emojiPanel.classList.toggle('hidden');
+            emojiBtn.classList.toggle('active');
+            
+            if (!emojiPanel.classList.contains('hidden')) {
+                loadEmojis('smileys');
+            }
+        });
+        
+        // Emoji 分类切换
+        document.querySelectorAll('.emoji-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.emoji-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                loadEmojis(tab.dataset.category);
+            });
+        });
+        
+        // 加载 Emoji
+        function loadEmojis(category) {
+            const emojis = emojiData[category] || [];
+            emojiContent.innerHTML = '';
+            
+            emojis.forEach(emoji => {
+                const btn = document.createElement('button');
+                btn.className = 'emoji-item';
+                btn.textContent = emoji;
+                btn.addEventListener('click', () => insertEmoji(emoji));
+                emojiContent.appendChild(btn);
+            });
+        }
+        
+        // 插入 Emoji
+        function insertEmoji(emoji) {
+            const selection = window.getSelection();
+            if (selection.rangeCount > 0 && inputEl.contains(selection.anchorNode)) {
+                const range = selection.getRangeAt(0);
+                range.deleteContents();
+                range.insertNode(document.createTextNode(emoji));
+                range.collapse(false);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            } else {
+                inputEl.innerText += emoji;
+            }
+            inputEl.focus();
+        }
+        
+        // 点击其他地方关闭 Emoji 面板
+        document.addEventListener('click', (e) => {
+            if (!emojiPanel.contains(e.target) && e.target !== emojiBtn) {
+                emojiPanel.classList.add('hidden');
+                emojiBtn.classList.remove('active');
+            }
+        });
+        
+        // 图片按钮
+        imageBtn.addEventListener('click', () => fileInput.click());
+        
+        // 文件选择
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(Array.from(e.target.files));
+            fileInput.value = '';
+        });
+        
+        // 处理文件
+        function handleFiles(files) {
+            const imageFiles = files.filter(f => f.type.startsWith('image/'));
+            
+            imageFiles.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const base64 = event.target.result.split(',')[1];
+                    addImagePreview(base64, file.name);
+                    pendingImages.push(base64);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        // 添加图片预览
+        function addImagePreview(base64, fileName) {
+            const previewItem = document.createElement('div');
+            previewItem.className = 'preview-item';
+            
+            const img = document.createElement('img');
+            img.src = 'data:image/png;base64,' + base64;
+            img.alt = fileName;
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-btn';
+            removeBtn.textContent = '×';
+            removeBtn.addEventListener('click', () => {
+                const index = pendingImages.indexOf(base64);
+                if (index > -1) pendingImages.splice(index, 1);
+                previewItem.remove();
+            });
+            
+            previewItem.appendChild(img);
+            previewItem.appendChild(removeBtn);
+            imagePreviewEl.appendChild(previewItem);
+        }
+        
+        // 清空按钮
+        clearBtn.addEventListener('click', () => {
+            inputEl.innerHTML = '';
+            imagePreviewEl.innerHTML = '';
+            pendingImages = [];
+            inputEl.focus();
+        });
+        
+        // 拖放支持
+        inputEl.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            inputEl.classList.add('drag-over');
+        });
+        
+        inputEl.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            inputEl.classList.remove('drag-over');
+        });
+        
+        inputEl.addEventListener('drop', (e) => {
+            e.preventDefault();
+            inputEl.classList.remove('drag-over');
+            handleFiles(Array.from(e.dataTransfer.files));
+        });
+        
+        // 粘贴支持
+        inputEl.addEventListener('paste', (e) => {
+            const items = Array.from(e.clipboardData.items);
+            const imageItems = items.filter(item => item.type.startsWith('image/'));
+            
+            if (imageItems.length > 0) {
+                e.preventDefault();
+                
+                imageItems.forEach(item => {
+                    const file = item.getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const base64 = event.target.result.split(',')[1];
+                        addImagePreview(base64, `paste_${Date.now()}.png`);
+                        pendingImages.push(base64);
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+        });
+        
+        // 发送消息
+        function sendMessage() {
+            const text = inputEl.innerText.trim();
+            if (!text && pendingImages.length === 0) {
+                alert('请输入内容或添加图片！');
+                return;
+            }
+            
+            const data = {
+                type: 'sendMessage',
+                text: text,
+                images: pendingImages.slice(0, 2),  // 只显示前2张的预览
+                imageCount: pendingImages.length
+            };
+            
+            outputPre.textContent = JSON.stringify(data, null, 2);
+            
+            // 清空
+            inputEl.innerHTML = '';
+            imagePreviewEl.innerHTML = '';
+            pendingImages = [];
+        }
+        
+        // 发送按钮
+        sendBtn.addEventListener('click', sendMessage);
+        
+        // Ctrl+Enter 发送
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
