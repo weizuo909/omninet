@@ -1452,7 +1452,6 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
-                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <!-- 顶部说明 -->
@@ -1469,7 +1468,7 @@
                                                   FontWeight="Bold"
                                                   Foreground="{DynamicResource TextBrush}"
                                                   Margin="0,0,0,10"/>
-                                        <TextBlock Text="统一管理所有数据的导入、导出、清理和查看。支持聊天记录、API配置、图片附件和激活信息。" 
+                                        <TextBlock Text="统一管理所有数据的导入、导出、清理和查看。支持一键备份所有数据，也可以单独管理聊天记录、API配置、全局配置、快捷短语、图片附件和激活信息。" 
                                                   FontSize="13"
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                   TextWrapping="Wrap"/>
@@ -1513,7 +1512,7 @@
                                             
                                             <!-- 说明信息 -->
                                             <TextBlock Grid.Row="1" 
-                                                      Text="一键导出/导入所有数据，包括：API配置、全局配置（系统提示词、用户信息）、快捷短语、聊天记录。自动打包为ZIP文件，含时间戳命名。" 
+                                                      Text="一键导出/导入所有数据，包括：API配置、全局配置（系统提示词、用户信息）、快捷短语、聊天记录、托盘设置（快捷键、主题、激活密钥）、图片附件。自动打包为ZIP文件，含时间戳命名。" 
                                                       FontSize="13"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"
@@ -1734,6 +1733,194 @@
                                             </UniformGrid>
                                         </Grid>
                                     </Border>
+
+                                    <!-- 🌐 全局配置模块 -->
+                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="10"
+                                           Padding="25"
+                                           Margin="0,0,0,20">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <!-- 模块标题 -->
+                                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="🌐" FontSize="24" Margin="0,0,15,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="全局配置" 
+                                                                  FontSize="18" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="Global Configuration" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="⚙️ " 
+                                                              FontSize="18"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock Text="配置" 
+                                                              FontSize="16"
+                                                              Foreground="#9C27B0"
+                                                              FontWeight="Bold"
+                                                              VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <!-- 说明信息 -->
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="包含系统提示词、用户个人信息等全局设置。导入时会完全覆盖现有配置，请谨慎操作。" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="18"
+                                                      Margin="0,0,0,20"/>
+                                            
+                                            <!-- 操作按钮 -->
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="4">
+                                                <Button Content="📤 导出"
+                                                       Click="ExportUserProfile_Click"
+                                                       ToolTip="导出全局配置到JSON文件"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"
+                                                       Margin="0,0,8,0"/>
+                                                <Button Content="📥 导入"
+                                                       Click="ImportUserProfile_Click"
+                                                       ToolTip="从JSON文件导入全局配置（覆盖模式）"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"
+                                                       Margin="0,0,8,0"/>
+                                                <Button Content="🔄 重置"
+                                                       Click="ResetUserProfile_Click"
+                                                       ToolTip="重置为默认配置"
+                                                       Style="{StaticResource DangerButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"
+                                                       Margin="0,0,8,0"/>
+                                                <Button Content="📂 打开"
+                                                       Click="OpenDataFolder_Click"
+                                                       ToolTip="打开数据文件所在文件夹"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- 💬 快捷短语模块 -->
+                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="10"
+                                           Padding="25"
+                                           Margin="0,0,0,20">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <!-- 模块标题 -->
+                                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="💬" FontSize="24" Margin="0,0,15,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="快捷短语" 
+                                                                  FontSize="18" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="Quick Phrases" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="📊 " 
+                                                              FontSize="14"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="TxtQuickPhraseCount"
+                                                              Text="0"
+                                                              FontSize="20"
+                                                              Foreground="#E91E63"
+                                                              FontWeight="Bold"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock Text=" 个短语" 
+                                                              FontSize="14"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="3,0,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <!-- 说明信息 -->
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="存储所有快捷短语和分类标签。导入时可选择覆盖或追加模式，避免数据丢失。" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="18"
+                                                      Margin="0,0,0,20"/>
+                                            
+                                            <!-- 操作按钮 -->
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="4">
+                                                <Button Content="📤 导出"
+                                                       Click="ExportQuickPhrases_Click"
+                                                       ToolTip="导出快捷短语到JSON文件"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"
+                                                       Margin="0,0,8,0"/>
+                                                <Button Content="📥 导入"
+                                                       Click="ImportQuickPhrases_Click"
+                                                       ToolTip="从JSON文件导入快捷短语（可选覆盖或追加）"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"
+                                                       Margin="0,0,8,0"/>
+                                                <Button Content="🗑️ 清理"
+                                                       Click="CleanQuickPhrases_Click"
+                                                       ToolTip="删除所有快捷短语"
+                                                       Style="{StaticResource DangerButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"
+                                                       Margin="0,0,8,0"/>
+                                                <Button Content="📂 打开"
+                                                       Click="OpenDataFolder_Click"
+                                                       ToolTip="打开数据文件所在文件夹"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="40"
+                                                       FontSize="13"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
                                     
                                     <!-- 🖼️ 图片附件模块 -->
                                     <Border Background="{DynamicResource SidebarBackgroundBrush}"
@@ -1927,64 +2114,6 @@
                                     </Border>
 
                                 </StackPanel>
-                                
-                                <!-- 底部警告提示 -->
-                                <Border Grid.Row="2" 
-                                       Background="#FFEBEE"
-                                       BorderBrush="#F44336"
-                                       BorderThickness="2"
-                                       CornerRadius="10"
-                                       Padding="25"
-                                       Margin="0,30,0,0">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        
-                                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
-                                            <TextBlock Text="⚠️" FontSize="24" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="重要提示" 
-                                                      FontSize="18" 
-                                                      FontWeight="Bold"
-                                                      Foreground="#C62828"
-                                                      VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        
-                                        <TextBlock Grid.Row="1"
-                                                  TextWrapping="Wrap"
-                                                  FontSize="13"
-                                                  Foreground="#C62828"
-                                                  LineHeight="22"
-                                                  Margin="0,0,0,20">
-                                            <Run Text="• 清理操作不可撤销，请谨慎操作！" FontWeight="SemiBold"/><LineBreak/>
-                                            <Run Text="• 建议定期使用"/><Run Text="【导出】" FontWeight="Bold"/><Run Text="功能备份重要数据。"/><LineBreak/>
-                                            <Run Text="• 导入操作："/><LineBreak/>
-                                            <Run Text="  - 聊天记录：追加模式（不覆盖现有记录）"/><LineBreak/>
-                                            <Run Text="  - API配置：可选覆盖或叠加"/><LineBreak/>
-                                            <Run Text="  - 登录激活：覆盖模式（替换现有激活信息）"/>
-                                        </TextBlock>
-                                        
-                                        <UniformGrid Grid.Row="2" Rows="1" Columns="2">
-                                            <Button Content="📤 导出所有数据"
-                                                   Click="ExportAllData_Click"
-                                                   ToolTip="导出所有数据到JSON文件（推荐定期备份）"
-                                                   Style="{StaticResource PrimaryButtonStyle}"
-                                                   Height="50"
-                                                   FontSize="14"
-                                                   FontWeight="Bold"
-                                                   Margin="0,0,10,0"/>
-                                            <Button Content="📥 导入所有数据"
-                                                   Click="ImportAllData_Click"
-                                                   ToolTip="从JSON文件导入完整数据（会覆盖现有数据）"
-                                                   Style="{StaticResource SecondaryButtonStyle}"
-                                                   Height="50"
-                                                   FontSize="14"
-                                                   FontWeight="Bold"/>
-                                        </UniformGrid>
-                                    </Grid>
-                                </Border>
                             </Grid>
                         </ScrollViewer>
                     </TabItem>

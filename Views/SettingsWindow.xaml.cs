@@ -1735,6 +1735,9 @@ namespace AiCallPlatform.Views
                 // API配置数量
                 TxtApiConfigCount.Text = _appData.ApiConfigs?.Count.ToString() ?? "0";
                 
+                // 快捷短语数量
+                TxtQuickPhraseCount.Text = _appData.QuickPhrases?.Count.ToString() ?? "0";
+                
                 // 图片附件统计
                 UpdateAttachmentStatistics();
                 
@@ -2481,6 +2484,404 @@ namespace AiCallPlatform.Views
             {
                 MessageBox.Show(
                     $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导出全局配置
+        /// </summary>
+        private void ExportUserProfile_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"UserProfile_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = JsonConvert.SerializeObject(_appData.UserProfile, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+
+                    MessageBox.Show(
+                        $"✅ 成功导出全局配置\n\n" +
+                        $"包含内容：\n" +
+                        $"• 系统提示词\n" +
+                        $"• 用户个人信息\n" +
+                        $"• 全局设置\n\n" +
+                        $"文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入全局配置
+        /// </summary>
+        private void ImportUserProfile_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "⚠️ 警告：导入全局配置会完全覆盖当前设置！\n\n" +
+                    "包括：\n" +
+                    "• 系统提示词\n" +
+                    "• 用户个人信息\n" +
+                    "• 全局设置\n\n" +
+                    "确定要继续吗？",
+                    "确认导入",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var userProfile = JsonConvert.DeserializeObject<UserProfile>(json);
+
+                    if (userProfile != null)
+                    {
+                        _appData.UserProfile = userProfile;
+                        
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+
+                        LoadUserProfile();
+
+                        MessageBox.Show(
+                            $"✅ 成功导入全局配置\n\n" +
+                            $"已恢复：\n" +
+                            $"• 系统提示词\n" +
+                            $"• 用户个人信息\n" +
+                            $"• 全局设置\n\n" +
+                            $"⚠️ 建议重启应用以确保所有设置生效",
+                            "导入成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            "文件中没有找到有效的配置数据",
+                            "导入失败",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning
+                        );
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 重置全局配置
+        /// </summary>
+        private void ResetUserProfile_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "⚠️ 警告：重置会将全局配置恢复为默认值！\n\n" +
+                    "将清空：\n" +
+                    "• 系统提示词\n" +
+                    "• 用户个人信息\n" +
+                    "• 自定义设置\n\n" +
+                    "确定要继续吗？",
+                    "确认重置",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    _appData.UserProfile = new UserProfile();
+                    
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+
+                    LoadUserProfile();
+
+                    MessageBox.Show(
+                        "✅ 全局配置已重置为默认值",
+                        "重置成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"重置失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导出快捷短语
+        /// </summary>
+        private void ExportQuickPhrases_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.QuickPhrases == null || _appData.QuickPhrases.Count == 0)
+                {
+                    MessageBox.Show(
+                        "没有可导出的快捷短语",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"QuickPhrases_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var phrasesData = new
+                    {
+                        QuickPhrases = _appData.QuickPhrases,
+                        QuickPhraseCategories = _appData.QuickPhraseCategories ?? new List<string> { "默认" }
+                    };
+                    
+                    var json = JsonConvert.SerializeObject(phrasesData, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+
+                    var categoryCount = _appData.QuickPhraseCategories?.Count ?? 1;
+                    MessageBox.Show(
+                        $"✅ 成功导出快捷短语\n\n" +
+                        $"数量：{_appData.QuickPhrases.Count} 个短语\n" +
+                        $"分类：{categoryCount} 个分类\n\n" +
+                        $"文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入快捷短语
+        /// </summary>
+        private void ImportQuickPhrases_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "选择导入模式：\n\n" +
+                    "【是】覆盖模式：删除现有快捷短语，导入新的\n" +
+                    "【否】追加模式：保留现有快捷短语，添加新的\n" +
+                    "【取消】取消导入",
+                    "选择导入模式",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question
+                );
+
+                if (result == MessageBoxResult.Cancel)
+                    return;
+
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var phrasesData = JsonConvert.DeserializeObject<dynamic>(json);
+
+                    if (phrasesData != null)
+                    {
+                        var phrases = JsonConvert.DeserializeObject<List<QuickPhrase>>(
+                            phrasesData.QuickPhrases?.ToString() ?? "[]");
+                        var categories = JsonConvert.DeserializeObject<List<string>>(
+                            phrasesData.QuickPhraseCategories?.ToString() ?? "[\"默认\"]");
+
+                        if (phrases != null && phrases.Count > 0)
+                        {
+                            int originalCount = _appData.QuickPhrases?.Count ?? 0;
+
+                            if (result == MessageBoxResult.Yes)
+                            {
+                                // 覆盖模式
+                                _appData.QuickPhrases.Clear();
+                                _appData.QuickPhraseCategories = categories ?? new List<string> { "默认" };
+                            }
+                            else
+                            {
+                                // 追加模式：合并分类
+                                if (categories != null && categories.Count > 0)
+                                {
+                                    foreach (var cat in categories)
+                                    {
+                                        if (!_appData.QuickPhraseCategories.Contains(cat))
+                                            _appData.QuickPhraseCategories.Add(cat);
+                                    }
+                                }
+                            }
+
+                            foreach (var phrase in phrases)
+                                _appData.QuickPhrases.Add(phrase);
+
+                            var dataService = new Services.DataService();
+                            dataService.SaveData(_appData);
+
+                            LoadQuickPhrases();
+                            LoadCategories();
+                            LoadDataManagementStats();
+
+                            // 刷新聊天界面的快捷短语
+                            var mainWindow = Application.Current.MainWindow as MainWindow;
+                            mainWindow?.RefreshQuickPhrasesInChat();
+
+                            string mode = result == MessageBoxResult.Yes ? "覆盖" : "追加";
+                            MessageBox.Show(
+                                $"✅ 成功以【{mode}模式】导入快捷短语\n\n" +
+                                $"导入前：{originalCount} 个短语\n" +
+                                $"导入后：{_appData.QuickPhrases.Count} 个短语\n" +
+                                $"分类数：{_appData.QuickPhraseCategories.Count} 个",
+                                "导入成功",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Information
+                            );
+                        }
+                        else
+                        {
+                            MessageBox.Show(
+                                "文件中没有找到有效的快捷短语数据",
+                                "导入失败",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Warning
+                            );
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 清理快捷短语
+        /// </summary>
+        private void CleanQuickPhrases_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.QuickPhrases == null || _appData.QuickPhrases.Count == 0)
+                {
+                    MessageBox.Show(
+                        "没有可清理的快捷短语",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                    return;
+                }
+
+                var result = MessageBox.Show(
+                    $"⚠️ 确定要删除所有快捷短语吗？\n\n" +
+                    $"将删除 {_appData.QuickPhrases.Count} 个短语和所有分类\n\n" +
+                    $"此操作不可撤销！",
+                    "确认删除",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    int count = _appData.QuickPhrases.Count;
+                    _appData.QuickPhrases.Clear();
+                    _appData.QuickPhraseCategories = new List<string> { "默认" };
+
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+
+                    LoadQuickPhrases();
+                    LoadCategories();
+                    LoadDataManagementStats();
+
+                    // 刷新聊天界面的快捷短语
+                    var mainWindow = Application.Current.MainWindow as MainWindow;
+                    mainWindow?.RefreshQuickPhrasesInChat();
+
+                    MessageBox.Show(
+                        $"✅ 已删除 {count} 个快捷短语\n\n" +
+                        $"分类已重置为默认分类",
+                        "清理成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清理失败：\n{ex.Message}",
                     "错误",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error
