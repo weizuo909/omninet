@@ -339,38 +339,74 @@ namespace AiCallPlatform.ViewModels
             {
                 _appData = _dataService.LoadData();
 
-                RefreshApiConfigs();
-
-                Groups.Clear();
-                foreach (var group in _appData.Groups)
-                {
-                    Groups.Add(group);
-                }
-
-                // 如果没有分组，创建默认分组
-                if (Groups.Count == 0)
-                {
-                    var defaultGroup = new ConversationGroup { Name = "默认分组" };
-                    Groups.Add(defaultGroup);
-                    _appData.Groups.Add(defaultGroup);
-                }
-
-                SelectedGroup = Groups.FirstOrDefault();
-
-                // 加载默认API配置
-                CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
-                    ?? _appData.ApiConfigs.FirstOrDefault();
-                
-                // 初始化汇率服务
-                InitializeExchangeRate();
-                
-                // 🔥 修复：加载数据后重新计算当前分组总费用
-                CalculateCurrentGroupTotalCost();
+                InitializeFromAppData();
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"加载数据失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+        
+        /// <summary>
+        /// 使用预加载的数据初始化
+        /// </summary>
+        public void LoadDataFromPreloaded(AppData preloadedData)
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("🚀 使用预加载数据初始化 ViewModel...");
+                
+                if (preloadedData != null)
+                {
+                    _appData = preloadedData;
+                    InitializeFromAppData();
+                    System.Diagnostics.Debug.WriteLine("✅ ViewModel 初始化完成（使用预加载数据）");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("⚠️ 预加载数据为空，使用默认加载方式");
+                    LoadData();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 使用预加载数据初始化失败: {ex.Message}");
+                MessageBox.Show($"初始化失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        
+        /// <summary>
+        /// 从 AppData 初始化 ViewModel（提取公共逻辑）
+        /// </summary>
+        private void InitializeFromAppData()
+        {
+            RefreshApiConfigs();
+
+            Groups.Clear();
+            foreach (var group in _appData.Groups)
+            {
+                Groups.Add(group);
+            }
+
+            // 如果没有分组，创建默认分组
+            if (Groups.Count == 0)
+            {
+                var defaultGroup = new ConversationGroup { Name = "默认分组" };
+                Groups.Add(defaultGroup);
+                _appData.Groups.Add(defaultGroup);
+            }
+
+            SelectedGroup = Groups.FirstOrDefault();
+
+            // 加载默认API配置
+            CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
+                ?? _appData.ApiConfigs.FirstOrDefault();
+            
+            // 初始化汇率服务
+            InitializeExchangeRate();
+            
+            // 🔥 修复：加载数据后重新计算当前分组总费用
+            CalculateCurrentGroupTotalCost();
         }
 
         /// <summary>
@@ -1134,10 +1170,32 @@ namespace AiCallPlatform.ViewModels
         }
 
         /// <summary>
-        /// 刷新对话列表
+        /// 刷新对话列表和分组列表（用于导入/清理后的实时更新）
         /// </summary>
         public void RefreshConversations()
         {
+            // ⭐ 1. 先刷新分组列表
+            Groups.Clear();
+            foreach (var group in _appData.Groups)
+            {
+                Groups.Add(group);
+            }
+            
+            // 如果没有分组，创建默认分组
+            if (Groups.Count == 0)
+            {
+                var defaultGroup = new ConversationGroup { Name = "默认分组" };
+                Groups.Add(defaultGroup);
+                _appData.Groups.Add(defaultGroup);
+            }
+            
+            // ⭐ 2. 如果当前选中的分组不存在了，选择第一个分组
+            if (SelectedGroup == null || !Groups.Any(g => g.Id == SelectedGroup.Id))
+            {
+                SelectedGroup = Groups.FirstOrDefault();
+            }
+            
+            // ⭐ 3. 刷新对话列表
             if (SelectedGroup == null) return;
 
             var conversations = _appData.Conversations
@@ -1240,7 +1298,10 @@ namespace AiCallPlatform.ViewModels
             Conversations.Remove(conversation);
         }
 
-        private void RefreshApiConfigs()
+        /// <summary>
+        /// 刷新API配置列表（用于导入后的实时更新）
+        /// </summary>
+        public void RefreshApiConfigs()
         {
             ApiConfigs.Clear();
             if (_appData?.ApiConfigs == null)
@@ -1251,6 +1312,12 @@ namespace AiCallPlatform.ViewModels
             foreach (var config in _appData.ApiConfigs)
             {
                 ApiConfigs.Add(config);
+            }
+            
+            // 如果当前选中的API配置不存在了，选择第一个或默认配置
+            if (CurrentApiConfig == null || !ApiConfigs.Any(c => c.Id == CurrentApiConfig.Id))
+            {
+                CurrentApiConfig = ApiConfigs.FirstOrDefault(c => c.IsDefault) ?? ApiConfigs.FirstOrDefault();
             }
         }
 

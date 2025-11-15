@@ -32,9 +32,9 @@ namespace AiCallPlatform
                 try
                 {
                     var welcomeScreen = new WelcomeScreen();
-                    System.Diagnostics.Debug.WriteLine("✓ 欢迎界面已创建，准备显示");
+                    System.Diagnostics.Debug.WriteLine("✓ 欢迎界面已创建，准备显示（异步预加载数据中...）");
                     
-                    // ⭐ 显示欢迎界面（模态对话框）
+                    // ⭐ 显示欢迎界面（模态对话框，期间会异步加载数据）
                     var result = welcomeScreen.ShowDialog();
                     
                     System.Diagnostics.Debug.WriteLine($"✓ 欢迎界面已关闭，结果: {result}");
@@ -47,13 +47,22 @@ namespace AiCallPlatform
                         return;
                     }
                     
-                    System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
+                    // ⭐⭐⭐ 使用预加载的数据初始化主窗口（提升启动速度）
+                    if (welcomeScreen.PreloadedData != null)
+                    {
+                        System.Diagnostics.Debug.WriteLine("🚀 使用欢迎界面预加载的数据初始化主窗口...");
+                        mainWindow.SetPreloadedData(welcomeScreen.PreloadedData);
+                        System.Diagnostics.Debug.WriteLine("✅ 主窗口已使用预加载数据初始化（节省启动时间）");
+                    }
+                    else
+                    {
+                        // 如果预加载失败，使用传统方式加载数据
+                        System.Diagnostics.Debug.WriteLine("⚠️ 预加载数据为空，使用传统方式重新加载数据...");
+                        mainWindow.ReloadData();
+                        System.Diagnostics.Debug.WriteLine("✅ 主窗口数据已重新加载");
+                    }
                     
-                    // ⭐⭐⭐ 关键修复：WelcomeScreen 关闭后，重新加载主窗口数据
-                    // 因为用户可能在 WelcomeScreen 中激活了程序，保存了新的激活状态
-                    System.Diagnostics.Debug.WriteLine("🔄 重新加载主窗口数据，以获取最新的激活状态...");
-                    mainWindow.ReloadData();
-                    System.Diagnostics.Debug.WriteLine("✅ 主窗口数据已重新加载");
+                    System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
                 }
                 catch (Exception ex)
                 {

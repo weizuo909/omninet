@@ -1120,6 +1120,9 @@ namespace AiCallPlatform.Views
                             MessageBox.Show("图片已删除！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
                         }
                         
+                        // ⭐⭐ 强制同步刷新图片统计（更新数据管理中的统计信息）
+                        UpdateAttachmentStatistics(true);
+                        
                         // 重新加载图片库
                         LoadImageGallery();
                     }
@@ -1198,6 +1201,9 @@ namespace AiCallPlatform.Views
                         }
                     }
 
+                    // ⭐⭐ 强制同步刷新图片统计（更新数据管理中的统计信息）
+                    UpdateAttachmentStatistics(true);
+                    
                     LoadImageGallery();
                     
                     string resultMessage = $"清理完成！已删除 {deletedCount} 张未使用的图片。";
@@ -1755,11 +1761,20 @@ namespace AiCallPlatform.Views
         }
         
         /// <summary>
-        /// 更新图片附件统计
+        /// 更新图片附件统计（异步）
         /// </summary>
         private void UpdateAttachmentStatistics()
         {
-            Task.Run(() =>
+            UpdateAttachmentStatistics(false);
+        }
+        
+        /// <summary>
+        /// 更新图片附件统计
+        /// </summary>
+        /// <param name="synchronous">是否同步执行（默认异步）</param>
+        private void UpdateAttachmentStatistics(bool synchronous)
+        {
+            Action updateAction = () =>
             {
                 try
                 {
@@ -1780,13 +1795,25 @@ namespace AiCallPlatform.Views
                     {
                         TxtAttachmentCount.Text = imageCount.ToString();
                         TxtAttachmentSize.Text = $"({FormatFileSize(imageSize)})";
+                        System.Diagnostics.Debug.WriteLine($"✅ 图片统计已更新: {imageCount} 张, {FormatFileSize(imageSize)}");
                     });
                 }
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"更新图片统计失败：{ex.Message}");
                 }
-            });
+            };
+            
+            if (synchronous)
+            {
+                // 同步执行（立即刷新）
+                updateAction();
+            }
+            else
+            {
+                // 异步执行（后台刷新）
+                Task.Run(updateAction);
+            }
         }
 
         /// <summary>
@@ -1878,7 +1905,8 @@ namespace AiCallPlatform.Views
                             };
                             var conversationsJson = JsonConvert.SerializeObject(conversationsData, Formatting.Indented);
                             File.WriteAllText(Path.Combine(tempDir, "conversations.json"), conversationsJson);
-                            exportSummary.AppendLine($"✓ 聊天记录：{_appData.Conversations.Count} 个对话");
+                            var groupsCount = _appData.Groups?.Count ?? 0;
+                            exportSummary.AppendLine($"✓ 聊天记录：{_appData.Conversations.Count} 个对话, {groupsCount} 个分组");
                             exportedCount++;
                         }
 
@@ -1892,7 +1920,50 @@ namespace AiCallPlatform.Views
                             exportedCount++;
                         }
 
-                        // 6. 导出图片附件
+                        // 6. 导出界面布局（先读取当前实时状态）
+                        // ⭐ 从主窗口读取当前实时状态
+                        var mainWindow = Application.Current.MainWindow as MainWindow;
+                        if (mainWindow != null)
+                        {
+                            var currentLayout = GetCurrentUiLayoutFromMainWindow(mainWindow);
+                            if (currentLayout != null)
+                            {
+                                _appData.UiLayout = currentLayout;
+                                
+                                // ⭐⭐ 关键：立即保存到 data.json（确保本地配置文件也是最新的）
+                                try
+                                {
+                                    var layoutDataService = new Services.DataService();
+                                    layoutDataService.SaveData(_appData);
+                                    System.Diagnostics.Debug.WriteLine("✅ 一键导出：已保存最新界面布局到 data.json");
+                                }
+                                catch (Exception saveEx)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"⚠️ 保存界面布局失败: {saveEx.Message}");
+                                }
+                                
+                                System.Diagnostics.Debug.WriteLine("✅ 一键导出：已读取最新界面布局状态");
+                            }
+                        }
+                        
+                        if (_appData.UiLayout != null)
+                        {
+                            var layoutJson = JsonConvert.SerializeObject(_appData.UiLayout, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "ui_layout.json"), layoutJson);
+                            
+                            string themeText = _appData.UiLayout.ThemeMode switch
+                            {
+                                0 => "明亮",
+                                1 => "暗夜",
+                                2 => "跟随系统",
+                                _ => "未知"
+                            };
+                            
+                            exportSummary.AppendLine($"✓ 界面布局：窗口 {_appData.UiLayout.WindowWidth:F0}x{_appData.UiLayout.WindowHeight:F0}, 侧边栏 {_appData.UiLayout.SidebarWidth:F0}, 主题 {themeText}");
+                            exportedCount++;
+                        }
+
+                        // 7. 导出图片附件
                         var dataService = new Services.DataService();
                         var attachmentFolder = dataService.GetAttachmentFolder();
                         if (Directory.Exists(attachmentFolder))
@@ -1921,7 +1992,7 @@ namespace AiCallPlatform.Views
                             }
                         }
 
-                        // 7. 创建说明文件
+                        // 8. 创建说明文件
                         var readmeContent = "AIPT 完整数据备份\n" +
                             "====================\n\n" +
                             $"备份时间：{DateTime.Now:yyyy年MM月dd日 HH:mm:ss}\n\n" +
@@ -1937,7 +2008,9 @@ namespace AiCallPlatform.Views
                             "   包含所有对话历史和分组\n\n" +
                             "5. tray_settings.json - 托盘设置\n" +
                             "   包含快捷键、主题、激活密钥\n\n" +
-                            "6. Attachments/ - 图片附件文件夹\n" +
+                            "6. ui_layout.json - 界面布局\n" +
+                            "   包含窗口大小、位置、侧边栏宽度\n\n" +
+                            "7. Attachments/ - 图片附件文件夹\n" +
                             "   包含所有聊天中上传的图片\n\n" +
                             "📥 导入方法：\n" +
                             "━━━━━━━━━━━━━━━━━━━━\n" +
@@ -2015,6 +2088,7 @@ namespace AiCallPlatform.Views
                     "• 快捷短语和分类\n" +
                     "• 聊天记录和分组\n" +
                     "• 托盘设置（快捷键、主题、激活密钥）\n" +
+                    "• 界面布局（窗口大小位置、侧边栏宽度）\n" +
                     "• 图片附件\n\n" +
                     "⚠️ 强烈建议在导入前先导出当前数据作为备份！\n\n" +
                     "确定要继续吗？",
@@ -2126,7 +2200,8 @@ namespace AiCallPlatform.Views
                                             _appData.Groups.Add(group);
                                     }
                                     
-                                    importSummary.AppendLine($"✓ 聊天记录：{conversations.Count} 个对话");
+                                    var groupsCount = groups?.Count ?? 0;
+                                    importSummary.AppendLine($"✓ 聊天记录：{conversations.Count} 个对话, {groupsCount} 个分组");
                                     importedCount++;
                                 }
                             }
@@ -2147,7 +2222,40 @@ namespace AiCallPlatform.Views
                             }
                         }
 
-                        // 6. 导入图片附件
+                        // 6. 导入界面布局
+                        var layoutFile = Path.Combine(tempDir, "ui_layout.json");
+                        if (File.Exists(layoutFile))
+                        {
+                            var json = File.ReadAllText(layoutFile);
+                            var uiLayout = JsonConvert.DeserializeObject<Models.UiLayoutSettings>(json);
+                            if (uiLayout != null)
+                            {
+                                _appData.UiLayout = uiLayout;
+                                
+                                // ⭐⭐ 关键：同步主题模式到 TraySettings（确保一致性）
+                                if (_appData.TraySettings != null)
+                                {
+                                    _appData.TraySettings.ThemeMode = uiLayout.ThemeMode;
+                                    System.Diagnostics.Debug.WriteLine($"🔄 一键导入：已同步主题模式 {uiLayout.ThemeMode}");
+                                }
+                                
+                                // ⭐ 实时应用界面布局（包括主题）
+                                ApplyUiLayoutToMainWindow(uiLayout);
+                                
+                                string themeText = uiLayout.ThemeMode switch
+                                {
+                                    0 => "明亮",
+                                    1 => "暗夜",
+                                    2 => "跟随系统",
+                                    _ => "未知"
+                                };
+                                
+                                importSummary.AppendLine($"✓ 界面布局：窗口 {uiLayout.WindowWidth:F0}x{uiLayout.WindowHeight:F0}, 侧边栏 {uiLayout.SidebarWidth:F0}, 主题 {themeText}");
+                                importedCount++;
+                            }
+                        }
+
+                        // 7. 导入图片附件
                         var dataService = new Services.DataService();
                         var attachmentSourceDir = Path.Combine(tempDir, "Attachments");
                         if (Directory.Exists(attachmentSourceDir))
@@ -2198,13 +2306,39 @@ namespace AiCallPlatform.Views
                         // 保存数据
                         dataService.SaveData(_appData);
 
-                        // 刷新界面统计
+                        // 刷新设置窗口的界面统计
                         LoadUserProfile();
                         LoadQuickPhrases();
                         LoadDataManagementStats();
+                        
+                        // ⭐⭐ 强制同步刷新图片统计（确保导入的图片立即显示）
+                        UpdateAttachmentStatistics(true);
+                        
+                        // ⭐⭐ 刷新图片库（显示导入的图片）
+                        LoadImageGallery();
 
-                        importSummary.AppendLine($"\n✅ 数据已保存！");
-                        importSummary.AppendLine($"\n⚠️ 建议重启应用以确保所有数据正确加载。");
+                        // ⭐⭐⭐ 实时刷新主窗口（所有数据）
+                        var mainWindow = Application.Current.MainWindow as MainWindow;
+                        if (mainWindow != null)
+                        {
+                            mainWindow.Dispatcher.Invoke(() =>
+                            {
+                                if (mainWindow.DataContext is ViewModels.MainViewModel viewModel)
+                                {
+                                    // 刷新对话列表和分组列表
+                                    viewModel.RefreshConversations();
+                                    
+                                    // 刷新API配置列表
+                                    viewModel.RefreshApiConfigs();
+                                }
+                            });
+                            
+                            // 刷新快捷短语
+                            mainWindow.RefreshQuickPhrasesInChat();
+                        }
+
+                        importSummary.AppendLine($"\n✅ 数据已保存并实时刷新！");
+                        importSummary.AppendLine($"\n✅ 所有界面已实时更新，无需重启应用！");
 
                         MessageBox.Show(
                             importSummary.ToString(),
@@ -2249,11 +2383,23 @@ namespace AiCallPlatform.Views
                 if (dialog.ShowDialog() == true)
                 {
                     var conversations = _appData.Conversations ?? new List<Conversation>();
-                    var json = JsonConvert.SerializeObject(conversations, Formatting.Indented);
+                    var groups = _appData.Groups ?? new List<ConversationGroup>();
+                    
+                    // ⭐ 同时导出对话和分组信息
+                    var exportData = new
+                    {
+                        Conversations = conversations,
+                        Groups = groups
+                    };
+                    
+                    var json = JsonConvert.SerializeObject(exportData, Formatting.Indented);
                     File.WriteAllText(dialog.FileName, json);
 
                     MessageBox.Show(
-                        $"✅ 成功导出 {conversations.Count} 个对话\n\n文件位置：\n{dialog.FileName}",
+                        $"✅ 成功导出聊天记录！\n\n" +
+                        $"• 对话数量：{conversations.Count} 个\n" +
+                        $"• 分组数量：{groups.Count} 个\n\n" +
+                        $"文件位置：\n{dialog.FileName}",
                         "导出成功",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information
@@ -2272,7 +2418,7 @@ namespace AiCallPlatform.Views
         }
 
         /// <summary>
-        /// 导入聊天记录
+        /// 导入聊天记录（包含分组信息）
         /// </summary>
         private void ImportConversations_Click(object sender, RoutedEventArgs e)
         {
@@ -2287,64 +2433,36 @@ namespace AiCallPlatform.Views
                 if (dialog.ShowDialog() == true)
                 {
                     var json = File.ReadAllText(dialog.FileName);
-                    var conversations = JsonConvert.DeserializeObject<List<Conversation>>(json);
-
-                    if (conversations != null && conversations.Count > 0)
+                    
+                    // ⭐ 尝试解析新格式（包含分组）或旧格式（仅对话）
+                    List<Conversation> conversations = null;
+                    List<ConversationGroup> groups = null;
+                    
+                    try
                     {
-                        var result = MessageBox.Show(
-                            $"确定要导入 {conversations.Count} 个对话吗？\n\n" +
-                            "⚠️ 这将添加到现有对话中（不会覆盖）",
-                            "确认导入",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question
-                        );
-
-                        if (result == MessageBoxResult.Yes)
+                        // 尝试新格式（包含Conversations和Groups）
+                        var importData = JsonConvert.DeserializeObject<dynamic>(json);
+                        if (importData.Conversations != null)
                         {
-                            // ⭐ 检查并处理分组ID：如果对话的分组不存在，分配到默认分组
-                            var defaultGroup = _appData.Groups.FirstOrDefault();
-                            if (defaultGroup == null)
+                            conversations = JsonConvert.DeserializeObject<List<Conversation>>(importData.Conversations.ToString());
+                            if (importData.Groups != null)
                             {
-                                // 如果没有分组，创建一个默认分组
-                                defaultGroup = new ConversationGroup { Name = "默认分组" };
-                                _appData.Groups.Add(defaultGroup);
+                                groups = JsonConvert.DeserializeObject<List<ConversationGroup>>(importData.Groups.ToString());
                             }
-                            
-                            int assignedToDefault = 0;
-                            foreach (var conv in conversations)
-                            {
-                                // 检查对话的分组是否存在
-                                bool groupExists = _appData.Groups.Any(g => g.Id == conv.GroupId);
-                                if (!groupExists)
-                                {
-                                    // 分组不存在，分配到默认分组
-                                    conv.GroupId = defaultGroup.Id;
-                                    assignedToDefault++;
-                                }
-                                
-                                _appData.Conversations.Add(conv);
-                            }
-
-                            var dataService = new Services.DataService();
-                            dataService.SaveData(_appData);
-                            TxtConversationCount.Text = _appData.Conversations.Count.ToString();
-
-                            string message = $"✅ 成功导入 {conversations.Count} 个对话";
-                            if (assignedToDefault > 0)
-                            {
-                                message += $"\n\n其中 {assignedToDefault} 个对话的原分组不存在，已分配到默认分组。";
-                            }
-                            message += "\n\n对话已添加，关闭设置窗口后将自动刷新。";
-                            
-                            MessageBox.Show(
-                                message,
-                                "导入成功",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Information
-                            );
+                        }
+                        else
+                        {
+                            // 旧格式（仅对话列表）
+                            conversations = JsonConvert.DeserializeObject<List<Conversation>>(json);
                         }
                     }
-                    else
+                    catch
+                    {
+                        // 如果解析失败，尝试作为旧格式
+                        conversations = JsonConvert.DeserializeObject<List<Conversation>>(json);
+                    }
+
+                    if (conversations == null || conversations.Count == 0)
                     {
                         MessageBox.Show(
                             "文件中没有找到有效的对话数据",
@@ -2352,13 +2470,139 @@ namespace AiCallPlatform.Views
                             MessageBoxButton.OK,
                             MessageBoxImage.Warning
                         );
+                        return;
                     }
+
+                    // 显示导入预览
+                    var previewMessage = $"检测到以下内容：\n\n" +
+                                       $"• 对话数量：{conversations.Count} 个\n" +
+                                       $"• 分组数量：{groups?.Count ?? 0} 个\n\n";
+                    
+                    if (groups != null && groups.Count > 0)
+                    {
+                        previewMessage += "分组列表：\n";
+                        foreach (var g in groups)
+                        {
+                            previewMessage += $"  - {g.Name}\n";
+                        }
+                        previewMessage += "\n";
+                    }
+                    
+                    previewMessage += "⚠️ 对话将添加到现有数据中（不会覆盖）\n\n确定要导入吗？";
+
+                    var result = MessageBox.Show(
+                        previewMessage,
+                        "确认导入",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question
+                    );
+
+                    if (result != MessageBoxResult.Yes)
+                        return;
+
+                    // ⭐ 处理分组导入
+                    var groupIdMapping = new Dictionary<string, string>(); // 旧ID -> 新ID映射
+                    int newGroupCount = 0;
+                    int mergedGroupCount = 0;
+                    
+                    if (groups != null && groups.Count > 0)
+                    {
+                        foreach (var importGroup in groups)
+                        {
+                            // 检查是否存在同名分组
+                            var existingGroup = _appData.Groups.FirstOrDefault(g => g.Name == importGroup.Name);
+                            
+                            if (existingGroup != null)
+                            {
+                                // 同名分组存在，将对话合并到现有分组
+                                groupIdMapping[importGroup.Id] = existingGroup.Id;
+                                mergedGroupCount++;
+                            }
+                            else
+                            {
+                                // 分组不存在，创建新分组
+                                var newGroup = new ConversationGroup 
+                                { 
+                                    Name = importGroup.Name,
+                                    Id = Guid.NewGuid().ToString() 
+                                };
+                                _appData.Groups.Add(newGroup);
+                                groupIdMapping[importGroup.Id] = newGroup.Id;
+                                newGroupCount++;
+                            }
+                        }
+                    }
+
+                    // ⭐ 处理对话导入
+                    var defaultGroup = _appData.Groups.FirstOrDefault();
+                    if (defaultGroup == null)
+                    {
+                        defaultGroup = new ConversationGroup { Name = "默认分组" };
+                        _appData.Groups.Add(defaultGroup);
+                    }
+                    
+                    int assignedToDefault = 0;
+                    foreach (var conv in conversations)
+                    {
+                        // 更新对话的分组ID
+                        if (groupIdMapping.ContainsKey(conv.GroupId))
+                        {
+                            conv.GroupId = groupIdMapping[conv.GroupId];
+                        }
+                        else
+                        {
+                            // 原分组不存在且未导入，分配到默认分组
+                            conv.GroupId = defaultGroup.Id;
+                            assignedToDefault++;
+                        }
+                        
+                        _appData.Conversations.Add(conv);
+                    }
+
+                    // 保存数据
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+                    
+                    // 更新统计
+                    TxtConversationCount.Text = _appData.Conversations.Count.ToString();
+
+                    // ⭐ 实时刷新主窗口
+                    var mainWindow = Application.Current.MainWindow as MainWindow;
+                    if (mainWindow != null)
+                    {
+                        mainWindow.Dispatcher.Invoke(() =>
+                        {
+                            // 刷新对话列表和分组
+                            if (mainWindow.DataContext is ViewModels.MainViewModel viewModel)
+                            {
+                                viewModel.RefreshConversations();
+                            }
+                        });
+                    }
+
+                    // 显示导入结果
+                    var summary = new System.Text.StringBuilder("✅ 导入成功！\n\n");
+                    summary.AppendLine($"• 对话：导入 {conversations.Count} 个");
+                    if (newGroupCount > 0)
+                        summary.AppendLine($"• 分组：新建 {newGroupCount} 个");
+                    if (mergedGroupCount > 0)
+                        summary.AppendLine($"• 分组：合并到现有 {mergedGroupCount} 个");
+                    if (assignedToDefault > 0)
+                        summary.AppendLine($"• {assignedToDefault} 个对话已分配到默认分组");
+                    summary.AppendLine("\n✅ 主页面已实时刷新！");
+                    
+                    MessageBox.Show(
+                        summary.ToString(),
+                        "导入成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
                 }
             }
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"导入失败：\n{ex.Message}",
+                    $"导入失败：\n{ex.Message}\n\n{ex.StackTrace}",
                     "错误",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error
@@ -2997,13 +3241,17 @@ namespace AiCallPlatform.Views
                         }
                     }
 
-                    // 更新统计
-                    UpdateAttachmentStatistics();
+                    // ⭐⭐ 强制同步刷新图片统计（确保导入的图片立即显示）
+                    UpdateAttachmentStatistics(true);
+                    
+                    // ⭐⭐ 刷新图片库（显示导入的图片）
+                    LoadImageGallery();
 
-                    var files = Directory.GetFiles(attachmentPath);
+                    var files = Directory.GetFiles(attachmentPath, "*.*", SearchOption.AllDirectories);
                     MessageBox.Show(
                         $"✅ 成功导入图片附件\n\n" +
-                        $"当前图片总数：{files.Length} 张",
+                        $"当前图片总数：{files.Length} 张\n\n" +
+                        $"✅ 图片库已实时更新，无需重新进入设置！",
                         "导入成功",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information
@@ -3211,22 +3459,27 @@ namespace AiCallPlatform.Views
         #endregion
 
         /// <summary>
-        /// 清理聊天记录（保留用于清理按钮）
+        /// 清理聊天记录（包括分组）
         /// </summary>
         private void CleanConversations_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                int count = _appData.Conversations?.Count ?? 0;
-                if (count == 0)
+                int convCount = _appData.Conversations?.Count ?? 0;
+                int groupCount = _appData.Groups?.Count ?? 0;
+                
+                if (convCount == 0 && groupCount == 0)
                 {
-                    MessageBox.Show("没有可清理的聊天记录", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("没有可清理的聊天记录和分组", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
                 var result = MessageBox.Show(
-                    $"⚠️ 确定要删除所有聊天记录吗？\n\n" +
-                    $"将删除 {count} 个对话，此操作不可撤销！",
+                    $"⚠️ 确定要删除所有聊天记录和分组吗？\n\n" +
+                    $"将删除：\n" +
+                    $"• {convCount} 个对话\n" +
+                    $"• {groupCount} 个分组\n\n" +
+                    $"此操作不可撤销！",
                     "确认清理",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning
@@ -3234,7 +3487,10 @@ namespace AiCallPlatform.Views
 
                 if (result == MessageBoxResult.Yes)
                 {
+                    // ⭐ 同时清理对话和分组
                     _appData.Conversations.Clear();
+                    _appData.Groups.Clear();
+                    
                     var dataService = new Services.DataService();
                     dataService.SaveData(_appData);
 
@@ -3242,8 +3498,24 @@ namespace AiCallPlatform.Views
                     TxtConversationCount.Text = "0";
                     LoadDataManagementStats();
 
+                    // ⭐ 实时刷新主窗口
+                    var mainWindow = Application.Current.MainWindow as MainWindow;
+                    if (mainWindow != null)
+                    {
+                        mainWindow.Dispatcher.Invoke(() =>
+                        {
+                            if (mainWindow.DataContext is ViewModels.MainViewModel viewModel)
+                            {
+                                viewModel.RefreshConversations();
+                            }
+                        });
+                    }
+
                     MessageBox.Show(
-                        $"✅ 成功清理 {count} 个对话",
+                        $"✅ 清理完成！\n\n" +
+                        $"• 对话：{convCount} 个\n" +
+                        $"• 分组：{groupCount} 个\n\n" +
+                        $"主页面已实时刷新！",
                         "清理完成",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information
@@ -3373,6 +3645,9 @@ namespace AiCallPlatform.Views
                     TxtAttachmentCount.Text = "0";
                     TxtAttachmentSize.Text = "0 B";
                     LoadDataManagementStats();
+                    
+                    // ⭐⭐ 强制同步刷新图片统计（确保清理后立即显示为0）
+                    UpdateAttachmentStatistics(true);
 
                     // 刷新图片库
                     LoadImageGallery();
@@ -3534,6 +3809,10 @@ namespace AiCallPlatform.Views
 
                 // 更新统计
                 LoadDataManagementStats();
+                
+                // ⭐⭐ 强制同步刷新图片统计和图片库
+                UpdateAttachmentStatistics(true);
+                LoadImageGallery();
 
                 MessageBox.Show(
                     $"✅ 清理完成！\n\n" +
@@ -3572,17 +3851,20 @@ namespace AiCallPlatform.Views
                     "🔄 一键初始化警告\n\n" +
                     "此操作将清除所有数据并恢复到软件初始状态！\n\n" +
                     "将清除：\n" +
-                    "• 所有聊天记录和分组\n" +
+                    "• 所有聊天记录（对话）和对话分组\n" +
                     "• 所有 API 配置\n" +
                     "• 全局配置（系统提示词、用户信息）\n" +
                     "• 所有快捷短语和分类\n" +
                     "• 所有图片附件\n" +
-                    "• 托盘设置（快捷键、主题、激活密钥）\n\n" +
+                    "• 托盘设置（快捷键、主题、激活密钥）\n" +
+                    "• 界面布局（窗口大小位置、侧边栏宽度）\n\n" +
                     "恢复为：\n" +
                     "• 默认的快捷短语分类（默认、问候、请求、感谢、工作、编程）\n" +
+                    "• 默认对话分组（默认分组）\n" +
                     "• 固定快捷键：Alt+空格（快速呼出/隐藏）\n" +
                     "• 可选快捷键：Ctrl+Shift+A（可在设置中自定义）\n" +
-                    "• 明亮主题\n\n" +
+                    "• 明亮主题\n" +
+                    "• 默认界面布局（窗口屏幕80%、侧边栏280px）\n\n" +
                     "⚠️ 此操作不可撤销！建议先导出备份！\n\n" +
                     "确定要继续吗？",
                     "确认初始化",
@@ -3611,11 +3893,15 @@ namespace AiCallPlatform.Views
                 var summary = new System.Text.StringBuilder("初始化完成：\n\n");
                 int totalItems = 0;
 
-                // 1. 清理聊天记录
+                // 1. 清理聊天记录和分组
                 int convCount = _appData.Conversations?.Count ?? 0;
+                int groupCount = _appData.Groups?.Count ?? 0;
                 _appData.Conversations?.Clear();
                 _appData.Groups?.Clear();
-                summary.AppendLine($"• 清除聊天记录：{convCount} 个对话");
+                // 添加默认分组
+                var defaultGroup = new ConversationGroup { Name = "默认分组" };
+                _appData.Groups.Add(defaultGroup);
+                summary.AppendLine($"• 清除聊天记录：{convCount} 个对话, {groupCount} 个分组");
                 totalItems += convCount;
 
                 // 2. 清理 API 配置
@@ -3635,21 +3921,26 @@ namespace AiCallPlatform.Views
                 summary.AppendLine($"• 重置快捷短语：{phraseCount} 个（恢复默认分类）");
                 totalItems += phraseCount;
 
-                // 5. 重置托盘设置
+                // 5. 重置托盘设置 - 默认跟随系统主题
                 _appData.TraySettings = new TraySettings
                 {
                     HotKeyModifiers = "Ctrl+Shift",
                     HotKey = "A",
-                    ThemeMode = 0, // 0=明亮模式
+                    ThemeMode = 2, // ⭐ 2=跟随系统（默认）
                     ShowTrayTip = true,
                     MinimizeToTray = false,
                     IsActivated = false,
                     ActivationApiKey = null,
                     ActivationDate = null
                 };
-                summary.AppendLine("• 重置托盘设置：Alt+空格(固定)、Ctrl+Shift+A(可选)、主题(明亮)");
+                summary.AppendLine("• 重置托盘设置：Alt+空格(固定)、Ctrl+Shift+A(可选)、主题(跟随系统)");
 
-                // 6. 清理图片附件
+                // 6. 重置界面布局
+                var defaultLayout = new Models.UiLayoutSettings();
+                _appData.UiLayout = defaultLayout;
+                summary.AppendLine("• 重置界面布局：窗口大小(屏幕80%)、侧边栏(280px)、主题(跟随系统)");
+
+                // 7. 清理图片附件
                 var dataPath = GetDataFilePath();
                 var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
                 int imageCount = 0;
@@ -3662,7 +3953,15 @@ namespace AiCallPlatform.Views
                     {
                         try { File.Delete(file); } catch { }
                     }
-                    try { Directory.Delete(attachmentPath, true); } catch { }
+                    try 
+                    { 
+                        Directory.Delete(attachmentPath, true); 
+                        System.Diagnostics.Debug.WriteLine($"✅ 已删除图片附件目录: {attachmentPath}");
+                    } 
+                    catch (Exception delEx) 
+                    { 
+                        System.Diagnostics.Debug.WriteLine($"⚠️ 删除图片附件目录失败: {delEx.Message}");
+                    }
                 }
                 summary.AppendLine($"• 清除图片附件：{imageCount} 张");
 
@@ -3670,18 +3969,54 @@ namespace AiCallPlatform.Views
                 var dataService = new Services.DataService();
                 dataService.SaveData(_appData);
 
-                // 刷新界面
+                // ⭐⭐⭐ 实时应用所有设置（无需重启）
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null)
+                {
+                    // 1. 实时应用窗口大小（屏幕的 80%）
+                    mainWindow.Dispatcher.Invoke(() =>
+                    {
+                        mainWindow.WindowState = WindowState.Normal;
+                        var screenWidth = SystemParameters.PrimaryScreenWidth;
+                        var screenHeight = SystemParameters.PrimaryScreenHeight;
+                        mainWindow.Width = screenWidth * 0.8;
+                        mainWindow.Height = screenHeight * 0.8;
+                        mainWindow.Left = (screenWidth - mainWindow.Width) / 2;
+                        mainWindow.Top = (screenHeight - mainWindow.Height) / 2;
+                        System.Diagnostics.Debug.WriteLine($"✅ 窗口大小已重置为: {mainWindow.Width}x{mainWindow.Height}");
+                    });
+                    
+                    // 2. 实时应用界面布局（包括侧边栏、主题等）
+                    ApplyUiLayoutToMainWindow(defaultLayout);
+                    
+                    // 3. 刷新主窗口的对话列表和分组
+                    mainWindow.Dispatcher.Invoke(() =>
+                    {
+                        if (mainWindow.DataContext is ViewModels.MainViewModel viewModel)
+                        {
+                            viewModel.RefreshConversations();
+                            viewModel.RefreshApiConfigs();
+                        }
+                    });
+                    
+                    // 4. 刷新快捷短语
+                    mainWindow.RefreshQuickPhrasesInChat();
+                }
+
+                // 刷新设置窗口界面
                 LoadUserProfile();
                 LoadQuickPhrases();
                 LoadCategories();
                 LoadDataManagementStats();
-
-                // 刷新聊天界面
-                var mainWindow = Application.Current.MainWindow as MainWindow;
-                mainWindow?.RefreshQuickPhrasesInChat();
+                
+                // ⭐⭐ 强制同步刷新图片统计（确保删除后立即显示为0）
+                UpdateAttachmentStatistics(true);
+                
+                // ⭐⭐ 刷新图片库（清空显示）
+                LoadImageGallery();
 
                 summary.AppendLine($"\n✅ 共处理 {totalItems + imageCount} 项数据");
-                summary.AppendLine("\n⚠️ 建议立即重启应用以确保所有设置生效！");
+                summary.AppendLine($"\n✅ 所有设置已实时生效，无需重启应用！");
 
                 MessageBox.Show(
                     summary.ToString(),
@@ -3689,26 +4024,6 @@ namespace AiCallPlatform.Views
                     MessageBoxButton.OK,
                     MessageBoxImage.Information
                 );
-
-                // 提示重启
-                var restartResult = MessageBox.Show(
-                    "初始化已完成！\n\n" +
-                    "建议立即重启应用以确保所有设置正确加载。\n\n" +
-                    "是否立即关闭应用？\n" +
-                    "（关闭后请手动重新启动）",
-                    "建议重启",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question
-                );
-
-                if (restartResult == MessageBoxResult.Yes)
-                {
-                    Application.Current.Shutdown();
-                }
-                else
-                {
-                    Close();
-                }
             }
             catch (Exception ex)
             {
@@ -3718,6 +4033,538 @@ namespace AiCallPlatform.Views
                     MessageBoxButton.OK,
                     MessageBoxImage.Error
                 );
+            }
+        }
+
+        /// <summary>
+        /// 导出界面布局
+        /// </summary>
+        private void ExportUiLayout_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // ⭐ 先从主窗口读取当前实时状态
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null)
+                {
+                    // 获取当前窗口的实时状态
+                    var currentLayout = GetCurrentUiLayoutFromMainWindow(mainWindow);
+                    if (currentLayout != null)
+                    {
+                        // 更新到 _appData（这样导出的就是最新状态）
+                        _appData.UiLayout = currentLayout;
+                        
+                        // 同步保存到配置文件
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+                        
+                        System.Diagnostics.Debug.WriteLine("✅ 已从主窗口读取最新界面布局状态");
+                    }
+                }
+                
+                if (_appData.UiLayout == null)
+                {
+                    MessageBox.Show(
+                        "没有可导出的界面布局设置",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"UILayout_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = JsonConvert.SerializeObject(_appData.UiLayout, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+                    
+                    string themeText = _appData.UiLayout.ThemeMode switch
+                    {
+                        0 => "明亮模式",
+                        1 => "暗夜模式",
+                        2 => "跟随系统",
+                        _ => "未知"
+                    };
+
+                    MessageBox.Show(
+                        $"✅ 成功导出界面布局（当前实时状态）\n\n" +
+                        $"窗口大小：{_appData.UiLayout.WindowWidth:F0} x {_appData.UiLayout.WindowHeight:F0}\n" +
+                        $"侧边栏宽度：{_appData.UiLayout.SidebarWidth:F0}\n" +
+                        $"窗口状态：{_appData.UiLayout.WindowState}\n" +
+                        $"主题模式：{themeText}\n\n" +
+                        $"文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+        
+        /// <summary>
+        /// 从主窗口读取当前实时界面布局状态
+        /// </summary>
+        private UiLayoutSettings GetCurrentUiLayoutFromMainWindow(MainWindow mainWindow)
+        {
+            try
+            {
+                var layout = new UiLayoutSettings();
+                
+                // 读取窗口大小和位置（只在Normal状态下读取）
+                if (mainWindow.WindowState == WindowState.Normal)
+                {
+                    layout.WindowWidth = mainWindow.ActualWidth;
+                    layout.WindowHeight = mainWindow.ActualHeight;
+                    layout.WindowLeft = mainWindow.Left;
+                    layout.WindowTop = mainWindow.Top;
+                }
+                else
+                {
+                    // 非Normal状态，使用已保存的值
+                    layout.WindowWidth = _appData.UiLayout?.WindowWidth ?? 1400;
+                    layout.WindowHeight = _appData.UiLayout?.WindowHeight ?? 900;
+                    layout.WindowLeft = _appData.UiLayout?.WindowLeft ?? 100;
+                    layout.WindowTop = _appData.UiLayout?.WindowTop ?? 100;
+                }
+                
+                layout.WindowState = mainWindow.WindowState.ToString();
+                
+                // 读取侧边栏宽度
+                if (mainWindow.SidebarColumn != null)
+                {
+                    layout.SidebarWidth = mainWindow.SidebarColumn.ActualWidth;
+                }
+                
+                // 读取当前显示器信息
+                try
+                {
+                    var screen = System.Windows.Forms.Screen.FromHandle(
+                        new System.Windows.Interop.WindowInteropHelper(mainWindow).Handle);
+                    layout.ScreenDeviceName = screen.DeviceName;
+                }
+                catch { }
+                
+                // 读取主题模式
+                layout.ThemeMode = _appData.TraySettings?.ThemeMode ?? 0;
+                
+                // 读取布局模板（如果有）
+                layout.LayoutTemplate = _appData.UiLayout?.LayoutTemplate;
+                
+                System.Diagnostics.Debug.WriteLine($"📊 读取当前界面状态 - 窗口:{layout.WindowWidth:F0}x{layout.WindowHeight:F0}, 侧边栏:{layout.SidebarWidth:F0}");
+                
+                return layout;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 读取主窗口布局失败: {ex.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 导入界面布局
+        /// </summary>
+        private void ImportUiLayout_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var importedLayout = JsonConvert.DeserializeObject<Models.UiLayoutSettings>(json);
+
+                    if (importedLayout == null)
+                    {
+                        MessageBox.Show(
+                            "导入失败：文件格式不正确",
+                            "错误",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Error
+                        );
+                        return;
+                    }
+
+                    var result = MessageBox.Show(
+                        "⚠️ 确定要导入界面布局吗？\n\n" +
+                        $"导入的布局信息：\n" +
+                        $"• 窗口大小：{importedLayout.WindowWidth:F0} x {importedLayout.WindowHeight:F0}\n" +
+                        $"• 侧边栏宽度：{importedLayout.SidebarWidth:F0}\n" +
+                        $"• 窗口状态：{importedLayout.WindowState}\n\n" +
+                        "将覆盖当前的界面布局设置。",
+                        "确认导入",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question
+                    );
+
+                    if (result == MessageBoxResult.Yes)
+                    {
+                        _appData.UiLayout = importedLayout;
+                        
+                        // ⭐⭐ 关键：同步主题模式到 TraySettings（确保一致性）
+                        if (_appData.TraySettings != null)
+                        {
+                            _appData.TraySettings.ThemeMode = importedLayout.ThemeMode;
+                            System.Diagnostics.Debug.WriteLine($"🔄 导入布局：已同步主题模式 {importedLayout.ThemeMode}");
+                        }
+
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+
+                        // ⭐ 实时应用布局（包括主题，无需重启）
+                        ApplyUiLayoutToMainWindow(importedLayout);
+
+                        string themeText = importedLayout.ThemeMode switch
+                        {
+                            0 => "明亮模式",
+                            1 => "暗夜模式",
+                            2 => "跟随系统",
+                            _ => "未知"
+                        };
+
+                        MessageBox.Show(
+                            "✅ 界面布局已导入并立即生效！\n\n" +
+                            $"• 窗口大小：{importedLayout.WindowWidth:F0} x {importedLayout.WindowHeight:F0}\n" +
+                            $"• 侧边栏宽度：{importedLayout.SidebarWidth:F0}\n" +
+                            $"• 窗口状态：{importedLayout.WindowState}\n" +
+                            $"• 主题模式：{themeText}\n" +
+                            (string.IsNullOrEmpty(importedLayout.LayoutTemplate) ? "" : $"• 布局模板：{importedLayout.LayoutTemplate}\n") +
+                            (string.IsNullOrEmpty(importedLayout.ScreenDeviceName) ? "" : $"• 目标显示器：{importedLayout.ScreenDeviceName}\n"),
+                            "导入成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 重置界面布局到默认值
+        /// </summary>
+        private void ResetUiLayout_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "🔄 确定要重置界面布局吗？\n\n" +
+                    "将恢复为默认设置：\n" +
+                    "• 窗口大小：屏幕的 80%\n" +
+                    "• 窗口位置：屏幕居中\n" +
+                    "• 侧边栏宽度：280像素\n" +
+                    "• 窗口状态：正常\n\n" +
+                    "当前的布局设置将被清除。",
+                    "确认重置",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question
+                );
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    var mainWindow = Application.Current.MainWindow as MainWindow;
+                    
+                    // 创建默认布局
+                    var defaultLayout = new Models.UiLayoutSettings();
+                    _appData.UiLayout = defaultLayout;
+                    
+                    // 同步主题到 TraySettings
+                    if (_appData.TraySettings != null)
+                    {
+                        _appData.TraySettings.ThemeMode = defaultLayout.ThemeMode; // 默认是 2（跟随系统）
+                    }
+
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+
+                    // ⭐⭐⭐ 实时应用默认窗口大小（屏幕的 80%）
+                    if (mainWindow != null)
+                    {
+                        mainWindow.Dispatcher.Invoke(() =>
+                        {
+                            // 恢复到 Normal 状态
+                            mainWindow.WindowState = WindowState.Normal;
+                            
+                            // 应用屏幕 80% 的大小
+                            var screenWidth = SystemParameters.PrimaryScreenWidth;
+                            var screenHeight = SystemParameters.PrimaryScreenHeight;
+                            mainWindow.Width = screenWidth * 0.8;
+                            mainWindow.Height = screenHeight * 0.8;
+                            
+                            // 窗口居中
+                            mainWindow.Left = (screenWidth - mainWindow.Width) / 2;
+                            mainWindow.Top = (screenHeight - mainWindow.Height) / 2;
+                            
+                            System.Diagnostics.Debug.WriteLine($"✅ 窗口大小已重置为: {mainWindow.Width}x{mainWindow.Height}");
+                        });
+                    }
+
+                    // ⭐ 实时应用默认布局（包括侧边栏、主题等）
+                    ApplyUiLayoutToMainWindow(defaultLayout);
+
+                    MessageBox.Show(
+                        "✅ 界面布局已重置并立即生效！\n\n" +
+                        "已恢复为默认设置：\n" +
+                        $"• 窗口大小：{SystemParameters.PrimaryScreenWidth * 0.8:F0} x {SystemParameters.PrimaryScreenHeight * 0.8:F0}（屏幕的 80%）\n" +
+                        "• 窗口状态：正常\n" +
+                        "• 侧边栏宽度：280像素\n" +
+                        "• 主题模式：跟随系统（绿色图标）",
+                        "重置成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"重置失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 应用宽屏模式布局
+        /// </summary>
+        private void ApplyWideScreenLayout_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.UiLayout == null)
+                    _appData.UiLayout = new Models.UiLayoutSettings();
+
+                _appData.UiLayout.SidebarWidth = 400;  // 宽屏模式：侧边栏400px
+                _appData.UiLayout.LayoutTemplate = "宽屏模式";
+
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+
+                // 尝试立即应用到主窗口
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null && mainWindow.SidebarColumn != null)
+                {
+                    mainWindow.SidebarColumn.Width = new GridLength(400);
+                }
+
+                MessageBox.Show(
+                    "✅ 已应用宽屏模式！\n\n" +
+                    "侧边栏宽度：400像素\n" +
+                    "适合大屏幕使用\n\n" +
+                    "⚠️ 侧边栏宽度已立即生效",
+                    "宽屏模式",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"应用失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 应用窄屏模式布局
+        /// </summary>
+        private void ApplyNarrowScreenLayout_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.UiLayout == null)
+                    _appData.UiLayout = new Models.UiLayoutSettings();
+
+                _appData.UiLayout.SidebarWidth = 200;  // 窄屏模式：侧边栏200px
+                _appData.UiLayout.LayoutTemplate = "窄屏模式";
+
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+
+                // 尝试立即应用到主窗口
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null && mainWindow.SidebarColumn != null)
+                {
+                    mainWindow.SidebarColumn.Width = new GridLength(200);
+                }
+
+                MessageBox.Show(
+                    "✅ 已应用窄屏模式！\n\n" +
+                    "侧边栏宽度：200像素\n" +
+                    "适合小屏幕或更多聊天空间\n\n" +
+                    "⚠️ 侧边栏宽度已立即生效",
+                    "窄屏模式",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"应用失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 应用平衡模式布局
+        /// </summary>
+        private void ApplyBalancedLayout_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.UiLayout == null)
+                    _appData.UiLayout = new Models.UiLayoutSettings();
+
+                _appData.UiLayout.SidebarWidth = 280;  // 平衡模式：侧边栏280px（默认值）
+                _appData.UiLayout.LayoutTemplate = "平衡模式";
+
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+
+                // 尝试立即应用到主窗口
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null && mainWindow.SidebarColumn != null)
+                {
+                    mainWindow.SidebarColumn.Width = new GridLength(280);
+                }
+
+                MessageBox.Show(
+                    "✅ 已应用平衡模式！\n\n" +
+                    "侧边栏宽度：280像素\n" +
+                    "默认平衡布局，适合大多数场景\n\n" +
+                    "⚠️ 侧边栏宽度已立即生效",
+                    "平衡模式",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"应用失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 实时应用界面布局到主窗口（用于导入后立即生效）
+        /// </summary>
+        private void ApplyUiLayoutToMainWindow(Models.UiLayoutSettings uiLayout)
+        {
+            try
+            {
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow == null || uiLayout == null)
+                    return;
+
+                // ⭐ 1. 应用侧边栏宽度
+                if (mainWindow.SidebarColumn != null && uiLayout.SidebarWidth > 0)
+                {
+                    mainWindow.SidebarColumn.Width = new GridLength(uiLayout.SidebarWidth);
+                    System.Diagnostics.Debug.WriteLine($"✅ 侧边栏宽度已设置为: {uiLayout.SidebarWidth}px");
+                }
+
+                // ⭐ 2. 应用主题模式（完整的主题切换，包括按钮图标和WebView2）
+                try
+                {
+                    Helpers.ThemeMode themeMode = (Helpers.ThemeMode)uiLayout.ThemeMode;
+                    
+                    // ⭐⭐ 关键：同步更新 TraySettings 的主题模式，确保下次启动时保持主题
+                    if (_appData.TraySettings != null)
+                    {
+                        _appData.TraySettings.ThemeMode = uiLayout.ThemeMode;
+                        System.Diagnostics.Debug.WriteLine($"✅ TraySettings.ThemeMode 已同步更新为: {uiLayout.ThemeMode}");
+                        
+                        // 保存到配置文件
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+                    }
+                    
+                    // ⭐⭐⭐ 调用主窗口的公共方法，完整应用主题（包括按钮图标、WebView2等）
+                    mainWindow.ApplyThemeMode(themeMode);
+                    System.Diagnostics.Debug.WriteLine($"✅ 主题已完整应用到主窗口: {themeMode}（包括按钮图标和WebView2）");
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 应用主题失败: {ex.Message}");
+                }
+
+                // ⭐ 3. 应用窗口大小和位置（仅在Normal状态下）
+                if (uiLayout.WindowState == "Normal" || string.IsNullOrEmpty(uiLayout.WindowState))
+                {
+                    if (uiLayout.WindowWidth > 0 && uiLayout.WindowHeight > 0)
+                    {
+                        mainWindow.WindowState = WindowState.Normal;
+                        mainWindow.Width = uiLayout.WindowWidth;
+                        mainWindow.Height = uiLayout.WindowHeight;
+                        System.Diagnostics.Debug.WriteLine($"✅ 窗口大小已设置为: {uiLayout.WindowWidth}x{uiLayout.WindowHeight}");
+                    }
+
+                    if (uiLayout.WindowLeft > 0 && uiLayout.WindowTop > 0)
+                    {
+                        // 检查位置是否在屏幕范围内
+                        var screenWidth = SystemParameters.PrimaryScreenWidth;
+                        var screenHeight = SystemParameters.PrimaryScreenHeight;
+                        
+                        if (uiLayout.WindowLeft + mainWindow.Width <= screenWidth &&
+                            uiLayout.WindowTop + mainWindow.Height <= screenHeight)
+                        {
+                            mainWindow.Left = uiLayout.WindowLeft;
+                            mainWindow.Top = uiLayout.WindowTop;
+                            System.Diagnostics.Debug.WriteLine($"✅ 窗口位置已设置为: ({uiLayout.WindowLeft}, {uiLayout.WindowTop})");
+                        }
+                    }
+                }
+                else if (uiLayout.WindowState == "Maximized")
+                {
+                    mainWindow.WindowState = WindowState.Maximized;
+                    System.Diagnostics.Debug.WriteLine($"✅ 窗口状态已设置为: Maximized");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 应用界面布局失败: {ex.Message}");
             }
         }
     }

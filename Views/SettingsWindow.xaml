@@ -1547,7 +1547,7 @@
                                                       FontWeight="Bold"
                                                       Foreground="{DynamicResource TextBrush}"
                                                       Margin="0,0,0,10"/>
-                                            <TextBlock Text="统一管理所有数据的导入、导出、清理和查看。支持一键备份所有数据，也可以单独管理聊天记录、API配置、全局配置、快捷短语、图片附件和激活信息。" 
+                                            <TextBlock Text="统一管理所有数据的导入、导出、清理和查看。支持一键备份所有数据，也可以单独管理聊天记录、API配置、全局配置、快捷短语、界面布局、图片附件和激活信息。" 
                                                       FontSize="13"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"/>
@@ -1676,7 +1676,7 @@
                                             
                                             <!-- 说明信息 -->
                                             <TextBlock Grid.Row="1" 
-                                                      Text="一键导出/导入所有数据，包括：API配置、全局配置（系统提示词、用户信息）、快捷短语、聊天记录、托盘设置（快捷键、主题、激活密钥）、图片附件。自动打包为ZIP文件，含时间戳命名。" 
+                                                      Text="一键导出/导入所有数据，包括：API配置、全局配置（系统提示词、用户信息）、快捷短语、聊天记录、托盘设置（快捷键、主题、激活密钥）、界面布局（窗口大小位置、侧边栏宽度）、图片附件。自动打包为ZIP文件，含时间戳命名。" 
                                                       FontSize="13"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"
@@ -2274,6 +2274,120 @@
                                                        Height="40"
                                                        FontSize="13"/>
                                             </UniformGrid>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- 🖥️ 界面布局模块 -->
+                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                           BorderBrush="#3F51B5"
+                                           BorderThickness="2"
+                                           CornerRadius="10"
+                                           Padding="25"
+                                           Margin="0,0,0,20">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <!-- 模块标题 -->
+                                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="🖥️" FontSize="24" Margin="0,0,15,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="界面布局" 
+                                                                  FontSize="18" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="UI Layout Settings" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="📐 " 
+                                                              FontSize="18"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock Text="自定义" 
+                                                              FontSize="16"
+                                                              Foreground="#3F51B5"
+                                                              FontWeight="Bold"
+                                                              VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <!-- 说明信息 -->
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="保存和恢复界面布局，包括窗口大小、位置、侧边栏宽度等自定义设置。导入时会完全覆盖当前布局设置。" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="18"
+                                                      Margin="0,0,0,20"/>
+                                            
+                                            <!-- 操作按钮 -->
+                                            <StackPanel Grid.Row="2">
+                                                <UniformGrid Rows="1" Columns="3" Margin="0,0,0,10">
+                                                    <Button Content="📤 导出布局"
+                                                           Click="ExportUiLayout_Click"
+                                                           ToolTip="导出界面布局到JSON文件"
+                                                           Style="{StaticResource SecondaryButtonStyle}"
+                                                           Height="40"
+                                                           FontSize="13"
+                                                           Margin="0,0,8,0"/>
+                                                    <Button Content="📥 导入布局"
+                                                           Click="ImportUiLayout_Click"
+                                                           ToolTip="从JSON文件导入界面布局（覆盖模式）"
+                                                           Style="{StaticResource PrimaryButtonStyle}"
+                                                           Height="40"
+                                                           FontSize="13"
+                                                           Margin="0,0,8,0"/>
+                                                    <Button Content="🔄 重置布局"
+                                                           Click="ResetUiLayout_Click"
+                                                           ToolTip="重置为默认布局（屏幕80%）"
+                                                           Style="{StaticResource DangerButtonStyle}"
+                                                           Height="40"
+                                                           FontSize="13"/>
+                                                </UniformGrid>
+                                                
+                                                <!-- 布局模板快速应用 -->
+                                                <TextBlock Text="📐 快速应用布局模板："
+                                                          FontSize="12"
+                                                          Foreground="{DynamicResource TextSecondaryBrush}"
+                                                          Margin="0,0,0,8"/>
+                                                <UniformGrid Rows="1" Columns="3">
+                                                    <Button Content="🖥️ 宽屏模式"
+                                                           Click="ApplyWideScreenLayout_Click"
+                                                           ToolTip="侧边栏400px，适合大屏幕"
+                                                           Style="{StaticResource SecondaryButtonStyle}"
+                                                           Height="38"
+                                                           FontSize="12"
+                                                           Margin="0,0,8,0"/>
+                                                    <Button Content="📱 窄屏模式"
+                                                           Click="ApplyNarrowScreenLayout_Click"
+                                                           ToolTip="侧边栏200px，适合小屏幕"
+                                                           Style="{StaticResource SecondaryButtonStyle}"
+                                                           Height="38"
+                                                           FontSize="12"
+                                                           Margin="0,0,8,0"/>
+                                                    <Button Content="⚖️ 平衡模式"
+                                                           Click="ApplyBalancedLayout_Click"
+                                                           ToolTip="侧边栏280px，默认平衡布局"
+                                                           Style="{StaticResource SecondaryButtonStyle}"
+                                                           Height="38"
+                                                           FontSize="12"/>
+                                                </UniformGrid>
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
 

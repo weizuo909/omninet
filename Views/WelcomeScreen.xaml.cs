@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -24,6 +27,11 @@ namespace AiCallPlatform.Views
         private AppData _appData;
         private DataService _dataService;
         private bool _isActivated = false;
+        
+        /// <summary>
+        /// 预加载的应用数据（供主窗口使用）
+        /// </summary>
+        public AppData PreloadedData => _appData;
 
         public WelcomeScreen()
         {
@@ -32,9 +40,11 @@ namespace AiCallPlatform.Views
             // ⭐ 应用屏幕自适应大小（占屏幕70%）
             Helpers.ScreenHelper.ApplyScreenPercentSize(this, 0.7, 0.7);
             
-            // ⭐ 加载应用数据，检查激活状态
+            // ⭐ 加载应用数据，检查激活状态（预加载）
+            System.Diagnostics.Debug.WriteLine("🔄 WelcomeScreen 构造函数：开始预加载应用数据...");
             _dataService = new DataService();
             _appData = _dataService.LoadData();
+            System.Diagnostics.Debug.WriteLine("✅ WelcomeScreen 构造函数：应用数据预加载完成");
             
             // ⭐ 详细调试信息
             System.Diagnostics.Debug.WriteLine("=== WelcomeScreen 构造函数 ===");
@@ -621,6 +631,314 @@ namespace AiCallPlatform.Views
             _timer?.Stop();
             _progressTimer?.Stop();
             base.OnClosed(e);
+        }
+        
+        /// <summary>
+        /// ⭐ 一键导入备份按钮点击事件
+        /// </summary>
+        private async void BtnImportBackup_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 禁用所有输入
+                TxtApiKey.IsEnabled = false;
+                BtnActivate.IsEnabled = false;
+                BtnImportBackup.IsEnabled = false;
+                
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Filter = "AIPT 备份文件 (*.zip)|*.zip",
+                    Title = "选择备份文件"
+                };
+
+                if (dialog.ShowDialog() != true)
+                {
+                    // 用户取消，恢复控件
+                    TxtApiKey.IsEnabled = true;
+                    BtnActivate.IsEnabled = !string.IsNullOrWhiteSpace(TxtApiKey.Text);
+                    BtnImportBackup.IsEnabled = true;
+                    return;
+                }
+
+                // 更新状态提示
+                TxtActivationStatus.Text = "📦 正在解析备份文件...";
+                TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
+                
+                await System.Threading.Tasks.Task.Delay(300); // 让用户看到提示
+                
+                string tempDir = null;
+                
+                try
+                {
+                    // 解压到临时目录
+                    tempDir = Path.Combine(Path.GetTempPath(), $"AIPT_Import_{Guid.NewGuid()}");
+                    Directory.CreateDirectory(tempDir);
+                    
+                    ZipFile.ExtractToDirectory(dialog.FileName, tempDir);
+                    System.Diagnostics.Debug.WriteLine($"✓ 备份文件已解压到: {tempDir}");
+                    
+                    // 读取 API 配置
+                    var apiConfigFile = Path.Combine(tempDir, "api_configs.json");
+                    if (!File.Exists(apiConfigFile))
+                    {
+                        throw new Exception("备份文件中未找到 API 配置信息");
+                    }
+                    
+                    var json = File.ReadAllText(apiConfigFile);
+                    var apiConfigs = JsonConvert.DeserializeObject<List<ApiConfig>>(json);
+                    
+                    if (apiConfigs == null || apiConfigs.Count == 0)
+                    {
+                        throw new Exception("备份文件中没有有效的 API 配置");
+                    }
+                    
+                    // 查找默认配置或第一个配置
+                    var defaultConfig = apiConfigs.FirstOrDefault(c => c.IsDefault) ?? apiConfigs.First();
+                    var apiKey = defaultConfig.ApiKey;
+                    
+                    if (string.IsNullOrWhiteSpace(apiKey))
+                    {
+                        throw new Exception("备份文件中的 API Key 为空");
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine($"✓ 从备份中提取到 API Key (长度: {apiKey.Length})");
+                    
+                    // 更新状态
+                    TxtActivationStatus.Text = "🔑 正在验证 API Key...";
+                    await System.Threading.Tasks.Task.Delay(300);
+                    
+                    // 验证 API Key
+                    bool isValid = await ValidateApiKey(apiKey);
+                    
+                    if (!isValid)
+                    {
+                        throw new Exception("备份中的 API Key 验证失败，可能已过期或无效");
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine("✅ API Key 验证通过");
+                    TxtActivationStatus.Text = "✅ 验证通过！正在导入数据...";
+                    TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));
+                    await System.Threading.Tasks.Task.Delay(300);
+                    
+                    // 导入所有数据
+                    await ImportAllDataFromBackup(tempDir, apiKey);
+                    
+                    // 显示成功消息
+                    TxtActivationStatus.Text = "🎉 导入成功！正在启动程序...";
+                    await System.Threading.Tasks.Task.Delay(1000);
+                    
+                    // 切换到加载面板，启动正常流程
+                    ActivationPanel.Visibility = Visibility.Collapsed;
+                    LoadingPanel.Visibility = Visibility.Visible;
+                    _isActivated = true;
+                    
+                    StartNormalBoot();
+                }
+                finally
+                {
+                    // 清理临时文件
+                    if (tempDir != null && Directory.Exists(tempDir))
+                    {
+                        try
+                        {
+                            Directory.Delete(tempDir, true);
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 导入失败: {ex.Message}");
+                
+                TxtActivationStatus.Text = $"❌ 导入失败：{ex.Message}";
+                TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
+                
+                // 恢复控件
+                TxtApiKey.IsEnabled = true;
+                BtnActivate.IsEnabled = !string.IsNullOrWhiteSpace(TxtApiKey.Text);
+                BtnImportBackup.IsEnabled = true;
+                
+                MessageBox.Show(
+                    $"导入备份失败！\n\n{ex.Message}\n\n请检查备份文件是否完整，或手动输入 API Key。",
+                    "导入失败",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+        
+        /// <summary>
+        /// 从备份文件导入所有数据
+        /// </summary>
+        private async System.Threading.Tasks.Task ImportAllDataFromBackup(string tempDir, string apiKey)
+        {
+            try
+            {
+                // 1. 导入 API 配置
+                var apiConfigFile = Path.Combine(tempDir, "api_configs.json");
+                if (File.Exists(apiConfigFile))
+                {
+                    var json = File.ReadAllText(apiConfigFile);
+                    var apiConfigs = JsonConvert.DeserializeObject<List<ApiConfig>>(json);
+                    if (apiConfigs != null)
+                    {
+                        _appData.ApiConfigs.Clear();
+                        foreach (var config in apiConfigs)
+                            _appData.ApiConfigs.Add(config);
+                        System.Diagnostics.Debug.WriteLine($"✓ 导入 {apiConfigs.Count} 个 API 配置");
+                    }
+                }
+                
+                // 2. 导入用户信息
+                var userProfileFile = Path.Combine(tempDir, "user_profile.json");
+                if (File.Exists(userProfileFile))
+                {
+                    var json = File.ReadAllText(userProfileFile);
+                    var userProfile = JsonConvert.DeserializeObject<UserProfile>(json);
+                    if (userProfile != null)
+                    {
+                        _appData.UserProfile = userProfile;
+                        System.Diagnostics.Debug.WriteLine("✓ 导入用户信息");
+                    }
+                }
+                
+                // 3. 导入快捷短语
+                var quickPhrasesFile = Path.Combine(tempDir, "quick_phrases.json");
+                if (File.Exists(quickPhrasesFile))
+                {
+                    var json = File.ReadAllText(quickPhrasesFile);
+                    var phrasesData = JsonConvert.DeserializeObject<dynamic>(json);
+                    if (phrasesData != null)
+                    {
+                        var phrases = JsonConvert.DeserializeObject<List<QuickPhrase>>(phrasesData.Phrases.ToString());
+                        var categories = JsonConvert.DeserializeObject<List<string>>(phrasesData.Categories.ToString());
+                        
+                        if (phrases != null)
+                        {
+                            _appData.QuickPhrases.Clear();
+                            foreach (var phrase in phrases)
+                                _appData.QuickPhrases.Add(phrase);
+                        }
+                        
+                        if (categories != null)
+                        {
+                            _appData.QuickPhraseCategories.Clear();
+                            foreach (var category in categories)
+                                _appData.QuickPhraseCategories.Add(category);
+                        }
+                        
+                        System.Diagnostics.Debug.WriteLine($"✓ 导入 {phrases?.Count ?? 0} 个快捷短语");
+                    }
+                }
+                
+                // 4. 导入聊天记录
+                var conversationsFile = Path.Combine(tempDir, "conversations.json");
+                if (File.Exists(conversationsFile))
+                {
+                    var json = File.ReadAllText(conversationsFile);
+                    var conversationsData = JsonConvert.DeserializeObject<dynamic>(json);
+                    if (conversationsData != null)
+                    {
+                        var conversations = JsonConvert.DeserializeObject<List<Conversation>>(conversationsData.Conversations.ToString());
+                        var groups = JsonConvert.DeserializeObject<List<ConversationGroup>>(conversationsData.Groups.ToString());
+                        
+                        if (conversations != null)
+                        {
+                            _appData.Conversations.Clear();
+                            foreach (var conv in conversations)
+                                _appData.Conversations.Add(conv);
+                            
+                            if (groups != null)
+                            {
+                                _appData.Groups.Clear();
+                                foreach (var group in groups)
+                                    _appData.Groups.Add(group);
+                            }
+                            
+                            System.Diagnostics.Debug.WriteLine($"✓ 导入 {conversations.Count} 个对话");
+                        }
+                    }
+                }
+                
+                // 5. 导入托盘设置
+                var trayFile = Path.Combine(tempDir, "tray_settings.json");
+                if (File.Exists(trayFile))
+                {
+                    var json = File.ReadAllText(trayFile);
+                    var traySettings = JsonConvert.DeserializeObject<TraySettings>(json);
+                    if (traySettings != null)
+                    {
+                        // ⭐ 强制设置为已激活状态，并保存密钥
+                        traySettings.IsActivated = true;
+                        traySettings.ActivationApiKey = apiKey;
+                        traySettings.ActivationDate = DateTime.Now;
+                        _appData.TraySettings = traySettings;
+                        System.Diagnostics.Debug.WriteLine("✓ 导入托盘设置（已激活）");
+                    }
+                }
+                else
+                {
+                    // 如果没有托盘设置，创建新的并设置激活状态
+                    _appData.TraySettings.IsActivated = true;
+                    _appData.TraySettings.ActivationApiKey = apiKey;
+                    _appData.TraySettings.ActivationDate = DateTime.Now;
+                }
+                
+                // 6. 导入界面布局
+                var layoutFile = Path.Combine(tempDir, "ui_layout.json");
+                if (File.Exists(layoutFile))
+                {
+                    var json = File.ReadAllText(layoutFile);
+                    var uiLayout = JsonConvert.DeserializeObject<Models.UiLayoutSettings>(json);
+                    if (uiLayout != null)
+                    {
+                        _appData.UiLayout = uiLayout;
+                        
+                        // 同步主题模式
+                        if (_appData.TraySettings != null)
+                        {
+                            _appData.TraySettings.ThemeMode = uiLayout.ThemeMode;
+                        }
+                        
+                        System.Diagnostics.Debug.WriteLine("✓ 导入界面布局");
+                    }
+                }
+                
+                // 7. 导入图片附件
+                var attachmentSourceDir = Path.Combine(tempDir, "Attachments");
+                if (Directory.Exists(attachmentSourceDir))
+                {
+                    var attachmentFiles = Directory.GetFiles(attachmentSourceDir, "*.*", SearchOption.AllDirectories);
+                    if (attachmentFiles.Length > 0)
+                    {
+                        var attachmentTargetDir = _dataService.GetAttachmentFolder();
+                        
+                        foreach (var file in attachmentFiles)
+                        {
+                            var relativePath = file.Substring(attachmentSourceDir.Length + 1);
+                            var destFile = Path.Combine(attachmentTargetDir, relativePath);
+                            var destDir = Path.GetDirectoryName(destFile);
+                            if (!Directory.Exists(destDir))
+                                Directory.CreateDirectory(destDir);
+                            File.Copy(file, destFile, true);
+                        }
+                        
+                        System.Diagnostics.Debug.WriteLine($"✓ 导入 {attachmentFiles.Length} 个附件");
+                    }
+                }
+                
+                // ⭐⭐ 保存所有数据
+                _dataService.SaveData(_appData);
+                System.Diagnostics.Debug.WriteLine("✅ 所有数据已保存到配置文件");
+                
+                await System.Threading.Tasks.Task.Delay(100); // 确保保存完成
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 导入数据时出错: {ex.Message}");
+                throw new Exception($"导入数据失败：{ex.Message}");
+            }
         }
     }
 }

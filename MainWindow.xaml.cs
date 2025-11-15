@@ -29,17 +29,18 @@ namespace AiCallPlatform
         private bool _isMinimizeButtonClicked = false; // 标记是否是点击最小化按钮触发的
         private bool _isFromCloseDialog = false; // 标记是否来自关闭确认对话框
         private Window _shortcutsWindow = null; // 快捷键列表窗口实例
-        private System.Windows.Threading.DispatcherTimer _focusTrackingTimer; // 智能焦点跟随定时器
+        // private System.Windows.Threading.DispatcherTimer _focusTrackingTimer; // 智能焦点跟随定时器 - 已禁用
 
         public MainWindow()
         {
             InitializeComponent();
             
-            // 应用屏幕自适应大小（占屏幕80%）
-            ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
-            
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
+            
+            // ⭐ 加载 UI 布局设置（窗口大小、位置、侧边栏宽度）
+            LoadUiLayout();
+
             
             // ⭐ 初始化 WebView2 聊天界面
             _ = InitializeWebViewAsync();
@@ -98,13 +99,55 @@ namespace AiCallPlatform
             
             // ⭐ 启动智能焦点跟随定时器
             InitializeFocusTracking();
+            
+            System.Diagnostics.Debug.WriteLine("✓ MainWindow 构造函数执行完成");
+        }
+        
+        /// <summary>
+        /// 设置预加载的数据（从启动页面传递）
+        /// </summary>
+        public void SetPreloadedData(AppData preloadedData)
+        {
+            System.Diagnostics.Debug.WriteLine("🚀 MainWindow 接收预加载数据...");
+            
+            if (_viewModel != null && preloadedData != null)
+            {
+                // 使用反射调用 ViewModel 的 LoadDataFromPreloaded 方法
+                var method = _viewModel.GetType().GetMethod("LoadDataFromPreloaded",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                
+                if (method != null)
+                {
+                    System.Diagnostics.Debug.WriteLine("✓ 找到 LoadDataFromPreloaded 方法，开始使用预加载数据...");
+                    method.Invoke(_viewModel, new object[] { preloadedData });
+                    System.Diagnostics.Debug.WriteLine("✅ 预加载数据已应用到 ViewModel");
+                    
+                    // ⭐⭐⭐ 数据加载完成后，重新应用界面布局和主题
+                    LoadUiLayout();
+                    InitializeTheme();
+                    System.Diagnostics.Debug.WriteLine("✅ 界面布局和主题已重新应用（使用预加载数据）");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("❌ 未找到 LoadDataFromPreloaded 方法");
+                }
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine("⚠️ ViewModel 或预加载数据为 null");
+            }
         }
         
         /// <summary>
         /// 初始化智能焦点跟随定时器（每30ms检查一次鼠标位置，更快响应）
+        /// ⚠️ 已禁用 - 该功能会干扰下拉框等控件的交互
         /// </summary>
         private void InitializeFocusTracking()
         {
+            // ⚠️ 智能焦点跟随功能已禁用，因为会干扰ComboBox等控件的正常使用
+            // 用户需要手动点击来切换焦点
+            
+            /*
             _focusTrackingTimer = new System.Windows.Threading.DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(30)  // ⭐ 从50ms优化为30ms，提升响应速度
@@ -112,6 +155,9 @@ namespace AiCallPlatform
             _focusTrackingTimer.Tick += FocusTrackingTimer_Tick;
             _focusTrackingTimer.Start();
             System.Diagnostics.Debug.WriteLine("✅ 智能焦点跟随已启动（30ms间隔）");
+            */
+            
+            System.Diagnostics.Debug.WriteLine("⚠️ 智能焦点跟随已禁用（避免干扰下拉框等控件）");
         }
 
         /// <summary>
@@ -244,6 +290,168 @@ namespace AiCallPlatform
             }
         }
         
+        /// <summary>
+        /// 加载 UI 布局设置
+        /// </summary>
+        private void LoadUiLayout()
+        {
+            try
+            {
+                var uiLayout = _viewModel?.AppData?.UiLayout;
+                if (uiLayout == null)
+                {
+                    // 如果没有保存的布局，使用默认的屏幕80%
+                    ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+                    return;
+                }
+                
+                // 恢复窗口大小（如果有保存值且大于0）
+                if (uiLayout.WindowWidth > 0 && uiLayout.WindowHeight > 0)
+                {
+                    Width = uiLayout.WindowWidth;
+                    Height = uiLayout.WindowHeight;
+                }
+                else
+                {
+                    // 首次启动，使用默认的屏幕80%
+                    ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+                }
+                
+                // ⭐ 恢复窗口位置（支持多显示器）
+                if (uiLayout.WindowLeft > 0 && uiLayout.WindowTop > 0)
+                {
+                    bool positionRestored = false;
+                    
+                    // 尝试在指定的显示器上恢复窗口
+                    if (!string.IsNullOrEmpty(uiLayout.ScreenDeviceName))
+                    {
+                        try
+                        {
+                            var targetScreen = System.Windows.Forms.Screen.AllScreens
+                                .FirstOrDefault(s => s.DeviceName == uiLayout.ScreenDeviceName);
+                            
+                            if (targetScreen != null)
+                            {
+                                var bounds = targetScreen.WorkingArea;
+                                // 检查窗口是否在目标显示器范围内
+                                if (uiLayout.WindowLeft >= bounds.Left &&
+                                    uiLayout.WindowTop >= bounds.Top &&
+                                    uiLayout.WindowLeft + Width <= bounds.Right &&
+                                    uiLayout.WindowTop + Height <= bounds.Bottom)
+                                {
+                                    Left = uiLayout.WindowLeft;
+                                    Top = uiLayout.WindowTop;
+                                    positionRestored = true;
+                                    System.Diagnostics.Debug.WriteLine($"✅ 窗口恢复到显示器: {targetScreen.DeviceName}");
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"⚠️ 多显示器恢复失败: {ex.Message}");
+                        }
+                    }
+                    
+                    // 如果指定显示器不可用，尝试在主显示器上恢复
+                    if (!positionRestored)
+                    {
+                        var screenWidth = SystemParameters.PrimaryScreenWidth;
+                        var screenHeight = SystemParameters.PrimaryScreenHeight;
+                        
+                        if (uiLayout.WindowLeft + Width <= screenWidth && 
+                            uiLayout.WindowTop + Height <= screenHeight)
+                        {
+                            Left = uiLayout.WindowLeft;
+                            Top = uiLayout.WindowTop;
+                        }
+                        else
+                        {
+                            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                        }
+                    }
+                }
+                else
+                {
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                }
+                
+                // 恢复窗口状态
+                if (!string.IsNullOrEmpty(uiLayout.WindowState))
+                {
+                    if (Enum.TryParse<WindowState>(uiLayout.WindowState, out var state))
+                    {
+                        WindowState = state;
+                    }
+                }
+                
+                // 恢复侧边栏宽度
+                if (uiLayout.SidebarWidth > 0 && SidebarColumn != null)
+                {
+                    SidebarColumn.Width = new GridLength(uiLayout.SidebarWidth);
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"✅ UI布局已加载: 窗口 {Width}x{Height}, 侧边栏 {uiLayout.SidebarWidth}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 加载UI布局失败: {ex.Message}");
+                // 失败时使用默认布局
+                ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+            }
+        }
+        
+        /// <summary>
+        /// 保存 UI 布局设置
+        /// </summary>
+        private void SaveUiLayout()
+        {
+            try
+            {
+                if (_viewModel?.AppData?.UiLayout == null)
+                    return;
+                
+                var uiLayout = _viewModel.AppData.UiLayout;
+                
+                // 只保存Normal状态下的位置和大小
+                if (WindowState == WindowState.Normal)
+                {
+                    uiLayout.WindowWidth = ActualWidth;
+                    uiLayout.WindowHeight = ActualHeight;
+                    uiLayout.WindowLeft = Left;
+                    uiLayout.WindowTop = Top;
+                }
+                
+                uiLayout.WindowState = WindowState.ToString();
+                
+                // 保存侧边栏宽度
+                if (SidebarColumn != null)
+                {
+                    uiLayout.SidebarWidth = SidebarColumn.ActualWidth;
+                }
+                
+                // ⭐ 保存当前显示器信息（多显示器支持）
+                try
+                {
+                    var screen = System.Windows.Forms.Screen.FromHandle(
+                        new System.Windows.Interop.WindowInteropHelper(this).Handle);
+                    uiLayout.ScreenDeviceName = screen.DeviceName;
+                }
+                catch
+                {
+                    uiLayout.ScreenDeviceName = "";
+                }
+                
+                // ⭐ 保存当前主题模式
+                uiLayout.ThemeMode = (int)_currentTheme;
+                
+                System.Diagnostics.Debug.WriteLine($"✅ UI布局已保存: 窗口 {uiLayout.WindowWidth}x{uiLayout.WindowHeight}, 侧边栏 {uiLayout.SidebarWidth}, 显示器 {uiLayout.ScreenDeviceName}, 主题 {_currentTheme}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 保存UI布局失败: {ex.Message}");
+            }
+        }
+        
         private Helpers.ThemeMode _currentTheme = Helpers.ThemeMode.Light;
         
         /// <summary>
@@ -276,6 +484,18 @@ namespace AiCallPlatform
             
             // 强制刷新对话消息列表，确保主题立即生效
             RefreshMessageList();
+        }
+        
+        /// <summary>
+        /// ⭐ 公共方法：应用主题（供 SettingsWindow 等外部调用）
+        /// </summary>
+        public void ApplyThemeMode(Helpers.ThemeMode mode)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                ApplyTheme(mode);
+                System.Diagnostics.Debug.WriteLine($"✅ 已通过公共方法应用主题: {mode}");
+            });
         }
         
         /// <summary>
@@ -2583,19 +2803,22 @@ namespace AiCallPlatform
                         // ⭐ 彻底退出前先保存所有配置
                         _isReallyClosing = true;
                         
-                        // ⭐ 停止智能焦点跟随定时器
-                        _focusTrackingTimer?.Stop();
-                        System.Diagnostics.Debug.WriteLine("✓ 智能焦点跟随定时器已停止");
+                        // ⚠️ 智能焦点跟随已禁用
+                        // _focusTrackingTimer?.Stop();
+                        // System.Diagnostics.Debug.WriteLine("✓ 智能焦点跟随定时器已停止");
                         
                         // ⭐ 停止本地图片服务器
                         _imageServer?.Stop();
                         _imageServer?.Dispose();
                         
+                        // ⭐ 保存 UI 布局设置
+                        SaveUiLayout();
+                        
                         // 同步保存数据（确保配置不丢失）
                         try
                         {
                             _viewModel?.SaveData();
-                            System.Diagnostics.Debug.WriteLine("✓ 配置已保存（含主题设置）");
+                            System.Diagnostics.Debug.WriteLine("✓ 配置已保存（含主题设置和UI布局）");
                         }
                         catch (Exception ex)
                         {
@@ -3423,18 +3646,21 @@ namespace AiCallPlatform
         }
         
         /// <summary>
-        /// Popup打开事件 - 暂停焦点跟随，监听外部点击
+        /// Popup打开事件 - 监听外部点击
         /// </summary>
         private void Popup_Opened(object sender, EventArgs e)
         {
             try
             {
+                // ⚠️ 智能焦点跟随已禁用，无需暂停
+                /*
                 // ⭐ 暂停智能焦点跟随，避免抢夺焦点导致Popup关闭
                 if (_focusTrackingTimer != null && _focusTrackingTimer.IsEnabled)
                 {
                     _focusTrackingTimer.Stop();
                     System.Diagnostics.Debug.WriteLine("⏸️ 智能焦点跟随已暂停（Popup打开）");
                 }
+                */
                 
                 // ⭐ 监听全局鼠标点击，用于检测外部点击
                 this.PreviewMouseDown += Window_PreviewMouseDownForPopup;
@@ -3454,12 +3680,15 @@ namespace AiCallPlatform
         {
             try
             {
+                // ⚠️ 智能焦点跟随已禁用，无需恢复
+                /*
                 // ⭐ 恢复智能焦点跟随
                 if (_focusTrackingTimer != null && !_focusTrackingTimer.IsEnabled)
                 {
                     _focusTrackingTimer.Start();
                     System.Diagnostics.Debug.WriteLine("▶️ 智能焦点跟随已恢复（Popup关闭）");
                 }
+                */
                 
                 // ⭐ 移除全局鼠标点击监听
                 this.PreviewMouseDown -= Window_PreviewMouseDownForPopup;
@@ -5184,6 +5413,11 @@ namespace AiCallPlatform
                     System.Diagnostics.Debug.WriteLine("✓ 找到 LoadData 方法，开始重新加载数据...");
                     loadDataMethod.Invoke(_viewModel, null);
                     System.Diagnostics.Debug.WriteLine("✅ 数据重新加载完成");
+                    
+                    // ⭐⭐⭐ 数据加载完成后，重新应用界面布局和主题
+                    LoadUiLayout();
+                    InitializeTheme();
+                    System.Diagnostics.Debug.WriteLine("✅ 界面布局和主题已重新应用（重新加载数据）");
                 }
                 else
                 {

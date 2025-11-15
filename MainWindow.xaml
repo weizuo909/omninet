@@ -1558,9 +1558,9 @@
             </Grid>
         </Border>
 
-        <!-- 可拖动的分隔条 -->
+        <!-- 可拖动的分隔条（宽度为1像素，几乎不可见但仍可拖动） -->
         <GridSplitter Grid.Column="1"
-                      Width="6"
+                      Width="1"
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Stretch"
                       Background="Transparent"

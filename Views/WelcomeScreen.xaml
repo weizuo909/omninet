@@ -319,6 +319,129 @@
                                       HorizontalAlignment="Center"
                                       Margin="0,10,0,0"
                                       TextWrapping="Wrap"/>
+                            
+                            <!-- ⭐ 分隔线 -->
+                            <Grid Margin="0,20,0,15">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                
+                                <Border Grid.Column="0" 
+                                       Height="1" 
+                                       Background="#FF455A64"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+                                
+                                <TextBlock Grid.Column="1"
+                                          Text="或"
+                                          FontSize="12"
+                                          Foreground="#FF78909C"
+                                          VerticalAlignment="Center"/>
+                                
+                                <Border Grid.Column="2" 
+                                       Height="1" 
+                                       Background="#FF455A64"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,0,0"/>
+                            </Grid>
+                            
+                            <!-- ⭐ 一键导入备份按钮 -->
+                            <Button x:Name="BtnImportBackup"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="White"
+                                   BorderThickness="0"
+                                   Padding="20,12"
+                                   Cursor="Hand"
+                                   Click="BtnImportBackup_Click">
+                                <Button.Content>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="📦" 
+                                                  FontSize="18" 
+                                                  Margin="0,0,8,0"
+                                                  VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Text="一键导入备份配置" 
+                                                      FontWeight="Bold"
+                                                      FontSize="15"/>
+                                            <TextBlock Text="自动提取密钥，免输入直接启动" 
+                                                      FontSize="11" 
+                                                      Foreground="#FFB0BEC5"
+                                                      Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button.Content>
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="BorderElement"
+                                                           CornerRadius="8"
+                                                           Padding="{TemplateBinding Padding}">
+                                                        <Border.Background>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                <GradientStop Color="#FF2E7D32" Offset="0"/>
+                                                                <GradientStop Color="#FF388E3C" Offset="1"/>
+                                                            </LinearGradientBrush>
+                                                        </Border.Background>
+                                                        <Border.Effect>
+                                                            <DropShadowEffect Color="#FF00E676" 
+                                                                            BlurRadius="0" 
+                                                                            ShadowDepth="0"
+                                                                            Opacity="0"/>
+                                                        </Border.Effect>
+                                                        <ContentPresenter HorizontalAlignment="Center" 
+                                                                        VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Trigger.EnterActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <ColorAnimation Storyboard.TargetName="BorderElement"
+                                                                                      Storyboard.TargetProperty="(Border.Background).(LinearGradientBrush.GradientStops)[0].(GradientStop.Color)"
+                                                                                      To="#FF43A047" Duration="0:0:0.2"/>
+                                                                        <ColorAnimation Storyboard.TargetName="BorderElement"
+                                                                                      Storyboard.TargetProperty="(Border.Background).(LinearGradientBrush.GradientStops)[1].(GradientStop.Color)"
+                                                                                      To="#FF4CAF50" Duration="0:0:0.2"/>
+                                                                        <DoubleAnimation Storyboard.TargetName="BorderElement"
+                                                                                       Storyboard.TargetProperty="(Border.Effect).(DropShadowEffect.BlurRadius)"
+                                                                                       To="20" Duration="0:0:0.2"/>
+                                                                        <DoubleAnimation Storyboard.TargetName="BorderElement"
+                                                                                       Storyboard.TargetProperty="(Border.Effect).(DropShadowEffect.Opacity)"
+                                                                                       To="0.6" Duration="0:0:0.2"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </Trigger.EnterActions>
+                                                            <Trigger.ExitActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <ColorAnimation Storyboard.TargetName="BorderElement"
+                                                                                      Storyboard.TargetProperty="(Border.Background).(LinearGradientBrush.GradientStops)[0].(GradientStop.Color)"
+                                                                                      To="#FF2E7D32" Duration="0:0:0.2"/>
+                                                                        <ColorAnimation Storyboard.TargetName="BorderElement"
+                                                                                      Storyboard.TargetProperty="(Border.Background).(LinearGradientBrush.GradientStops)[1].(GradientStop.Color)"
+                                                                                      To="#FF388E3C" Duration="0:0:0.2"/>
+                                                                        <DoubleAnimation Storyboard.TargetName="BorderElement"
+                                                                                       Storyboard.TargetProperty="(Border.Effect).(DropShadowEffect.BlurRadius)"
+                                                                                       To="0" Duration="0:0:0.2"/>
+                                                                        <DoubleAnimation Storyboard.TargetName="BorderElement"
+                                                                                       Storyboard.TargetProperty="(Border.Effect).(DropShadowEffect.Opacity)"
+                                                                                       To="0" Duration="0:0:0.2"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </Trigger.ExitActions>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                         </StackPanel>
                     </Border>
                     

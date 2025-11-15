@@ -22,6 +22,9 @@ namespace AiCallPlatform.Models
         
         // 快捷短语分类列表
         public List<string> QuickPhraseCategories { get; set; }
+        
+        // ⭐ UI 布局设置
+        public UiLayoutSettings UiLayout { get; set; }
 
         public AppData()
         {
@@ -32,6 +35,7 @@ namespace AiCallPlatform.Models
             UserProfile = new UserProfile();
             QuickPhrases = new List<QuickPhrase>();
             QuickPhraseCategories = new List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
+            UiLayout = new UiLayoutSettings();
         }
     }
 
@@ -89,6 +93,71 @@ namespace AiCallPlatform.Models
             ThemeMode = 2; // 默认跟随系统
             IsActivated = false;
             ActivationApiKey = "";
+        }
+    }
+    
+    /// <summary>
+    /// UI 布局设置
+    /// </summary>
+    public class UiLayoutSettings
+    {
+        /// <summary>
+        /// 窗口宽度
+        /// </summary>
+        public double WindowWidth { get; set; }
+        
+        /// <summary>
+        /// 窗口高度
+        /// </summary>
+        public double WindowHeight { get; set; }
+        
+        /// <summary>
+        /// 窗口左边距（屏幕位置X）
+        /// </summary>
+        public double WindowLeft { get; set; }
+        
+        /// <summary>
+        /// 窗口上边距（屏幕位置Y）
+        /// </summary>
+        public double WindowTop { get; set; }
+        
+        /// <summary>
+        /// 窗口状态（Normal, Maximized, Minimized）
+        /// </summary>
+        public string WindowState { get; set; }
+        
+        /// <summary>
+        /// 侧边栏（对话列表）宽度
+        /// </summary>
+        public double SidebarWidth { get; set; }
+        
+        /// <summary>
+        /// 显示器设备名称（用于多显示器支持）
+        /// </summary>
+        public string ScreenDeviceName { get; set; }
+        
+        /// <summary>
+        /// 布局模板名称（可选："宽屏模式"、"窄屏模式"、"平衡模式"、"自定义"）
+        /// </summary>
+        public string LayoutTemplate { get; set; }
+        
+        /// <summary>
+        /// 主题模式：0=明亮模式(Light), 1=暗夜模式(Dark), 2=跟随系统(Auto)
+        /// </summary>
+        public int ThemeMode { get; set; }
+        
+        public UiLayoutSettings()
+        {
+            // 默认值（首次启动时使用）
+            WindowWidth = 0;  // 0 表示使用默认的屏幕80%
+            WindowHeight = 0;
+            WindowLeft = 0;
+            WindowTop = 0;
+            WindowState = "Normal";
+            SidebarWidth = 280;  // 默认侧边栏宽度
+            ScreenDeviceName = "";  // 空表示使用主显示器
+            LayoutTemplate = "自定义";  // 默认为自定义
+            ThemeMode = 2;  // 默认跟随系统
         }
     }
 }
