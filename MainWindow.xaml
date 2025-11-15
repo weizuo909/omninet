@@ -143,28 +143,54 @@
             </Style.Triggers>
         </Style>
 
-        <!-- 列表项样式 - 金色边框选中 -->
+        <!-- 列表项样式 - 现代化版：统一高度 + 强反馈 -->
         <Style x:Key="ListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Height" Value="50"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Border" 
                                 Background="Transparent" 
                                 BorderBrush="Transparent"
-                                BorderThickness="2"
-                                Padding="10,8"
-                                Margin="0,0,0,2"
-                                CornerRadius="6">
-                            <ContentPresenter/>
+                                BorderThickness="0,0,0,0"
+                                Padding="12,8"
+                                Margin="4,0,4,2"
+                                CornerRadius="8">
+                            <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <!-- 选中状态 -->
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#FFC107"/>
-                                <Setter TargetName="Border" Property="Background" Value="Transparent"/>
+                                <Setter TargetName="Border" Property="Background">
+                                    <Setter.Value>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#40667eea" Offset="0"/>
+                                            <GradientStop Color="#30764ba2" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="Transparent"/>
                             </Trigger>
+                            <!-- 悬停状态 -->
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="Transparent"/>
                             </Trigger>
+                            <!-- 选中 + 悬停 -->
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsSelected" Value="True"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Border" Property="Background">
+                                    <Setter.Value>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#50667eea" Offset="0"/>
+                                            <GradientStop Color="#40764ba2" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Setter.Value>
+                                </Setter>
+                            </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -676,31 +702,65 @@
                                         </ContextMenu>
                                     </Grid.ContextMenu>
 
+                                    <!-- 优化版：单行紧凑展示，统一高度 -->
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="{Binding Title}" 
-                                                  FontSize="14" 
-                                                  FontWeight="SemiBold"
+                                                  FontSize="13" 
+                                                  FontWeight="Medium"
                                                   Foreground="{DynamicResource TextBrush}"
-                                                  TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding UpdatedAt, StringFormat='更新于 {0:MM-dd HH:mm}'}" 
-                                                  FontSize="11" 
+                                                  TextTrimming="CharacterEllipsis"
+                                                  MaxHeight="18"
+                                                  LineHeight="18"/>
+                                        <TextBlock Text="{Binding UpdatedAt, StringFormat='{}{0:MM-dd HH:mm}'}" 
+                                                  FontSize="10" 
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                  Margin="0,3,0,0"/>
+                                                  Opacity="0.7"
+                                                  Margin="0,2,0,0"
+                                                  MaxHeight="14"
+                                                  LineHeight="14"/>
                                     </StackPanel>
 
+                                    <!-- 删除按钮 - 现代化设计 -->
                                     <Button Grid.Column="1"
                                            x:Name="DeleteButton"
                                            Content="×"
                                            Command="{Binding DataContext.DeleteConversationCommand, 
                                                    RelativeSource={RelativeSource AncestorType=ListBox}}"
                                            CommandParameter="{Binding}"
-                                           Width="24" Height="24"
-                                           FontSize="16"
+                                           Width="22" Height="22"
+                                           FontSize="14"
                                            Background="Transparent"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                            BorderThickness="0"
                                            Cursor="Hand"
-                                           ToolTip="删除对话"/>
+                                           ToolTip="删除对话"
+                                           Opacity="0.6"
+                                           VerticalAlignment="Center">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="border"
+                                                                   Background="{TemplateBinding Background}"
+                                                                   CornerRadius="11"
+                                                                   BorderThickness="0">
+                                                                <ContentPresenter HorizontalAlignment="Center" 
+                                                                                VerticalAlignment="Center"/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="border" Property="Background" Value="#FFE0E0E0"/>
+                                                                    <Setter Property="Foreground" Value="#FF5252"/>
+                                                                    <Setter Property="Opacity" Value="1"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -1207,6 +1267,9 @@
                                            Modifiers="Control"
                                            Command="{Binding SendMessageCommand}"/>
                             </TextBox.InputBindings>
+                            <TextBox.CommandBindings>
+                                <CommandBinding Command="Paste" Executed="PasteCommand_Executed"/>
+                            </TextBox.CommandBindings>
                         </TextBox>
 
                         <!-- 发送按钮（不在生成中时显示） -->

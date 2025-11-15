@@ -19,6 +19,9 @@ namespace AiCallPlatform.ViewModels
     /// </summary>
     public class MainViewModel : ViewModelBase
     {
+        // 🔔 流式输出完成事件（通知MainWindow同步最后一条消息到WebView）
+        public event EventHandler<Message> StreamingCompleted;
+        
         private readonly DataService _dataService;
         private readonly ApiService _apiService;
         private AppData _appData;
@@ -575,12 +578,13 @@ namespace AiCallPlatform.ViewModels
                     EnableWebSearch && IsWebSearchActuallySupported,
                     chunk =>
                     {
-                        // 使用 Dispatcher 确保在UI线程更新
+                        // 使用 Dispatcher 确保在UI线程更新，使用 Normal 优先级确保及时更新
                         Application.Current.Dispatcher.InvokeAsync(() =>
                         {
                             // 直接修改 Content，会自动触发 PropertyChanged 事件
                             assistantMessage.Content += chunk;
-                        }, System.Windows.Threading.DispatcherPriority.Background);
+                            System.Diagnostics.Debug.WriteLine($"🔄 [ViewModel传递] Chunk长度: {chunk.Length}, 消息总长度: {assistantMessage.Content.Length}");
+                        }, System.Windows.Threading.DispatcherPriority.Normal);
                     },
                     step =>
                     {
@@ -588,7 +592,7 @@ namespace AiCallPlatform.ViewModels
                         Application.Current.Dispatcher.InvokeAsync(() =>
                         {
                             ToolSteps.Add(step);
-                        }, System.Windows.Threading.DispatcherPriority.Background);
+                        }, System.Windows.Threading.DispatcherPriority.Normal);
                     },
                     cancellationToken);
                 
@@ -599,6 +603,21 @@ namespace AiCallPlatform.ViewModels
                 Application.Current.Dispatcher.Invoke(() =>
                 {
                     assistantMessage.IsStreaming = false;
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ [ViewModel完成] 最终消息长度: {assistantMessage.Content.Length} 字符");
+                    System.Diagnostics.Debug.WriteLine($"📊 [ViewModel完成] 前100字符: {assistantMessage.Content.Substring(0, Math.Min(100, assistantMessage.Content.Length))}");
+                    System.Diagnostics.Debug.WriteLine($"📊 [ViewModel完成] 后100字符: {(assistantMessage.Content.Length > 100 ? assistantMessage.Content.Substring(assistantMessage.Content.Length - 100) : "内容不足100字")}");
+                    
+                    // 🔔 触发流式输出完成事件，通知MainWindow同步消息到WebView
+                    try
+                    {
+                        StreamingCompleted?.Invoke(this, assistantMessage);
+                        System.Diagnostics.Debug.WriteLine($"🔔 [ViewModel] 已触发 StreamingCompleted 事件");
+                    }
+                    catch (Exception evtEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ [ViewModel] StreamingCompleted 事件处理失败: {evtEx.Message}");
+                    }
                     
                     // ⭐ 如果启用了联网搜索，添加AI回复完成步骤
                     if (EnableWebSearch && !string.IsNullOrEmpty(assistantMessage.Content))

@@ -71,6 +71,9 @@ namespace AiCallPlatform
             // ⭐ 监听消息集合变化（用于 WebView2 同步）
             _viewModel.Messages.CollectionChanged += Messages_CollectionChanged;
             
+            // 🔔 监听流式输出完成事件
+            _viewModel.StreamingCompleted += OnStreamingCompleted;
+            
             // ⭐ 先初始化托盘图标（在窗口显示前）
             InitializeTrayIcon();
             
@@ -861,10 +864,23 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 输入框按键处理（Ctrl+V 粘贴图片）
+        /// 输入框按键处理（Ctrl+A 全选、Ctrl+V 粘贴图片）
         /// </summary>
         private void InputTextBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
+            var textBox = sender as TextBox;
+            if (textBox == null) return;
+
+            // ⭐ Ctrl+A 全选：只选中输入框内的文本，不选中工具栏按钮
+            if (e.Key == System.Windows.Input.Key.A && 
+                (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                textBox.SelectAll();
+                e.Handled = true;  // 阻止事件冒泡，防止选中整个容器
+                System.Diagnostics.Debug.WriteLine("✅ Ctrl+A 已拦截，仅选中输入框内容");
+                return;
+            }
+
             // Ctrl+V 粘贴图片
             if (e.Key == System.Windows.Input.Key.V && 
                 (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
@@ -903,6 +919,38 @@ namespace AiCallPlatform
                             MessageBoxButton.OK, MessageBoxImage.Error);
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// 重写粘贴命令（清理格式，只保留纯文本）
+        /// </summary>
+        private void PasteCommand_Executed(object sender, ExecutedRoutedEventArgs e)
+        {
+            var textBox = sender as TextBox;
+            if (textBox == null) return;
+
+            // 只处理文本粘贴
+            if (!Clipboard.ContainsText()) return;
+
+            try
+            {
+                // ⭐ 关键：先把剪贴板内容转成纯文本，清除所有格式
+                string plainText = Clipboard.GetText(TextDataFormat.UnicodeText);
+                if (string.IsNullOrEmpty(plainText)) return;
+
+                // 临时清空剪贴板，然后只放入纯文本
+                Clipboard.Clear();
+                Clipboard.SetText(plainText, TextDataFormat.UnicodeText);
+
+                // 使用 TextBox 自带的 Paste 方法（此时剪贴板只有纯文本）
+                textBox.Paste();
+
+                System.Diagnostics.Debug.WriteLine($"✅ 已清理格式粘贴: {plainText.Length} 字符");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 粘贴失败: {ex.Message}");
             }
         }
 
@@ -4032,29 +4080,23 @@ namespace AiCallPlatform
                                         var chunk = currentContent.Substring(lastLength);
                                         _streamingMessageLastLength[msg] = currentContent.Length;
                                         
+                                        System.Diagnostics.Debug.WriteLine($"📤 [MainWindow] 发送 chunk 到 WebView: {chunk.Length} 字符");
                                         var escapedChunk = System.Text.Json.JsonSerializer.Serialize(chunk);
                                         await ChatView.CoreWebView2.ExecuteScriptAsync(
                                             $"window.chatApi.appendStreamChunk({escapedChunk})");
                                     }
                                 }
-                                else if (pe.PropertyName == nameof(msg.IsStreaming) && !msg.IsStreaming)
-                                {
-                                    // 流式输出结束
-                                    await ChatView.CoreWebView2.ExecuteScriptAsync(
-                                        "window.chatApi.endStreaming()");
-                                    
-                                    // 清理记录
-                                    _streamingMessageLastLength.Remove(msg);
-                                }
+                                // ⭐ 注意：不在这里处理 IsStreaming = false，统一由 StreamingCompleted 事件处理
+                                // 这样可以避免重复调用 endStreaming() 和确保最终内容完整
                             };
                         }
                         else
                         {
                             // 普通消息，直接显示（包含附件）
                             var role = msg.Role.ToString().ToLower();
-                            var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
+                            var contentLength = msg.Content?.Length ?? 0;
                             
-                            System.Diagnostics.Debug.WriteLine($"📝 准备同步消息: Role={role}, Content长度={msg.Content?.Length ?? 0}");
+                            System.Diagnostics.Debug.WriteLine($"📝 准备同步消息: Role={role}, Content长度={contentLength}");
                             
                             // 序列化附件
                             string attachmentsJson = "null";
@@ -4076,28 +4118,56 @@ namespace AiCallPlatform
                                 
                                 attachmentsJson = System.Text.Json.JsonSerializer.Serialize(attachmentData);
                                 System.Diagnostics.Debug.WriteLine($"📦 附件JSON长度: {attachmentsJson.Length}");
-                                System.Diagnostics.Debug.WriteLine($"📦 附件JSON内容: {attachmentsJson}");
                             }
                             
+                            var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
                             var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson})";
-                            System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}");
+                            var scriptLength = script.Length;
+                            
+                            System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {scriptLength} ({scriptLength / 1024:F1} KB)");
                             
                             try
                             {
-                                await ChatView.CoreWebView2.ExecuteScriptAsync(script);
-                                System.Diagnostics.Debug.WriteLine($"✅ 消息同步成功");
+                                // 🚀 对超大数据（>2MB）使用 PostWebMessageAsJson 避免 ExecuteScriptAsync 限制
+                                if (scriptLength > 2 * 1024 * 1024)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"📊 数据过大({scriptLength / 1024 / 1024:F2} MB)，使用 PostWebMessageAsJson");
+                                    
+                                    var messageData = new
+                                    {
+                                        type = "appendMessage",
+                                        role = role,
+                                        content = msg.Content ?? "",
+                                        attachments = msg.Attachments?.Select(att => new
+                                        {
+                                            FileName = att.FileName,
+                                            FilePath = att.FilePath,
+                                            Type = (int)att.Type,
+                                            DataUrl = GetImageDataUrl(att)
+                                        }).ToList()
+                                    };
+                                    
+                                    var json = System.Text.Json.JsonSerializer.Serialize(messageData);
+                                    ChatView.CoreWebView2.PostWebMessageAsJson(json); // 注意：此方法是 void，不需要 await
+                                    System.Diagnostics.Debug.WriteLine($"✅ 大数据通过 PostWebMessageAsJson 发送成功");
+                                }
+                                else
+                                {
+                                    await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                                    System.Diagnostics.Debug.WriteLine($"✅ 消息同步成功");
+                                }
                             }
                             catch (Exception scriptEx)
                             {
-                                System.Diagnostics.Debug.WriteLine($"❌ ExecuteScriptAsync 失败: {scriptEx.Message}");
+                                System.Diagnostics.Debug.WriteLine($"❌ 消息同步失败: {scriptEx.Message}");
                                 System.Diagnostics.Debug.WriteLine($"❌ 堆栈跟踪: {scriptEx.StackTrace}");
                                 
-                                // 如果是因为字符串太长，尝试直接通过 WebMessageReceived 传递
-                                if (script.Length > 1000000) // 大于 1MB
+                                // 如果是因为字符串太长
+                                if (scriptLength > 1000000)
                                 {
-                                    System.Diagnostics.Debug.WriteLine($"⚠️ 脚本过长 ({script.Length} 字符)，图片可能过大");
-                                    MessageBox.Show($"图片太大，无法显示！\n\n文件名: {msg.Attachments?[0]?.FileName}\n大小: {script.Length / 1024 / 1024:F2} MB\n\n建议使用小于 1MB 的图片。", 
-                                        "图片过大", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                    System.Diagnostics.Debug.WriteLine($"⚠️ 数据过大 ({scriptLength / 1024 / 1024:F2} MB)");
+                                    MessageBox.Show($"数据过大，无法显示！\n\n大小: {scriptLength / 1024 / 1024:F2} MB\n\n这可能是由于：\n1. 消息内容过长（超过{contentLength}字符）\n2. 图片过大\n\n建议：\n- 使用较小的图片\n- 分段发送长文本", 
+                                        "数据过大", MessageBoxButton.OK, MessageBoxImage.Warning);
                                 }
                                 throw;
                             }
@@ -4114,6 +4184,55 @@ namespace AiCallPlatform
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"⚠️ 同步消息到 WebView2 失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 流式输出完成事件处理 - 确保最后一条消息同步到WebView
+        /// </summary>
+        private async void OnStreamingCompleted(object sender, Message completedMessage)
+        {
+            if (!_isWebViewInitialized || completedMessage == null) return;
+
+            try
+            {
+                var finalLength = completedMessage.Content?.Length ?? 0;
+                System.Diagnostics.Debug.WriteLine($"🔔 [MainWindow] 收到 StreamingCompleted 事件，最终消息长度: {finalLength}");
+                
+                // ⭐ 步骤1：检查是否还有未发送的 chunk（PropertyChanged 可能有延迟）
+                var lastSentLength = _streamingMessageLastLength.ContainsKey(completedMessage) 
+                    ? _streamingMessageLastLength[completedMessage] : 0;
+                
+                if (finalLength > lastSentLength)
+                {
+                    // 发送最后的 chunk
+                    var finalChunk = completedMessage.Content.Substring(lastSentLength);
+                    System.Diagnostics.Debug.WriteLine($"📤 [MainWindow] 发送最后的 chunk: {finalChunk.Length} 字符（从 {lastSentLength} 到 {finalLength}）");
+                    
+                    var escapedChunk = System.Text.Json.JsonSerializer.Serialize(finalChunk);
+                    await ChatView.CoreWebView2.ExecuteScriptAsync(
+                        $"window.chatApi.appendStreamChunk({escapedChunk})");
+                    
+                    _streamingMessageLastLength[completedMessage] = finalLength;
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"✓ [MainWindow] 所有 chunks 已发送完毕（{lastSentLength}/{finalLength}）");
+                }
+                
+                // ⭐ 步骤2：调用 endStreaming() 结束流式输出
+                System.Diagnostics.Debug.WriteLine($"🔄 [MainWindow] 调用 endStreaming()...");
+                await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.endStreaming()");
+                
+                System.Diagnostics.Debug.WriteLine($"✅ [MainWindow] 流式输出完成处理已完成");
+                
+                // 清理流式输出记录
+                _streamingMessageLastLength.Remove(completedMessage);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ [MainWindow] OnStreamingCompleted 失败: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"⚠️ 堆栈跟踪: {ex.StackTrace}");
             }
         }
 

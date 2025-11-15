@@ -46,6 +46,7 @@ namespace AiCallPlatform.Services
     public class ApiService
     {
         private readonly HttpClient _httpClient;
+        private static bool _hasLoggedSseError = false; // ⭐ 日志节流：只记录一次解析异常
 
         public ApiService()
         {
@@ -119,15 +120,29 @@ namespace AiCallPlatform.Services
                             {
                                 var json = JObject.Parse(data);
                                 
-                                var delta = json["choices"]?[0]?["delta"];
+                                // ⭐ 使用显式类型转换，层层安全解析（避免 JValue 异常）
+                                var choices = json["choices"] as JArray;
+                                var firstChoice = choices?.FirstOrDefault() as JObject;
+                                var delta = firstChoice?["delta"] as JObject;
+                                
+                                if (delta == null)
+                                {
+                                    // delta 为空，跳过此块
+                                    continue;
+                                }
                                 
                                 // ⭐ 检测工具调用（联网搜索）
-                                var toolCalls = delta?["tool_calls"] as JArray;
+                                var toolCalls = delta["tool_calls"] as JArray;
                                 if (toolCalls != null && toolCalls.Count > 0)
                                 {
-                                    foreach (var toolCall in toolCalls)
+                                    foreach (var toolCallToken in toolCalls)
                                     {
-                                        var functionName = toolCall["function"]?["name"]?.ToString();
+                                        var toolCallObj = toolCallToken as JObject;
+                                        if (toolCallObj == null) continue;
+                                        
+                                        var functionObj = toolCallObj["function"] as JObject;
+                                        var functionName = functionObj?["name"]?.ToString();
+                                        
                                         if (functionName == "web_search" || functionName == "search")
                                         {
                                             var step = new Models.ToolStep
@@ -143,63 +158,88 @@ namespace AiCallPlatform.Services
                                     }
                                 }
                                 
-                                // 提取文本内容
-                                var content = delta?["content"]?.ToString();
-                                if (!string.IsNullOrEmpty(content))
-                                {
-                                    fullResponse.Append(content);
-                                    onChunkReceived?.Invoke(content);
-                                }
+                                // ⭐ 正确处理 content 字段（可能是字符串或数组）
+                                var contentToken = delta["content"];
                                 
-                                // 提取多模态内容（如图片URL）
-                                var contentArray = delta?["content"] as JArray;
-                                if (contentArray != null)
+                                if (contentToken != null)
                                 {
-                                    foreach (var item in contentArray)
+                                    // 检查是否是数组（多模态内容）
+                                    if (contentToken is JArray contentArray)
                                     {
-                                        var type = item["type"]?.ToString();
-                                        if (type == "image_url")
+                                        foreach (var itemToken in contentArray)
                                         {
-                                            var imageUrl = item["image_url"]?["url"]?.ToString();
-                                            if (!string.IsNullOrEmpty(imageUrl))
+                                            var item = itemToken as JObject;
+                                            if (item == null) continue;
+                                            
+                                            var type = item["type"]?.ToString();
+                                            if (type == "image_url")
                                             {
-                                                attachments.Add(new MessageAttachment
+                                                var imageUrlObj = item["image_url"] as JObject;
+                                                var imageUrl = imageUrlObj?["url"]?.ToString();
+                                                
+                                                if (!string.IsNullOrEmpty(imageUrl))
                                                 {
-                                                    FileName = "AI生成的图片",
-                                                    FilePath = imageUrl,
-                                                    Type = ContentType.ImageUrl,
-                                                    FileSize = 0
-                                                });
+                                                    attachments.Add(new MessageAttachment
+                                                    {
+                                                        FileName = "AI生成的图片",
+                                                        FilePath = imageUrl,
+                                                        Type = ContentType.ImageUrl,
+                                                        FileSize = 0
+                                                    });
+                                                }
+                                            }
+                                            else if (type == "text")
+                                            {
+                                                var text = item["text"]?.ToString();
+                                                if (!string.IsNullOrEmpty(text))
+                                                {
+                                                    fullResponse.Append(text);
+                                                    onChunkReceived?.Invoke(text);
+                                                    System.Diagnostics.Debug.WriteLine($"📥 [API接收] Chunk长度: {text.Length}, 累计: {fullResponse.Length}");
+                                                }
                                             }
                                         }
-                                        else if (type == "text")
+                                    }
+                                    // 如果是字符串（普通文本内容）
+                                    else
+                                    {
+                                        var content = contentToken.ToString();
+                                        if (!string.IsNullOrEmpty(content))
                                         {
-                                            var text = item["text"]?.ToString();
-                                            if (!string.IsNullOrEmpty(text))
-                                            {
-                                                fullResponse.Append(text);
-                                                onChunkReceived?.Invoke(text);
-                                            }
+                                            fullResponse.Append(content);
+                                            onChunkReceived?.Invoke(content);
+                                            System.Diagnostics.Debug.WriteLine($"📥 [API接收] Chunk长度: {content.Length}, 累计总长度: {fullResponse.Length}");
                                         }
                                     }
                                 }
 
                                 // 提取 token 使用信息（通常在最后一个响应中）
-                                var usage = json["usage"];
-                                if (usage != null)
+                                var usageObj = json["usage"] as JObject;
+                                if (usageObj != null)
                                 {
                                     tokenUsage = new TokenUsage
                                     {
-                                        PromptTokens = usage["prompt_tokens"]?.Value<int>() ?? 0,
-                                        CompletionTokens = usage["completion_tokens"]?.Value<int>() ?? 0,
-                                        TotalTokens = usage["total_tokens"]?.Value<int>() ?? 0
+                                        PromptTokens = usageObj["prompt_tokens"]?.Value<int>() ?? 0,
+                                        CompletionTokens = usageObj["completion_tokens"]?.Value<int>() ?? 0,
+                                        TotalTokens = usageObj["total_tokens"]?.Value<int>() ?? 0
                                     };
                                     
                                     // 调试信息
                                     System.Diagnostics.Debug.WriteLine($"✅ API返回Token数据: 输入={tokenUsage.PromptTokens}t, 输出={tokenUsage.CompletionTokens}t");
                                 }
                             }
-                            catch { }
+                            catch (Exception parseEx)
+                            {
+                                // ⚠️ 只记录一次解析错误，避免日志刷屏
+                                if (!_hasLoggedSseError)
+                                {
+                                    _hasLoggedSseError = true;
+                                    System.Diagnostics.Debug.WriteLine($"⚠️ SSE解析异常（首次）: {parseEx.GetType().Name}: {parseEx.Message}");
+                                    System.Diagnostics.Debug.WriteLine($"⚠️ 原始数据(前200字): {data?.Substring(0, Math.Min(200, data?.Length ?? 0))}");
+                                    System.Diagnostics.Debug.WriteLine($"⚠️ 后续相同异常将不再记录，流式输出将继续...");
+                                }
+                                // 不中断流式输出，继续处理下一个数据块
+                            }
                         }
                     }
                 }
@@ -208,6 +248,10 @@ namespace AiCallPlatform.Services
                 result.Usage = tokenUsage;
                 result.Attachments = attachments;
                 result.ToolSteps = toolSteps;
+                
+                System.Diagnostics.Debug.WriteLine($"✅ [API接收完成] 最终内容长度: {result.Response.Length} 字符");
+                System.Diagnostics.Debug.WriteLine($"📊 [API接收完成] 前100字符: {result.Response.Substring(0, Math.Min(100, result.Response.Length))}");
+                System.Diagnostics.Debug.WriteLine($"📊 [API接收完成] 后100字符: {(result.Response.Length > 100 ? result.Response.Substring(result.Response.Length - 100) : "内容不足100字")}");
                 
                 return result;
             }
@@ -307,9 +351,36 @@ namespace AiCallPlatform.Services
                 { "model", config.Model },
                 { "messages", messagesArray },
                 { "temperature", config.Temperature },
-                { "max_tokens", config.MaxTokens },
                 { "stream", true }
             };
+
+            // ⭐ MaxTokens 处理：0 表示不限制，传一个超大值；否则用用户设置的值
+            if (config.MaxTokens > 0)
+            {
+                requestDict["max_tokens"] = config.MaxTokens;
+            }
+            else
+            {
+                // 设置为 0 时，根据模型智能选择合适的值
+                // Claude Sonnet: 8192, GPT-4: 16384, 其他: 8192
+                int defaultMaxTokens = 8192;
+                
+                if (config.Model.Contains("claude"))
+                {
+                    defaultMaxTokens = 8192;  // Claude 系列默认 8192
+                }
+                else if (config.Model.Contains("gpt-4") || config.Model.Contains("gpt-4o"))
+                {
+                    defaultMaxTokens = 16384;  // GPT-4 系列支持更大
+                }
+                else if (config.Model.Contains("deepseek"))
+                {
+                    defaultMaxTokens = 8192;  // DeepSeek 默认 8192
+                }
+                
+                requestDict["max_tokens"] = defaultMaxTokens;
+                System.Diagnostics.Debug.WriteLine($"⭐ MaxTokens=0，已智能设置为 {defaultMaxTokens} (模型: {config.Model})");
+            }
 
             // 如果需要在流式响应中返回 token 使用信息
             if (includeStreamOptions)

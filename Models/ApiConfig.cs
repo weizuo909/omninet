@@ -22,7 +22,7 @@ namespace AiCallPlatform.Models
         {
             Id = Guid.NewGuid().ToString();
             Temperature = 0.7;
-            MaxTokens = 2000;
+            MaxTokens = 0;  // ⭐ 默认不限制（0 表示无限制，由 API 自动决定）
             CreatedAt = DateTime.Now;
         }
     }

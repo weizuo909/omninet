@@ -658,16 +658,89 @@
                                           Width="30"/>
                             </Grid>
 
-                            <!-- Max Tokens -->
-                            <TextBlock Text="最大 Tokens" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                            <TextBox x:Name="TxtMaxTokens" 
-                                    Text="2000"
-                                    Margin="0,0,0,15"/>
+                            <!-- Max Tokens - 美化版 -->
+                            <Border Background="{DynamicResource HoverBackgroundBrush}" 
+                                    CornerRadius="8" 
+                                    Padding="15"
+                                    Margin="0,0,0,15">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <!-- 标题和图标 -->
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                            <TextBlock Text="📝" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="最大输出长度" 
+                                                      FontWeight="SemiBold" 
+                                                      Foreground="{DynamicResource TextBrush}" 
+                                                      FontSize="14"
+                                                      VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    
+                                    <!-- 输入框 -->
+                                    <TextBox x:Name="TxtMaxTokens" 
+                                            Text="0"
+                                            FontSize="16"
+                                            Padding="10,8"
+                                            Margin="0,0,0,10"/>
+                                    
+                                    <!-- 说明文字 - 卡片式 -->
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}" 
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6" 
+                                            Padding="10,8"
+                                            Margin="0,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock FontSize="11" 
+                                                      Foreground="{DynamicResource TextBrush}" 
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="18">
+                                                <Run Text="💡 " FontSize="13"/>
+                                                <Run Text="推荐填 " FontWeight="SemiBold"/>
+                                                <Run Text="0" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" FontSize="13"/>
+                                                <Run Text=" = 不限制长度，AI 自由发挥"/>
+                                            </TextBlock>
+                                            <TextBlock FontSize="10" 
+                                                      Foreground="{DynamicResource TextBrush}" 
+                                                      TextWrapping="Wrap"
+                                                      Margin="0,5,0,0"
+                                                      Opacity="0.6">
+                                                <Run Text="• 填 4096 ≈ 3000字  "/>
+                                                <Run Text="• 填 8192 ≈ 6000字  "/>
+                                                <Run Text="• 填 16384 ≈ 12000字"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
 
-                            <!-- 设为默认 -->
-                            <CheckBox x:Name="ChkIsDefault" 
-                                     Content="设为默认配置"
-                                     Margin="0,10,0,20"/>
+                            <!-- 设为默认 - 美化版 -->
+                            <Border Background="{DynamicResource HoverBackgroundBrush}" 
+                                    CornerRadius="8" 
+                                    Padding="15"
+                                    Margin="0,0,0,20">
+                                <StackPanel>
+                                    <CheckBox x:Name="ChkIsDefault" 
+                                             FontSize="13"
+                                             FontWeight="SemiBold"
+                                             Foreground="{DynamicResource TextBrush}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="⭐" Margin="0,0,6,0"/>
+                                            <TextBlock Text="设为默认配置"/>
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <TextBlock Text="下次打开程序将自动使用此配置" 
+                                              FontSize="11" 
+                                              Foreground="{DynamicResource TextBrush}"
+                                              Opacity="0.6"
+                                              Margin="24,5,0,0"/>
+                                </StackPanel>
+                            </Border>
                             
                         </StackPanel>
                     </ScrollViewer>

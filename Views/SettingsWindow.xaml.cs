@@ -300,7 +300,7 @@ namespace AiCallPlatform.Views
             config.Model = modelInfo != null ? modelInfo.Name : displayText;
             
             config.Temperature = SliderTemperature.Value;
-            config.MaxTokens = int.TryParse(TxtMaxTokens.Text, out int maxTokens) ? maxTokens : 2000;
+            config.MaxTokens = int.TryParse(TxtMaxTokens.Text, out int maxTokens) ? maxTokens : 0;  // ⭐ 默认不限制（0 表示无限制）
 
             if (ChkIsDefault.IsChecked == true)
             {
