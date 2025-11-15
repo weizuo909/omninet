@@ -29,6 +29,7 @@ namespace AiCallPlatform
         private bool _isMinimizeButtonClicked = false; // 标记是否是点击最小化按钮触发的
         private bool _isFromCloseDialog = false; // 标记是否来自关闭确认对话框
         private Window _shortcutsWindow = null; // 快捷键列表窗口实例
+        private System.Windows.Threading.DispatcherTimer _focusTrackingTimer; // 智能焦点跟随定时器
 
         public MainWindow()
         {
@@ -92,8 +93,115 @@ namespace AiCallPlatform
             
             // 初始化主题
             InitializeTheme();
+            
+            // ⭐ 启动智能焦点跟随定时器
+            InitializeFocusTracking();
         }
         
+        /// <summary>
+        /// 初始化智能焦点跟随定时器（每50ms检查一次鼠标位置）
+        /// </summary>
+        private void InitializeFocusTracking()
+        {
+            _focusTrackingTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(50)
+            };
+            _focusTrackingTimer.Tick += FocusTrackingTimer_Tick;
+            _focusTrackingTimer.Start();
+            System.Diagnostics.Debug.WriteLine("✅ 智能焦点跟随已启动（50ms间隔）");
+        }
+
+        /// <summary>
+        /// 焦点跟随定时器 - 根据鼠标位置自动设置焦点（模拟鼠标点击效果）
+        /// </summary>
+        private void FocusTrackingTimer_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                // 获取鼠标相对于窗口的位置
+                var mousePos = Mouse.GetPosition(this);
+                
+                // 使用 VisualTreeHelper 找到鼠标位置下的元素
+                var hitElement = InputHitTest(mousePos) as DependencyObject;
+                
+                if (hitElement == null) return;
+                
+                // 向上查找，找到可获得焦点的父元素
+                var focusableElement = FindFocusableParent(hitElement);
+                
+                if (focusableElement != null)
+                {
+                    // ⭐ 转换为 UIElement 检查 IsFocused 属性
+                    var uiElement = focusableElement as UIElement;
+                    if (uiElement != null && !uiElement.IsFocused)
+                    {
+                        // 检查是否是对话列表或 WebView2
+                        if (focusableElement == ConversationListBox)
+                        {
+                            // ⭐ 模拟鼠标点击效果：强制键盘焦点
+                            Keyboard.Focus(ConversationListBox);
+                            ConversationListBox.Focus();
+                            System.Diagnostics.Debug.WriteLine("🎯 对话列表自动获得焦点（智能跟随）");
+                        }
+                        else if (focusableElement == ChatView)
+                        {
+                            // ⭐ 模拟鼠标点击效果：强制键盘焦点
+                            Keyboard.Focus(ChatView);
+                            ChatView.Focus();
+                            System.Diagnostics.Debug.WriteLine("🎯 WebView2 自动获得焦点（智能跟随）");
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // 忽略定时器中的异常，避免影响主流程
+            }
+        }
+
+        /// <summary>
+        /// 向上查找可获得焦点的父元素
+        /// </summary>
+        private DependencyObject FindFocusableParent(DependencyObject element)
+        {
+            while (element != null)
+            {
+                if (element is ListBox listBox && listBox.Name == "ConversationListBox")
+                    return listBox;
+                
+                if (element is Microsoft.Web.WebView2.Wpf.WebView2 webView && webView.Name == "ChatView")
+                    return webView;
+                
+                element = VisualTreeHelper.GetParent(element);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 对话列表鼠标进入事件 - 自动获得焦点
+        /// </summary>
+        private void ConversationListBox_MouseEnter(object sender, MouseEventArgs e)
+        {
+            if (sender is ListBox listBox && !listBox.IsFocused)
+            {
+                listBox.Focus();
+                System.Diagnostics.Debug.WriteLine("✅ 对话列表已获得焦点");
+            }
+        }
+
+        /// <summary>
+        /// WebView2 鼠标进入事件 - 自动获得焦点
+        /// </summary>
+        private void ChatView_MouseEnter(object sender, MouseEventArgs e)
+        {
+            if (sender is Microsoft.Web.WebView2.Wpf.WebView2 webView && !webView.IsFocused)
+            {
+                webView.Focus();
+                System.Diagnostics.Debug.WriteLine("✅ WebView2 已获得焦点");
+            }
+        }
+
         /// <summary>
         /// 初始化主题（从保存的设置中加载）
         /// </summary>
@@ -744,6 +852,16 @@ namespace AiCallPlatform
             {
                 ConversationListBox.SelectAll();
                 e.Handled = true;
+            }
+            // ⭐ ESC: 取消全选
+            else if (e.Key == Key.Escape)
+            {
+                if (ConversationListBox.SelectedItems.Count > 0)
+                {
+                    ConversationListBox.UnselectAll();
+                    System.Diagnostics.Debug.WriteLine("✅ ESC 已取消全选");
+                    e.Handled = true;
+                }
             }
             // F2: 重命名当前选中的对话
             else if (e.Key == Key.F2)
@@ -2216,6 +2334,10 @@ namespace AiCallPlatform
                     case CloseAction.Exit:
                         // ⭐ 彻底退出前先保存所有配置
                         _isReallyClosing = true;
+                        
+                        // ⭐ 停止智能焦点跟随定时器
+                        _focusTrackingTimer?.Stop();
+                        System.Diagnostics.Debug.WriteLine("✓ 智能焦点跟随定时器已停止");
                         
                         // ⭐ 停止本地图片服务器
                         _imageServer?.Stop();
