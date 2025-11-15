@@ -155,6 +155,10 @@ namespace AiCallPlatform.Services
                 {
                     data.QuickPhrases = new System.Collections.Generic.List<QuickPhrase>();
                 }
+                if (data.QuickPhraseCategories == null || data.QuickPhraseCategories.Count == 0)
+                {
+                    data.QuickPhraseCategories = new System.Collections.Generic.List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
+                }
                 
                 // ⭐ 如果没有API配置，添加默认配置（但不替换整个data对象）
                 if (data.ApiConfigs.Count == 0)

@@ -682,6 +682,21 @@ namespace AiCallPlatform.Views
                     QuickPhraseListBox.SelectedIndex = 0;
                 }
             }
+            
+            // 加载分类列表
+            LoadCategories();
+        }
+        
+        private void LoadCategories()
+        {
+            if (_appData?.QuickPhraseCategories != null)
+            {
+                CmbPhraseCategory.Items.Clear();
+                foreach (var category in _appData.QuickPhraseCategories)
+                {
+                    CmbPhraseCategory.Items.Add(category);
+                }
+            }
         }
 
         private void QuickPhraseListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -737,6 +752,12 @@ namespace AiCallPlatform.Views
             var dataService = new Services.DataService();
             dataService.SaveData(_appData);
             
+            // 通知主窗口更新聊天界面的快捷短语
+            if (Owner is MainWindow mainWindow)
+            {
+                mainWindow.RefreshQuickPhrasesInChat();
+            }
+            
             MessageBox.Show("快捷短语已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -764,7 +785,187 @@ namespace AiCallPlatform.Views
                 
                 var dataService = new Services.DataService();
                 dataService.SaveData(_appData);
+                
+                // 通知主窗口更新聊天界面的快捷短语
+                if (Owner is MainWindow mainWindow)
+                {
+                    mainWindow.RefreshQuickPhrasesInChat();
+                }
             }
+        }
+        
+        private void ManageCategories_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Window
+            {
+                Title = "管理分类",
+                Width = 500,
+                Height = 600,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                Background = this.Background,
+                ResizeMode = ResizeMode.NoResize
+            };
+            
+            var mainGrid = new Grid { Margin = new Thickness(20) };
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            
+            // 分类列表
+            var listBox = new ListBox
+            {
+                Margin = new Thickness(0, 0, 0, 15),
+                BorderThickness = new Thickness(1),
+                BorderBrush = (System.Windows.Media.Brush)FindResource("BorderBrush"),
+                Background = (System.Windows.Media.Brush)FindResource("InputBackgroundBrush"),
+                Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
+                Padding = new Thickness(10),
+                FontSize = 14
+            };
+            
+            // 设置ListBox项的样式
+            var itemContainerStyle = new Style(typeof(ListBoxItem));
+            itemContainerStyle.Setters.Add(new Setter(ListBoxItem.ForegroundProperty, FindResource("TextBrush")));
+            itemContainerStyle.Setters.Add(new Setter(ListBoxItem.PaddingProperty, new Thickness(10, 8, 10, 8)));
+            listBox.ItemContainerStyle = itemContainerStyle;
+            
+            listBox.ItemsSource = _appData.QuickPhraseCategories;
+            Grid.SetRow(listBox, 0);
+            mainGrid.Children.Add(listBox);
+            
+            // 添加分类的输入栏
+            var inputPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 15) };
+            Grid.SetRow(inputPanel, 1);
+            
+            var inputBox = new TextBox
+            {
+                Width = 300,
+                Height = 36,
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
+                Background = (System.Windows.Media.Brush)FindResource("InputBackgroundBrush"),
+                BorderBrush = (System.Windows.Media.Brush)FindResource("BorderBrush"),
+                Padding = new Thickness(10, 0, 10, 0),
+                FontSize = 14
+            };
+            
+            var addButton = new Button
+            {
+                Content = "➕ 添加",
+                Width = 100,
+                Height = 36,
+                Style = (Style)FindResource("ModernButtonStyle")
+            };
+            
+            addButton.Click += (s, args) =>
+            {
+                var newCategory = inputBox.Text.Trim();
+                if (string.IsNullOrWhiteSpace(newCategory))
+                {
+                    MessageBox.Show("请输入分类名称！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                
+                if (_appData.QuickPhraseCategories.Contains(newCategory))
+                {
+                    MessageBox.Show("该分类已存在！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                
+                _appData.QuickPhraseCategories.Add(newCategory);
+                listBox.Items.Refresh();
+                LoadCategories();
+                inputBox.Clear();
+                
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+                
+                // 通知主窗口更新聊天界面的快捷短语分类
+                if (Owner is MainWindow mainWindow)
+                {
+                    mainWindow.RefreshQuickPhrasesInChat();
+                }
+            };
+            
+            inputPanel.Children.Add(inputBox);
+            inputPanel.Children.Add(addButton);
+            mainGrid.Children.Add(inputPanel);
+            
+            // 底部按钮
+            var buttonPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            Grid.SetRow(buttonPanel, 2);
+            
+            var deleteButton = new Button
+            {
+                Content = "🗑️ 删除选中",
+                Width = 120,
+                Height = 40,
+                Margin = new Thickness(0, 0, 10, 0),
+                Style = (Style)FindResource("DangerButtonStyle")
+            };
+            
+            deleteButton.Click += (s, args) =>
+            {
+                if (listBox.SelectedItem is string category)
+                {
+                    // 检查是否有快捷短语使用该分类
+                    var usedCount = _appData.QuickPhrases.Count(p => p.Category == category);
+                    
+                    if (usedCount > 0)
+                    {
+                        var result = MessageBox.Show(
+                            $"有 {usedCount} 个快捷短语使用了该分类，删除后这些短语的分类将变为\"默认\"。\n\n确定要删除吗？",
+                            "确认删除",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Question);
+                        
+                        if (result == MessageBoxResult.No)
+                            return;
+                        
+                        // 将使用该分类的快捷短语改为"默认"
+                        foreach (var phrase in _appData.QuickPhrases.Where(p => p.Category == category))
+                        {
+                            phrase.Category = "默认";
+                        }
+                    }
+                    
+                    _appData.QuickPhraseCategories.Remove(category);
+                    listBox.Items.Refresh();
+                    LoadCategories();
+                    
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+                    
+                    // 通知主窗口更新聊天界面的快捷短语分类
+                    if (Owner is MainWindow mainWindow)
+                    {
+                        mainWindow.RefreshQuickPhrasesInChat();
+                    }
+                }
+                else
+                {
+                    MessageBox.Show("请先选择要删除的分类！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            };
+            
+            var closeButton = new Button
+            {
+                Content = "关闭",
+                Width = 100,
+                Height = 40,
+                Style = (Style)FindResource("SecondaryButtonStyle")
+            };
+            
+            closeButton.Click += (s, args) => dialog.Close();
+            
+            buttonPanel.Children.Add(deleteButton);
+            buttonPanel.Children.Add(closeButton);
+            mainGrid.Children.Add(buttonPanel);
+            
+            dialog.Content = mainGrid;
+            dialog.ShowDialog();
         }
 
         #endregion
@@ -2232,6 +2433,7 @@ namespace AiCallPlatform.Views
                         _appData.UserProfile = importedData.UserProfile ?? new UserProfile();
                         _appData.TraySettings = importedData.TraySettings ?? new TraySettings();
                         _appData.QuickPhrases = importedData.QuickPhrases ?? new List<QuickPhrase>();
+                        _appData.QuickPhraseCategories = importedData.QuickPhraseCategories ?? new List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
 
                         // 保存
                         var dataService = new Services.DataService();

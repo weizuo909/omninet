@@ -4197,17 +4197,34 @@ namespace AiCallPlatform
 
             try
             {
+                // 同步快捷短语列表
                 var quickPhrases = _viewModel.AppData.QuickPhrases ?? new System.Collections.Generic.List<Models.QuickPhrase>();
                 var phrasesJson = System.Text.Json.JsonSerializer.Serialize(quickPhrases);
                 await ChatView.CoreWebView2.ExecuteScriptAsync(
                     $"window.chatApi.setQuickPhrases({phrasesJson})");
                 
                 System.Diagnostics.Debug.WriteLine($"✅ 已同步 {quickPhrases.Count} 个快捷短语到 WebView2");
+                
+                // 同步分类列表
+                var categories = _viewModel.AppData.QuickPhraseCategories ?? new System.Collections.Generic.List<string> { "默认" };
+                var categoriesJson = System.Text.Json.JsonSerializer.Serialize(categories);
+                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                    $"window.chatApi.setQuickPhraseCategories({categoriesJson})");
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 已同步 {categories.Count} 个分类到 WebView2");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"⚠️ 同步快捷短语到 WebView2 失败：{ex.Message}");
             }
+        }
+        
+        /// <summary>
+        /// 刷新快捷短语数据到聊天界面（供设置窗口调用）
+        /// </summary>
+        public async void RefreshQuickPhrasesInChat()
+        {
+            await SyncQuickPhrasesToWebView();
         }
 
         /// <summary>

@@ -19,6 +19,9 @@ namespace AiCallPlatform.Models
         
         // 快捷短语列表
         public List<QuickPhrase> QuickPhrases { get; set; }
+        
+        // 快捷短语分类列表
+        public List<string> QuickPhraseCategories { get; set; }
 
         public AppData()
         {
@@ -28,6 +31,7 @@ namespace AiCallPlatform.Models
             TraySettings = new TraySettings();
             UserProfile = new UserProfile();
             QuickPhrases = new List<QuickPhrase>();
+            QuickPhraseCategories = new List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
         }
     }
 

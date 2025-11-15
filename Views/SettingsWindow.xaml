@@ -1182,17 +1182,26 @@
 
                                             <!-- 分类 -->
                                             <TextBlock Text="分类标签" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
-                                            <ComboBox x:Name="CmbPhraseCategory" 
-                                                     IsEditable="True"
-                                                     Height="36"
-                                                     Margin="0,0,0,15">
-                                                <ComboBoxItem Content="默认"/>
-                                                <ComboBoxItem Content="问候"/>
-                                                <ComboBoxItem Content="请求"/>
-                                                <ComboBoxItem Content="感谢"/>
-                                                <ComboBoxItem Content="工作"/>
-                                                <ComboBoxItem Content="编程"/>
-                                            </ComboBox>
+                                            <Grid Margin="0,0,0,15">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <ComboBox x:Name="CmbPhraseCategory" 
+                                                         Grid.Column="0"
+                                                         IsEditable="True"
+                                                         Height="36"
+                                                         Margin="0,0,10,0"/>
+                                                
+                                                <Button Grid.Column="1"
+                                                       Content="⚙️ 管理分类"
+                                                       Click="ManageCategories_Click"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="36"
+                                                       Padding="12,6"
+                                                       ToolTip="添加或删除分类"/>
+                                            </Grid>
 
                                             <!-- 内容 -->
                                             <TextBlock Text="短语内容" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,5"/>
