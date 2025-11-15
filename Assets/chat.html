@@ -209,7 +209,6 @@
         
         /* 输入区域 */
         #inputArea {
-            position: relative;
             display: flex;
             flex-wrap: wrap;
             gap: 12px;
@@ -301,20 +300,22 @@
             100% { transform: rotate(360deg); }
         }
         
-        /* Emoji 面板样式 - 从上方弹出 */
+        /* Emoji 面板样式 - 从上方弹出，完全不遮挡工具栏 */
         #emojiPanel {
             position: absolute;
             bottom: 100%;
             left: 0;
             right: 0;
+            margin-bottom: 12px;
             background: var(--emoji-panel-bg);
             border: 1px solid var(--emoji-panel-border);
-            border-radius: 12px 12px 0 0;
+            border-radius: 12px;
             box-shadow: var(--emoji-panel-shadow);
             max-height: 320px;
             overflow: hidden;
             transform-origin: bottom;
             animation: slideUpIn 0.2s ease-out;
+            z-index: 10001;
         }
         
         #emojiPanel.hidden {
@@ -332,56 +333,96 @@
             }
         }
         
-        /* ============ 快捷短语面板样式 ============ */
+        /* ============ 快捷短语面板样式 - 完全不遮挡工具栏 ============ */
         #quickPhrasePanel {
             position: absolute;
             bottom: 100%;
             left: 0;
             right: 0;
+            margin-bottom: 12px;
             background: var(--emoji-panel-bg);
             border: 1px solid var(--emoji-panel-border);
-            border-radius: 12px 12px 0 0;
+            border-radius: 12px;
             box-shadow: var(--emoji-panel-shadow);
-            max-height: 350px;
+            max-height: 420px;
             overflow: hidden;
             transform-origin: bottom;
             animation: slideUpIn 0.2s ease-out;
             display: flex;
             flex-direction: column;
+            z-index: 10001;
         }
         
         #quickPhrasePanel.hidden {
             display: none;
         }
         
-        .quick-phrase-header {
-            padding: 12px 16px;
-            border-bottom: 1px solid var(--emoji-panel-border);
+        /* 分类标签栏 */
+        .quick-phrase-tabs {
+            display: flex;
+            gap: 6px;
+            padding: 12px 12px 8px 12px;
             background: var(--emoji-tab-bg);
+            border-bottom: 1px solid var(--emoji-panel-border);
+            overflow-x: auto;
+            flex-wrap: nowrap;
+            scrollbar-width: thin;
+            z-index: 10002;
+            position: relative;
+        }
+        
+        .quick-phrase-tab {
+            padding: 10px 18px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px 8px 0 0;
+            white-space: nowrap;
+            transition: all 0.2s;
+            flex-shrink: 0;
+            min-height: 36px;
             display: flex;
             align-items: center;
-            gap: 12px;
+            justify-content: center;
         }
         
-        .quick-phrase-header span {
-            font-weight: 600;
+        .quick-phrase-tab:hover {
+            background: rgba(102, 126, 234, 0.1);
             color: var(--text-primary);
-            font-size: 14px;
+            transform: translateY(-1px);
         }
         
-        .quick-phrase-header input {
-            flex: 1;
-            padding: 6px 12px;
+        .quick-phrase-tab.active {
+            background: var(--emoji-panel-bg);
+            color: var(--border-hover);
+            font-weight: 600;
+        }
+        
+        /* 搜索栏 */
+        .quick-phrase-search {
+            padding: 12px;
+            border-bottom: 1px solid var(--emoji-panel-border);
+            background: var(--emoji-panel-bg);
+        }
+        
+        .quick-phrase-search input {
+            width: 100%;
+            padding: 8px 16px;
             border: 1px solid var(--input-border);
-            border-radius: 16px;
+            border-radius: 20px;
             background: var(--input-bg);
             color: var(--input-text);
             font-size: 13px;
             outline: none;
+            transition: all 0.2s;
         }
         
-        .quick-phrase-header input:focus {
+        .quick-phrase-search input:focus {
             border-color: var(--border-hover);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
         
         .quick-phrase-content {
@@ -463,13 +504,15 @@
         .emoji-tabs {
             display: flex;
             border-bottom: 1px solid var(--border-color);
-            padding: 8px 16px;
-            gap: 4px;
+            padding: 12px 16px 8px 16px;
+            gap: 6px;
             background: var(--emoji-tab-bg);
+            z-index: 10002;
+            position: relative;
         }
         
         .emoji-tab {
-            padding: 8px 16px;
+            padding: 10px 18px;
             background: var(--bg-secondary);
             border: none;
             border-radius: 6px;
@@ -477,10 +520,15 @@
             cursor: pointer;
             transition: all 0.2s;
             color: var(--text-primary);
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         
         .emoji-tab:hover {
             background: var(--emoji-item-hover);
+            transform: translateY(-1px);
         }
         
         .emoji-tab.active {
@@ -769,6 +817,29 @@
     
     <!-- 输入面板（类似 QQ 的完整功能） -->
     <div id="inputPanel">
+        <!-- Emoji 选择面板（从上方弹出） -->
+        <div id="emojiPanel" class="hidden">
+            <div class="emoji-tabs">
+                <button class="emoji-tab active" data-category="smileys">😊 表情</button>
+                <button class="emoji-tab" data-category="gestures">👋 手势</button>
+                <button class="emoji-tab" data-category="symbols">❤️ 符号</button>
+            </div>
+            <div class="emoji-content" id="emojiContent"></div>
+        </div>
+        
+        <!-- 快捷短语选择面板（从上方弹出） -->
+        <div id="quickPhrasePanel" class="hidden">
+            <div class="quick-phrase-tabs" id="phraseTabs">
+                <button class="quick-phrase-tab active" data-category="all">📋 全部</button>
+            </div>
+            <div class="quick-phrase-search">
+                <input type="text" id="phraseSearch" placeholder="🔍 搜索短语标题、内容..." />
+            </div>
+            <div class="quick-phrase-content" id="quickPhraseContent">
+                <div class="empty-hint">暂无快捷短语，请在设置中添加</div>
+            </div>
+        </div>
+        
         <!-- 工具栏 -->
         <div id="toolbar">
             <button id="emojiBtn" class="tool-btn" title="表情">😊</button>
@@ -782,27 +853,6 @@
         
         <!-- 输入框 -->
         <div id="inputArea">
-            <!-- Emoji 选择面板（从上方弹出） -->
-            <div id="emojiPanel" class="hidden">
-                <div class="emoji-tabs">
-                    <button class="emoji-tab active" data-category="smileys">😊 表情</button>
-                    <button class="emoji-tab" data-category="gestures">👋 手势</button>
-                    <button class="emoji-tab" data-category="symbols">❤️ 符号</button>
-                </div>
-                <div class="emoji-content" id="emojiContent"></div>
-            </div>
-            
-            <!-- 快捷短语选择面板（从上方弹出） -->
-            <div id="quickPhrasePanel" class="hidden">
-                <div class="quick-phrase-header">
-                    <span>💬 快捷短语</span>
-                    <input type="text" id="phraseSearch" placeholder="搜索短语..." />
-                </div>
-                <div class="quick-phrase-content" id="quickPhraseContent">
-                    <div class="empty-hint">暂无快捷短语，请在设置中添加</div>
-                </div>
-            </div>
-            
             <div id="input" contenteditable="true" placeholder="输入消息... (Ctrl+Enter 发送)"></div>
             <button id="sendBtn">发送</button>
         </div>
@@ -1303,9 +1353,16 @@
              */
             setQuickPhrases(phrases) {
                 quickPhrases = phrases || [];
+                currentCategory = 'all';
                 console.log(`✅ 已加载 ${quickPhrases.length} 个快捷短语`);
                 if (quickPhrases.length > 0) {
-                    console.log('📋 快捷短语列表:', quickPhrases.map(p => `"${p.Title}"`).join(', '));
+                    console.log('📋 快捷短语列表:', quickPhrases.map(p => `"${p.Title}" (${p.Category || '默认'})`).join(', '));
+                    // 如果面板是打开的，刷新显示
+                    if (!quickPhrasePanel.classList.contains('hidden')) {
+                        initPhraseTabs();
+                        phraseSearch.value = '';
+                        renderQuickPhrases();
+                    }
                 }
             },
             
@@ -1367,6 +1424,12 @@
         emojiBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             const isHidden = emojiPanel.classList.contains('hidden');
+            
+            // 关闭快捷短语面板
+            quickPhrasePanel.classList.add('hidden');
+            quickPhraseBtn.classList.remove('active');
+            
+            // 切换 emoji 面板
             emojiPanel.classList.toggle('hidden');
             emojiBtn.classList.toggle('active');
             
@@ -1430,6 +1493,9 @@
         
         // ============ 快捷短语功能 ============
         
+        // 当前选中的分类
+        let currentCategory = 'all';
+        
         // 切换快捷短语面板
         quickPhraseBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1444,28 +1510,64 @@
             quickPhraseBtn.classList.toggle('active');
             
             if (isHidden) {
+                initPhraseTabs();
                 renderQuickPhrases();
             }
         });
         
+        // 初始化分类标签
+        function initPhraseTabs() {
+            const phraseTabs = document.getElementById('phraseTabs');
+            if (!quickPhrases || quickPhrases.length === 0) return;
+            
+            // 获取所有唯一分类
+            const categories = ['all', ...new Set(quickPhrases.map(p => p.Category || '默认'))];
+            
+            phraseTabs.innerHTML = '';
+            categories.forEach(cat => {
+                const tab = document.createElement('button');
+                tab.className = 'quick-phrase-tab';
+                if (cat === currentCategory) tab.classList.add('active');
+                tab.dataset.category = cat;
+                
+                const icon = cat === 'all' ? '📋' : getCategoryIcon(cat);
+                tab.textContent = `${icon} ${cat === 'all' ? '全部' : cat}`;
+                
+                tab.addEventListener('click', () => {
+                    currentCategory = cat;
+                    document.querySelectorAll('.quick-phrase-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    renderQuickPhrases();
+                });
+                
+                phraseTabs.appendChild(tab);
+            });
+        }
+        
         // 渲染快捷短语列表
         function renderQuickPhrases(filterText = '') {
-            console.log(`🔍 渲染快捷短语，总数: ${quickPhrases?.length || 0}，筛选词: "${filterText}"`);
+            console.log(`🔍 渲染快捷短语，总数: ${quickPhrases?.length || 0}，分类: "${currentCategory}"，筛选词: "${filterText}"`);
             
             if (!quickPhrases || quickPhrases.length === 0) {
                 quickPhraseContent.innerHTML = '<div class="empty-hint" style="grid-column: 1/-1; text-align: center; color: var(--text-tertiary); padding: 40px 20px; font-size: 14px;">暂无快捷短语<br><small>请在设置中添加</small></div>';
                 return;
             }
             
-            // 过滤短语（同时搜索标题、内容和分类）
-            const filtered = filterText ? 
-                quickPhrases.filter(p => {
+            // 先按分类过滤
+            let filtered = currentCategory === 'all' ? 
+                quickPhrases : 
+                quickPhrases.filter(p => (p.Category || '默认') === currentCategory);
+            
+            // 再按搜索词过滤
+            if (filterText) {
+                filtered = filtered.filter(p => {
                     const searchText = filterText.toLowerCase();
                     const matchTitle = p.Title && p.Title.toLowerCase().includes(searchText);
                     const matchContent = p.Content && p.Content.toLowerCase().includes(searchText);
                     const matchCategory = p.Category && p.Category.toLowerCase().includes(searchText);
                     return matchTitle || matchContent || matchCategory;
-                }) : quickPhrases;
+                });
+            }
             
             console.log(`✅ 筛选后数量: ${filtered.length}`);
             

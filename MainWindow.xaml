@@ -1031,7 +1031,7 @@
                                FontSize="13">
                             <Button.ContextMenu>
                                 <ContextMenu x:Name="QuickPhraseMenu" 
-                                            Placement="Bottom"
+                                            Placement="Top"
                                             StaysOpen="False">
                                     <!-- 快捷短语会动态添加到这里 -->
                                 </ContextMenu>
