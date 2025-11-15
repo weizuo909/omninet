@@ -386,46 +386,71 @@
         
         .quick-phrase-content {
             overflow-y: auto;
-            padding: 8px;
-            max-height: 280px;
+            padding: 12px;
+            max-height: 360px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 8px;
         }
         
         .quick-phrase-item {
-            padding: 10px 12px;
+            padding: 12px;
             cursor: pointer;
             border-radius: 8px;
-            margin-bottom: 4px;
             transition: all 0.2s;
-            border: 1px solid transparent;
+            border: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 8px;
+            min-height: 100px;
+            position: relative;
         }
         
         .quick-phrase-item:hover {
             background: var(--emoji-item-hover);
             border-color: var(--border-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .quick-phrase-item-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: var(--emoji-tab-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
         }
         
         .quick-phrase-item-title {
             font-weight: 600;
             color: var(--text-primary);
             font-size: 13px;
-            margin-bottom: 4px;
-        }
-        
-        .quick-phrase-item-category {
-            font-size: 11px;
-            color: var(--text-tertiary);
-            margin-bottom: 6px;
-        }
-        
-        .quick-phrase-item-content {
-            font-size: 12px;
-            color: var(--text-secondary);
-            max-height: 40px;
+            line-height: 1.4;
             overflow: hidden;
             text-overflow: ellipsis;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
+            width: 100%;
+        }
+        
+        .quick-phrase-item-category {
+            font-size: 10px;
+            color: var(--text-tertiary);
+            padding: 2px 6px;
+            border-radius: 8px;
+            background: var(--emoji-tab-bg);
+            white-space: nowrap;
+            position: absolute;
+            top: 6px;
+            right: 6px;
         }
         
         .empty-hint {
@@ -1279,6 +1304,9 @@
             setQuickPhrases(phrases) {
                 quickPhrases = phrases || [];
                 console.log(`✅ 已加载 ${quickPhrases.length} 个快捷短语`);
+                if (quickPhrases.length > 0) {
+                    console.log('📋 快捷短语列表:', quickPhrases.map(p => `"${p.Title}"`).join(', '));
+                }
             },
             
             /**
@@ -1422,36 +1450,63 @@
         
         // 渲染快捷短语列表
         function renderQuickPhrases(filterText = '') {
+            console.log(`🔍 渲染快捷短语，总数: ${quickPhrases?.length || 0}，筛选词: "${filterText}"`);
+            
             if (!quickPhrases || quickPhrases.length === 0) {
-                quickPhraseContent.innerHTML = '<div class="empty-hint">暂无快捷短语，请在设置中添加</div>';
+                quickPhraseContent.innerHTML = '<div class="empty-hint" style="grid-column: 1/-1; text-align: center; color: var(--text-tertiary); padding: 40px 20px; font-size: 14px;">暂无快捷短语<br><small>请在设置中添加</small></div>';
                 return;
             }
             
-            // 过滤短语
+            // 过滤短语（同时搜索标题、内容和分类）
             const filtered = filterText ? 
-                quickPhrases.filter(p => 
-                    p.Title.toLowerCase().includes(filterText.toLowerCase()) ||
-                    p.Content.toLowerCase().includes(filterText.toLowerCase()) ||
-                    (p.Category && p.Category.toLowerCase().includes(filterText.toLowerCase()))
-                ) : quickPhrases;
+                quickPhrases.filter(p => {
+                    const searchText = filterText.toLowerCase();
+                    const matchTitle = p.Title && p.Title.toLowerCase().includes(searchText);
+                    const matchContent = p.Content && p.Content.toLowerCase().includes(searchText);
+                    const matchCategory = p.Category && p.Category.toLowerCase().includes(searchText);
+                    return matchTitle || matchContent || matchCategory;
+                }) : quickPhrases;
+            
+            console.log(`✅ 筛选后数量: ${filtered.length}`);
             
             if (filtered.length === 0) {
-                quickPhraseContent.innerHTML = '<div class="empty-hint">没有找到匹配的短语</div>';
+                quickPhraseContent.innerHTML = '<div class="empty-hint" style="grid-column: 1/-1; text-align: center; color: var(--text-tertiary); padding: 40px 20px; font-size: 14px;">🔍 没有找到匹配的短语<br><small>试试其他关键词</small></div>';
                 return;
             }
             
             quickPhraseContent.innerHTML = '';
-            filtered.forEach(phrase => {
+            filtered.forEach((phrase, index) => {
                 const item = document.createElement('div');
                 item.className = 'quick-phrase-item';
+                
+                // 根据分类选择图标
+                const categoryIcon = getCategoryIcon(phrase.Category);
+                
                 item.innerHTML = `
-                    <div class="quick-phrase-item-title">${escapeHtml(phrase.Title)}</div>
-                    <div class="quick-phrase-item-category">📁 ${escapeHtml(phrase.Category || '默认')}</div>
-                    <div class="quick-phrase-item-content">${escapeHtml(phrase.Content)}</div>
+                    <div class="quick-phrase-item-category">${escapeHtml(phrase.Category || '默认')}</div>
+                    <div class="quick-phrase-item-icon">${categoryIcon}</div>
+                    <div class="quick-phrase-item-title">${escapeHtml(phrase.Title || '无标题')}</div>
                 `;
                 item.onclick = () => useQuickPhrase(phrase);
+                item.title = phrase.Content || ''; // 鼠标悬停显示完整内容
                 quickPhraseContent.appendChild(item);
+                
+                console.log(`  [${index + 1}] ${phrase.Title}: ${phrase.Content?.substring(0, 30)}...`);
             });
+        }
+        
+        // 根据分类返回图标
+        function getCategoryIcon(category) {
+            const categoryLower = (category || '').toLowerCase();
+            if (categoryLower.includes('问候') || categoryLower.includes('打招呼')) return '👋';
+            if (categoryLower.includes('感谢')) return '🙏';
+            if (categoryLower.includes('道歉')) return '🙇';
+            if (categoryLower.includes('工作')) return '💼';
+            if (categoryLower.includes('代码')) return '💻';
+            if (categoryLower.includes('邮件')) return '📧';
+            if (categoryLower.includes('会议')) return '📅';
+            if (categoryLower.includes('提醒')) return '⏰';
+            return '💬';
         }
         
         // 使用快捷短语
