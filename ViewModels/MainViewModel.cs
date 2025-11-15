@@ -1023,6 +1023,12 @@ namespace AiCallPlatform.ViewModels
                 // 重新加载当前API配置
                 CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
                     ?? _appData.ApiConfigs.FirstOrDefault();
+                
+                // ⭐ 刷新对话列表（导入聊天记录后需要刷新界面）
+                LoadConversations();
+                
+                // ⭐ 重新计算当前分组总费用
+                CalculateCurrentGroupTotalCost();
             }
         }
 

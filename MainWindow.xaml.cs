@@ -1850,6 +1850,10 @@ namespace AiCallPlatform
             exitItem.Click += (s, e) => {
                 _isReallyClosing = true;
                 
+                // ⭐ 停止本地图片服务器
+                _imageServer?.Stop();
+                _imageServer?.Dispose();
+                
                 // ⭐ 退出前保存所有配置
                 try
                 {
@@ -2164,6 +2168,10 @@ namespace AiCallPlatform
                     case CloseAction.Exit:
                         // ⭐ 彻底退出前先保存所有配置
                         _isReallyClosing = true;
+                        
+                        // ⭐ 停止本地图片服务器
+                        _imageServer?.Stop();
+                        _imageServer?.Dispose();
                         
                         // 同步保存数据（确保配置不丢失）
                         try
@@ -3628,6 +3636,7 @@ namespace AiCallPlatform
         #region WebView2 聊天界面
 
         private bool _isWebViewInitialized = false;
+        private Services.LocalImageServer _imageServer;
 
         /// <summary>
         /// 初始化 WebView2
@@ -3636,8 +3645,35 @@ namespace AiCallPlatform
         {
             try
             {
+                // ⭐ 启动本地图片服务器
+                var attachmentFolder = System.IO.Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory.Replace("\\bin\\Debug\\", "").Replace("\\bin\\Release\\", ""),
+                    "AppData",
+                    "Attachments");
+                
+                if (!System.IO.Directory.Exists(attachmentFolder))
+                {
+                    System.IO.Directory.CreateDirectory(attachmentFolder);
+                }
+                
+                _imageServer = new Services.LocalImageServer(attachmentFolder);
+                if (_imageServer.Start())
+                {
+                    System.Diagnostics.Debug.WriteLine($"🌐 本地图片服务器已启动: {_imageServer.ServerUrl}");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("⚠️ 本地图片服务器启动失败，将使用 base64 DataUrl");
+                }
+                
                 await ChatView.EnsureCoreWebView2Async();
 
+                // ⭐ 配置 WebView2 设置：允许访问本地资源和localhost
+                ChatView.CoreWebView2.Settings.IsWebMessageEnabled = true;
+                ChatView.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = true;
+                ChatView.CoreWebView2.Settings.IsScriptEnabled = true;
+                ChatView.CoreWebView2.Settings.AreDevToolsEnabled = true; // 允许开发者工具（调试用）
+                
                 // 加载 chat.html
                 string htmlPath = System.IO.Path.Combine(
                     AppDomain.CurrentDomain.BaseDirectory,
@@ -3650,10 +3686,20 @@ namespace AiCallPlatform
                     return;
                 }
 
-                ChatView.CoreWebView2.Navigate($"file:///{htmlPath.Replace("\\", "/")}");
+                // ⭐ 使用虚拟主机映射，允许访问本地资源
+                var assetsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets");
+                ChatView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                    "app.local", 
+                    assetsFolder, 
+                    Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                
+                // 使用虚拟主机加载页面（这样就是http协议，可以访问localhost）
+                ChatView.CoreWebView2.Navigate("http://app.local/chat.html");
 
                 // 监听页面消息（用于 JS 向 C# 通信）
                 ChatView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
+                
+                System.Diagnostics.Debug.WriteLine("✅ WebView2 已配置：使用虚拟主机 http://app.local，允许访问localhost");
 
                 _isWebViewInitialized = true;
                 System.Diagnostics.Debug.WriteLine("✅ WebView2 初始化成功");
@@ -3682,6 +3728,15 @@ namespace AiCallPlatform
                     {
                         case "pageLoaded":
                             System.Diagnostics.Debug.WriteLine("✅ WebView2 页面加载完成");
+                            
+                            // ⭐ 将图片服务器URL传递给JavaScript
+                            if (_imageServer != null)
+                            {
+                                var serverUrl = _imageServer.ServerUrl;
+                                System.Diagnostics.Debug.WriteLine($"📤 发送图片服务器URL到JavaScript: {serverUrl}");
+                                _ = ChatView.CoreWebView2.ExecuteScriptAsync($"window.imageServerUrl = '{serverUrl}';");
+                            }
+                            
                             // 页面加载完成后，同步现有消息
                             _ = SyncMessagesToWebView();
                             break;
@@ -3734,6 +3789,198 @@ namespace AiCallPlatform
                             // ⭐ 用户点击停止按钮，中断AI响应
                             System.Diagnostics.Debug.WriteLine("🛑 收到停止生成请求");
                             _viewModel.StopGenerationCommand.Execute(null);
+                            break;
+                            
+                        case "openWithSystem":
+                            // ⭐ 用系统默认查看器打开图片
+                            if (message.TryGetValue("filePath", out var filePath))
+                            {
+                                var filePathStr = filePath.ToString();
+                                System.Diagnostics.Debug.WriteLine($"🖼️ 用系统查看器打开: {filePathStr}");
+                                
+                                try
+                                {
+                                    if (System.IO.File.Exists(filePathStr))
+                                    {
+                                        // 使用默认程序打开文件
+                                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                                        {
+                                            FileName = filePathStr,
+                                            UseShellExecute = true
+                                        });
+                                        System.Diagnostics.Debug.WriteLine($"✅ 已调用系统查看器");
+                                    }
+                                    else
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"❌ 文件不存在: {filePathStr}");
+                                        MessageBox.Show($"文件不存在：\n{filePathStr}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"❌ 打开图片失败: {ex.Message}");
+                                    MessageBox.Show($"无法打开图片：\n{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                                }
+                            }
+                            break;
+
+                        case "locateFile":
+                            // ⭐ 在文件管理器中定位文件
+                            if (message.TryGetValue("filePath", out var locateFilePath))
+                            {
+                                var locateFilePathStr = locateFilePath.ToString();
+                                System.Diagnostics.Debug.WriteLine($"📂 定位文件: {locateFilePathStr}");
+                                
+                                try
+                                {
+                                    if (System.IO.File.Exists(locateFilePathStr))
+                                    {
+                                        // 使用 explorer.exe /select 参数定位文件
+                                        System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{locateFilePathStr}\"");
+                                        System.Diagnostics.Debug.WriteLine($"✅ 已在文件管理器中定位文件");
+                                    }
+                                    else
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"❌ 文件不存在: {locateFilePathStr}");
+                                        MessageBox.Show($"文件不存在：\n{locateFilePathStr}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"❌ 定位文件失败: {ex.Message}");
+                                    MessageBox.Show($"无法定位文件：\n{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                                }
+                            }
+                            break;
+
+                        case "saveAs":
+                            // ⭐ 另存为对话框
+                            if (message.TryGetValue("filePath", out var saveAsFilePath) && 
+                                message.TryGetValue("fileName", out var saveAsFileName))
+                            {
+                                var sourceFilePathStr = saveAsFilePath.ToString();
+                                var fileNameStr = saveAsFileName.ToString();
+                                System.Diagnostics.Debug.WriteLine($"💾 另存为: {fileNameStr}");
+                                
+                                try
+                                {
+                                    if (System.IO.File.Exists(sourceFilePathStr))
+                                    {
+                                        // 使用 SaveFileDialog
+                                        var saveFileDialog = new Microsoft.Win32.SaveFileDialog
+                                        {
+                                            FileName = fileNameStr,
+                                            Filter = "PNG 图片|*.png|JPEG 图片|*.jpg;*.jpeg|所有文件|*.*",
+                                            Title = "另存为",
+                                            DefaultExt = System.IO.Path.GetExtension(fileNameStr)
+                                        };
+                                        
+                                        if (saveFileDialog.ShowDialog() == true)
+                                        {
+                                            System.IO.File.Copy(sourceFilePathStr, saveFileDialog.FileName, true);
+                                            System.Diagnostics.Debug.WriteLine($"✅ 文件已保存到: {saveFileDialog.FileName}");
+                                            MessageBox.Show($"文件已成功保存到：\n{saveFileDialog.FileName}", "保存成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                                        }
+                                    }
+                                    else
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"❌ 源文件不存在: {sourceFilePathStr}");
+                                        MessageBox.Show($"源文件不存在：\n{sourceFilePathStr}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"❌ 保存文件失败: {ex.Message}");
+                                    MessageBox.Show($"保存文件失败：\n{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                                }
+                            }
+                            break;
+
+                        case "saveAllImages":
+                            // ⭐ 批量保存所有图片
+                            if (message.TryGetValue("images", out var imagesObj))
+                            {
+                                try
+                                {
+                                    var imagesJson = imagesObj.ToString();
+                                    var images = System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.List<System.Collections.Generic.Dictionary<string, string>>>(imagesJson);
+                                    
+                                    if (images != null && images.Count > 0)
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"💾 批量保存 {images.Count} 张图片");
+                                        
+                                        // 使用文件夹选择对话框
+                                        var folderDialog = new System.Windows.Forms.FolderBrowserDialog
+                                        {
+                                            Description = $"选择保存位置（将保存 {images.Count} 张图片）",
+                                            ShowNewFolderButton = true
+                                        };
+                                        
+                                        if (folderDialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                                        {
+                                            int successCount = 0;
+                                            int failCount = 0;
+                                            
+                                            foreach (var img in images)
+                                            {
+                                                try
+                                                {
+                                                    var srcPath = img["filePath"];
+                                                    var fileName = img["fileName"];
+                                                    var destPath = System.IO.Path.Combine(folderDialog.SelectedPath, fileName);
+                                                    
+                                                    if (System.IO.File.Exists(srcPath))
+                                                    {
+                                                        System.IO.File.Copy(srcPath, destPath, true);
+                                                        successCount++;
+                                                    }
+                                                    else
+                                                    {
+                                                        failCount++;
+                                                    }
+                                                }
+                                                catch
+                                                {
+                                                    failCount++;
+                                                }
+                                            }
+                                            
+                                            System.Diagnostics.Debug.WriteLine($"✅ 成功保存 {successCount} 张，失败 {failCount} 张");
+                                            
+                                            if (failCount == 0)
+                                            {
+                                                MessageBox.Show($"已成功保存 {successCount} 张图片到：\n{folderDialog.SelectedPath}", 
+                                                    "保存成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                                            }
+                                            else
+                                            {
+                                                MessageBox.Show($"成功保存 {successCount} 张，{failCount} 张失败\n保存位置：{folderDialog.SelectedPath}", 
+                                                    "部分成功", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                            }
+                                        }
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"❌ 批量保存失败: {ex.Message}");
+                                    MessageBox.Show($"批量保存失败：\n{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                                }
+                            }
+                            break;
+                            
+                        case "quickPhraseUsed":
+                            // ⭐ 用户使用了快捷短语，更新使用次数
+                            if (message.TryGetValue("id", out var phraseId))
+                            {
+                                var phraseIdStr = phraseId.ToString();
+                                var phrase = _viewModel.AppData?.QuickPhrases?.FirstOrDefault(p => p.Id == phraseIdStr);
+                                if (phrase != null)
+                                {
+                                    phrase.UseCount++;
+                                    _viewModel.SaveData();
+                                    System.Diagnostics.Debug.WriteLine($"✅ 快捷短语使用次数+1：{phrase.Title}（{phrase.UseCount}次）");
+                                }
+                            }
                             break;
                     }
                 }
@@ -3803,11 +4050,57 @@ namespace AiCallPlatform
                         }
                         else
                         {
-                            // 普通消息，直接显示
-                            var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
+                            // 普通消息，直接显示（包含附件）
                             var role = msg.Role.ToString().ToLower();
-                            await ChatView.CoreWebView2.ExecuteScriptAsync(
-                                $"window.chatApi.appendMessage('{role}', {content})");
+                            var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
+                            
+                            System.Diagnostics.Debug.WriteLine($"📝 准备同步消息: Role={role}, Content长度={msg.Content?.Length ?? 0}");
+                            
+                            // 序列化附件
+                            string attachmentsJson = "null";
+                            if (msg.Attachments != null && msg.Attachments.Count > 0)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"📎 消息包含 {msg.Attachments.Count} 个附件");
+                                
+                                var attachmentData = msg.Attachments.Select(att => {
+                                    var dataUrl = GetImageDataUrl(att);
+                                    System.Diagnostics.Debug.WriteLine($"   - {att.FileName}: DataUrl长度={dataUrl?.Length ?? 0}");
+                                    return new
+                                    {
+                                        FileName = att.FileName,
+                                        FilePath = att.FilePath,
+                                        Type = (int)att.Type,
+                                        DataUrl = dataUrl
+                                    };
+                                }).ToList();
+                                
+                                attachmentsJson = System.Text.Json.JsonSerializer.Serialize(attachmentData);
+                                System.Diagnostics.Debug.WriteLine($"📦 附件JSON长度: {attachmentsJson.Length}");
+                                System.Diagnostics.Debug.WriteLine($"📦 附件JSON内容: {attachmentsJson}");
+                            }
+                            
+                            var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson})";
+                            System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}");
+                            
+                            try
+                            {
+                                await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                                System.Diagnostics.Debug.WriteLine($"✅ 消息同步成功");
+                            }
+                            catch (Exception scriptEx)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"❌ ExecuteScriptAsync 失败: {scriptEx.Message}");
+                                System.Diagnostics.Debug.WriteLine($"❌ 堆栈跟踪: {scriptEx.StackTrace}");
+                                
+                                // 如果是因为字符串太长，尝试直接通过 WebMessageReceived 传递
+                                if (script.Length > 1000000) // 大于 1MB
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"⚠️ 脚本过长 ({script.Length} 字符)，图片可能过大");
+                                    MessageBox.Show($"图片太大，无法显示！\n\n文件名: {msg.Attachments?[0]?.FileName}\n大小: {script.Length / 1024 / 1024:F2} MB\n\n建议使用小于 1MB 的图片。", 
+                                        "图片过大", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                }
+                                throw;
+                            }
                         }
                     }
                 }
@@ -3836,16 +4129,55 @@ namespace AiCallPlatform
                 // ⭐ 先同步主题
                 await SyncThemeToWebView();
                 
+                // ⭐ 同步快捷短语
+                await SyncQuickPhrasesToWebView();
+                
                 // 清空聊天记录
                 await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.clearChat()");
 
-                // 添加所有现有消息
+                // 添加所有现有消息（包含附件）
                 foreach (var msg in _viewModel.Messages)
                 {
-                    var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
                     var role = msg.Role.ToString().ToLower();
-                    await ChatView.CoreWebView2.ExecuteScriptAsync(
-                        $"window.chatApi.appendMessage('{role}', {content})");
+                    var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
+                    
+                    System.Diagnostics.Debug.WriteLine($"📝 同步历史消息: Role={role}, Content长度={msg.Content?.Length ?? 0}");
+                    
+                    // 序列化附件
+                    string attachmentsJson = "null";
+                    if (msg.Attachments != null && msg.Attachments.Count > 0)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"📎 消息包含 {msg.Attachments.Count} 个附件");
+                        
+                        var attachmentData = msg.Attachments.Select(att => {
+                            var dataUrl = GetImageDataUrl(att);
+                            System.Diagnostics.Debug.WriteLine($"   - {att.FileName}: DataUrl长度={dataUrl?.Length ?? 0}");
+                            return new
+                            {
+                                FileName = att.FileName,
+                                FilePath = att.FilePath,
+                                Type = (int)att.Type,
+                                DataUrl = dataUrl
+                            };
+                        }).ToList();
+                        attachmentsJson = System.Text.Json.JsonSerializer.Serialize(attachmentData);
+                        System.Diagnostics.Debug.WriteLine($"📦 附件JSON长度: {attachmentsJson.Length}");
+                        System.Diagnostics.Debug.WriteLine($"📦 附件JSON内容: {attachmentsJson}");
+                    }
+                    
+                    var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson})";
+                    System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}");
+                    
+                    try
+                    {
+                        await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                        System.Diagnostics.Debug.WriteLine($"✅ 历史消息同步成功");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"❌ 同步历史消息失败: {ex.Message}");
+                        // 历史消息失败不阻塞继续加载
+                    }
                 }
 
                 System.Diagnostics.Debug.WriteLine($"✅ 已同步 {_viewModel.Messages.Count} 条消息到 WebView2");
@@ -3854,6 +4186,97 @@ namespace AiCallPlatform
             {
                 System.Diagnostics.Debug.WriteLine($"⚠️ 同步消息到 WebView2 失败：{ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 同步快捷短语到 WebView2
+        /// </summary>
+        private async Task SyncQuickPhrasesToWebView()
+        {
+            if (!_isWebViewInitialized || _viewModel == null || _viewModel.AppData == null) return;
+
+            try
+            {
+                var quickPhrases = _viewModel.AppData.QuickPhrases ?? new System.Collections.Generic.List<Models.QuickPhrase>();
+                var phrasesJson = System.Text.Json.JsonSerializer.Serialize(quickPhrases);
+                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                    $"window.chatApi.setQuickPhrases({phrasesJson})");
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 已同步 {quickPhrases.Count} 个快捷短语到 WebView2");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步快捷短语到 WebView2 失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 获取图片的 URL（优先使用 HTTP URL，降级到 base64 DataUrl）
+        /// </summary>
+        private string GetImageDataUrl(Models.MessageAttachment attachment)
+        {
+            try
+            {
+                if (attachment == null)
+                {
+                    System.Diagnostics.Debug.WriteLine("⚠️ GetImageDataUrl: attachment 为 null");
+                    return null;
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"📷 处理图片附件: Type={attachment.Type}, FileName={attachment.FileName}, FilePath={attachment.FilePath}");
+                
+                if (attachment.Type == Models.ContentType.Image)
+                {
+                    if (!System.IO.File.Exists(attachment.FilePath))
+                    {
+                        System.Diagnostics.Debug.WriteLine($"❌ 图片文件不存在: {attachment.FilePath}");
+                        return null;
+                    }
+                    
+                    // ⭐ 优先使用本地 HTTP 服务器
+                    if (_imageServer != null)
+                    {
+                        var httpUrl = _imageServer.GetImageUrl(attachment.FilePath);
+                        if (!string.IsNullOrEmpty(httpUrl))
+                        {
+                            System.Diagnostics.Debug.WriteLine($"✅ 使用 HTTP URL: {httpUrl}");
+                            return httpUrl;
+                        }
+                    }
+                    
+                    // 降级方案：使用 base64 DataUrl（适用于小图片）
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 本地服务器不可用，使用 base64 DataUrl");
+                    
+                    var fileInfo = new System.IO.FileInfo(attachment.FilePath);
+                    var fileSizeKB = fileInfo.Length / 1024;
+                    
+                    // 如果文件过大（> 1MB），警告用户
+                    if (fileSizeKB > 1024)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ 图片过大 ({fileSizeKB} KB)，可能无法正常显示");
+                    }
+                    
+                    var bytes = System.IO.File.ReadAllBytes(attachment.FilePath);
+                    var base64 = Convert.ToBase64String(bytes);
+                    var ext = System.IO.Path.GetExtension(attachment.FilePath)?.ToLower();
+                    var mimeType = ext == ".png" ? "image/png" : 
+                                   ext == ".gif" ? "image/gif" : 
+                                   ext == ".webp" ? "image/webp" : "image/jpeg";
+                    
+                    var dataUrl = $"data:{mimeType};base64,{base64}";
+                    System.Diagnostics.Debug.WriteLine($"✅ 生成 base64 DataUrl，文件大小: {bytes.Length} bytes, DataUrl长度: {dataUrl.Length}");
+                    return dataUrl;
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 附件类型不是图片: {attachment.Type}");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ GetImageDataUrl 失败: {ex.Message}");
+            }
+            return null;
         }
 
         /// <summary>

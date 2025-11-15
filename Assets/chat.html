@@ -332,6 +332,109 @@
             }
         }
         
+        /* ============ 快捷短语面板样式 ============ */
+        #quickPhrasePanel {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            right: 0;
+            background: var(--emoji-panel-bg);
+            border: 1px solid var(--emoji-panel-border);
+            border-radius: 12px 12px 0 0;
+            box-shadow: var(--emoji-panel-shadow);
+            max-height: 350px;
+            overflow: hidden;
+            transform-origin: bottom;
+            animation: slideUpIn 0.2s ease-out;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #quickPhrasePanel.hidden {
+            display: none;
+        }
+        
+        .quick-phrase-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--emoji-panel-border);
+            background: var(--emoji-tab-bg);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .quick-phrase-header span {
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+        
+        .quick-phrase-header input {
+            flex: 1;
+            padding: 6px 12px;
+            border: 1px solid var(--input-border);
+            border-radius: 16px;
+            background: var(--input-bg);
+            color: var(--input-text);
+            font-size: 13px;
+            outline: none;
+        }
+        
+        .quick-phrase-header input:focus {
+            border-color: var(--border-hover);
+        }
+        
+        .quick-phrase-content {
+            overflow-y: auto;
+            padding: 8px;
+            max-height: 280px;
+        }
+        
+        .quick-phrase-item {
+            padding: 10px 12px;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-bottom: 4px;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        
+        .quick-phrase-item:hover {
+            background: var(--emoji-item-hover);
+            border-color: var(--border-hover);
+        }
+        
+        .quick-phrase-item-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+        
+        .quick-phrase-item-category {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            margin-bottom: 6px;
+        }
+        
+        .quick-phrase-item-content {
+            font-size: 12px;
+            color: var(--text-secondary);
+            max-height: 40px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+        
+        .empty-hint {
+            text-align: center;
+            color: var(--text-tertiary);
+            padding: 40px 20px;
+            font-size: 13px;
+        }
+        
         .emoji-tabs {
             display: flex;
             border-bottom: 1px solid var(--border-color);
@@ -645,6 +748,7 @@
         <div id="toolbar">
             <button id="emojiBtn" class="tool-btn" title="表情">😊</button>
             <button id="imageBtn" class="tool-btn" title="图片">📷</button>
+            <button id="quickPhraseBtn" class="tool-btn" title="快捷短语">💬</button>
             <button id="clearBtn" class="tool-btn" title="清空">🗑️</button>
         </div>
         
@@ -661,6 +765,17 @@
                     <button class="emoji-tab" data-category="symbols">❤️ 符号</button>
                 </div>
                 <div class="emoji-content" id="emojiContent"></div>
+            </div>
+            
+            <!-- 快捷短语选择面板（从上方弹出） -->
+            <div id="quickPhrasePanel" class="hidden">
+                <div class="quick-phrase-header">
+                    <span>💬 快捷短语</span>
+                    <input type="text" id="phraseSearch" placeholder="搜索短语..." />
+                </div>
+                <div class="quick-phrase-content" id="quickPhraseContent">
+                    <div class="empty-hint">暂无快捷短语，请在设置中添加</div>
+                </div>
             </div>
             
             <div id="input" contenteditable="true" placeholder="输入消息... (Ctrl+Enter 发送)"></div>
@@ -713,33 +828,254 @@
         
         // 对外暴露的 API
         window.chatApi = {
-            /**
-             * 添加消息到聊天区
-             * @param {string} role - 'user' | 'assistant' | 'system'
-             * @param {string} markdownText - Markdown 格式的消息内容
-             */
-            appendMessage(role, markdownText) {
-                const msgDiv = document.createElement('div');
-                msgDiv.className = `msg ${role}`;
+        /**
+         * 添加消息到聊天区
+         * @param {string} role - 'user' | 'assistant' | 'system'
+         * @param {string} markdownText - Markdown 格式的消息内容
+         * @param {Array} attachments - 附件数组（可选）
+         */
+        appendMessage(role, markdownText, attachments = null) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `msg ${role}`;
+            
+            // 创建消息内容容器
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'msg-content';
+            
+            // ⭐ 调试：输出附件信息
+            if (attachments) {
+                console.log(`📎 收到 ${attachments.length} 个附件:`, attachments);
+            }
+            
+            // ⭐ 如果有图片附件，先显示图片（使用网格布局）
+            if (attachments && attachments.length > 0) {
+                const imageAttachments = attachments.filter(att => att.Type === 1 || att.Type === 2);
                 
-                const contentDiv = document.createElement('div');
-                contentDiv.className = 'msg-content';
-                
+                if (imageAttachments.length > 0) {
+                    // 创建图片网格容器
+                    const imagesGrid = document.createElement('div');
+                    imagesGrid.className = 'msg-images-grid';
+                    imagesGrid.style.display = 'grid';
+                    imagesGrid.style.gap = '8px';
+                    imagesGrid.style.marginBottom = '12px';
+                    
+                    // 根据图片数量设置网格布局
+                    if (imageAttachments.length === 1) {
+                        imagesGrid.style.gridTemplateColumns = '1fr';
+                        imagesGrid.style.maxWidth = '300px';
+                    } else if (imageAttachments.length === 2) {
+                        imagesGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+                        imagesGrid.style.maxWidth = '400px';
+                    } else if (imageAttachments.length === 3) {
+                        imagesGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+                        imagesGrid.style.maxWidth = '400px';
+                    } else {
+                        // 4张或更多：3列网格
+                        imagesGrid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+                        imagesGrid.style.maxWidth = '450px';
+                    }
+                    
+                    imageAttachments.forEach((attachment, index) => {
+                        console.log(`📷 处理附件 #${index}:`, attachment);
+                        
+                        const imgContainer = document.createElement('div');
+                        imgContainer.className = 'msg-image-item';
+                        imgContainer.style.position = 'relative';
+                        imgContainer.style.overflow = 'hidden';
+                        imgContainer.style.borderRadius = '8px';
+                        imgContainer.style.backgroundColor = 'var(--bg-secondary)';
+                        
+                        // 为特殊布局设置跨列
+                        if (imageAttachments.length === 3 && index === 0) {
+                            // 3张图片时，第1张占2列
+                            imgContainer.style.gridColumn = 'span 2';
+                        }
+                        
+                        const img = document.createElement('img');
+                        const imgSrc = attachment.DataUrl || `file:///${attachment.FilePath}`;
+                        img.src = imgSrc;
+                        img.alt = attachment.FileName || '图片';
+                        img.style.width = '100%';
+                        img.style.height = imageAttachments.length === 1 ? '200px' : '120px';
+                        img.style.objectFit = 'cover';
+                        img.style.cursor = 'pointer';
+                        img.style.display = 'block';
+                        img.style.transition = 'transform 0.2s, opacity 0.2s';
+                        
+                        // 鼠标悬停效果
+                        img.onmouseenter = function() {
+                            this.style.transform = 'scale(1.05)';
+                            this.style.opacity = '0.9';
+                        };
+                        img.onmouseleave = function() {
+                            this.style.transform = 'scale(1)';
+                            this.style.opacity = '1';
+                        };
+                        
+                        // 错误处理：图片加载失败时显示提示
+                        img.onerror = function(e) {
+                            console.error(`❌ 图片加载失败:`, {
+                                src: this.src,
+                                fileName: attachment.FileName,
+                                error: e
+                            });
+                            this.style.display = 'none';
+                            const errorDiv = document.createElement('div');
+                            errorDiv.textContent = `⚠️ 图片加载失败: ${attachment.FileName || '未知文件'}`;
+                            errorDiv.style.color = '#ff4444';
+                            errorDiv.style.fontSize = '12px';
+                            errorDiv.style.padding = '8px';
+                            errorDiv.style.background = '#fff3cd';
+                            errorDiv.style.borderRadius = '4px';
+                            imgContainer.insertBefore(errorDiv, this);
+                        };
+                        
+                        // 图片加载成功后添加点击查看大图功能
+                        img.onload = function() {
+                            console.log(`✅ 图片加载成功: ${attachment.FileName}`);
+                            this.onclick = function() {
+                                const viewer = document.createElement('div');
+                                viewer.style.position = 'fixed';
+                                viewer.style.top = '0';
+                                viewer.style.left = '0';
+                                viewer.style.width = '100%';
+                                viewer.style.height = '100%';
+                                viewer.style.backgroundColor = 'rgba(0,0,0,0.9)';
+                                viewer.style.display = 'flex';
+                                viewer.style.alignItems = 'center';
+                                viewer.style.justifyContent = 'center';
+                                viewer.style.zIndex = '9999';
+                                viewer.style.cursor = 'pointer';
+                                
+                                const bigImg = document.createElement('img');
+                                bigImg.src = this.src;
+                                bigImg.style.maxWidth = '90%';
+                                bigImg.style.maxHeight = '90%';
+                                bigImg.style.objectFit = 'contain';
+                                
+                                viewer.appendChild(bigImg);
+                                viewer.onclick = () => viewer.remove();
+                                document.body.appendChild(viewer);
+                            };
+                        };
+                        
+                        // 添加图片序号标签（多张图片时显示）
+                        if (imageAttachments.length > 1) {
+                            const indexLabel = document.createElement('div');
+                            indexLabel.textContent = `${index + 1}`;
+                            indexLabel.style.position = 'absolute';
+                            indexLabel.style.top = '4px';
+                            indexLabel.style.right = '4px';
+                            indexLabel.style.backgroundColor = 'rgba(0, 0, 0, 0.6)';
+                            indexLabel.style.color = 'white';
+                            indexLabel.style.fontSize = '11px';
+                            indexLabel.style.padding = '2px 6px';
+                            indexLabel.style.borderRadius = '10px';
+                            indexLabel.style.fontWeight = 'bold';
+                            imgContainer.appendChild(indexLabel);
+                        }
+                        
+                        imgContainer.appendChild(img);
+                        imagesGrid.appendChild(imgContainer);
+                    });
+                    
+                    contentDiv.appendChild(imagesGrid);
+                    
+                    // 统一的图片操作栏（放在网格下方）
+                    const imagesActions = document.createElement('div');
+                    imagesActions.style.fontSize = '11px';
+                    imagesActions.style.marginTop = '8px';
+                    imagesActions.style.display = 'flex';
+                    imagesActions.style.alignItems = 'center';
+                    imagesActions.style.gap = '12px';
+                    imagesActions.style.color = 'var(--text-tertiary)';
+                    
+                    // 图片数量提示
+                    const countLabel = document.createElement('span');
+                    countLabel.textContent = imageAttachments.length === 1 ? '1张图片' : `${imageAttachments.length}张图片`;
+                    countLabel.style.marginRight = 'auto';
+                    imagesActions.appendChild(countLabel);
+                    
+                    // 📂 定位文件夹按钮（打开图片所在文件夹）
+                    const locateFolderLink = document.createElement('a');
+                    locateFolderLink.href = '#';
+                    locateFolderLink.textContent = '📂 查看文件';
+                    locateFolderLink.style.color = 'var(--border-hover)';
+                    locateFolderLink.style.textDecoration = 'none';
+                    locateFolderLink.style.fontSize = '11px';
+                    locateFolderLink.style.cursor = 'pointer';
+                    locateFolderLink.title = '在文件管理器中查看所有图片';
+                    locateFolderLink.onclick = function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (window.chrome && window.chrome.webview) {
+                            // 定位第一张图片
+                            window.chrome.webview.postMessage({
+                                type: 'locateFile',
+                                filePath: imageAttachments[0].FilePath
+                            });
+                        }
+                    };
+                    imagesActions.appendChild(locateFolderLink);
+                    
+                    // 💾 全部保存按钮
+                    if (imageAttachments.length > 1) {
+                        const saveAllLink = document.createElement('a');
+                        saveAllLink.href = '#';
+                        saveAllLink.textContent = '💾 全部保存';
+                        saveAllLink.style.color = 'var(--border-hover)';
+                        saveAllLink.style.textDecoration = 'none';
+                        saveAllLink.style.fontSize = '11px';
+                        saveAllLink.style.cursor = 'pointer';
+                        saveAllLink.title = '批量保存所有图片';
+                        saveAllLink.onclick = function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (window.chrome && window.chrome.webview) {
+                                window.chrome.webview.postMessage({
+                                    type: 'saveAllImages',
+                                    images: imageAttachments.map(att => ({
+                                        filePath: att.FilePath,
+                                        fileName: att.FileName
+                                    }))
+                                });
+                            }
+                        };
+                        imagesActions.appendChild(saveAllLink);
+                    }
+                    
+                    contentDiv.appendChild(imagesActions);
+                }
+            }
+            
+            // 文本内容（追加到同一个 contentDiv）
+            // ⭐ 过滤掉纯图片消息的占位文本（[图片]、[N张图片]等）
+            const isImagePlaceholder = /^\[(\d+张)?图片\]$/.test(markdownText?.trim());
+            
+            if (markdownText && markdownText.trim() && !isImagePlaceholder) {
                 // 渲染 Markdown
                 const html = marked.parse(markdownText || '');
-                contentDiv.innerHTML = html;
+                const textContainer = document.createElement('div');
+                textContainer.innerHTML = html;
                 
                 // 对所有代码块应用语法高亮
-                contentDiv.querySelectorAll('pre code').forEach((block) => {
+                textContainer.querySelectorAll('pre code').forEach((block) => {
                     hljs.highlightElement(block);
                 });
                 
+                contentDiv.appendChild(textContainer);
+            }
+            
+            // 只有当有内容时才添加容器
+            if (contentDiv.children.length > 0) {
                 msgDiv.appendChild(contentDiv);
-                chatEl.appendChild(msgDiv);
-                
-                // 滚动到底部
-                this.scrollToBottom();
-            },
+            }
+            
+            chatEl.appendChild(msgDiv);
+            
+            // 滚动到底部
+            this.scrollToBottom();
+        },
             
             /**
              * 开始流式输出（创建一个新消息容器）
@@ -934,6 +1270,32 @@
                     document.body.classList.remove('dark');
                 }
                 console.log(`✅ 主题已切换到: ${theme}`);
+            },
+            
+            /**
+             * 设置快捷短语列表（从 WPF 调用）
+             * @param {Array} phrases - 快捷短语数组
+             */
+            setQuickPhrases(phrases) {
+                quickPhrases = phrases || [];
+                console.log(`✅ 已加载 ${quickPhrases.length} 个快捷短语`);
+            },
+            
+            /**
+             * 测试图片显示（调试用）
+             * @param {string} dataUrl - 图片的 base64 数据
+             * @param {string} fileName - 文件名
+             */
+            testImage(dataUrl, fileName = 'test.png') {
+                console.log('🧪 测试图片显示功能');
+                const testAttachment = {
+                    Type: 0,
+                    FileName: fileName,
+                    FilePath: '',
+                    DataUrl: dataUrl
+                };
+                this.appendMessage('user', '测试图片', [testAttachment]);
+                console.log('✅ 测试消息已添加');
             }
         };
         
@@ -950,34 +1312,21 @@
             }
         });
         
-        // 发送消息函数
-        function sendMessage() {
-            const text = window.chatApi.getInputText();
-            if (!text && pendingImages.length === 0) {
-                return;
-            }
-            
-            // 通知 WPF 发送消息
-            if (window.chrome && window.chrome.webview) {
-                window.chrome.webview.postMessage({
-                    type: 'sendMessage',
-                    text: text,
-                    images: pendingImages
-                });
-                
-                // 清空输入
-                window.chatApi.clearInput();
-            }
-        }
-        
         // ============ Emoji 面板功能 ============
         const emojiBtn = document.getElementById('emojiBtn');
         const emojiPanel = document.getElementById('emojiPanel');
         const emojiContent = document.getElementById('emojiContent');
+        const quickPhraseBtn = document.getElementById('quickPhraseBtn');
+        const quickPhrasePanel = document.getElementById('quickPhrasePanel');
+        const quickPhraseContent = document.getElementById('quickPhraseContent');
+        const phraseSearch = document.getElementById('phraseSearch');
         const imagePreviewEl = document.getElementById('imagePreview');
         const imageBtn = document.getElementById('imageBtn');
         const clearBtn = document.getElementById('clearBtn');
         const fileInput = document.getElementById('fileInput');
+        
+        // 快捷短语数据（由 WPF 传入）
+        let quickPhrases = [];
         
         // Emoji 数据（支持彩色显示）
         const emojiData = {
@@ -1045,6 +1394,110 @@
                 emojiPanel.classList.add('hidden');
                 emojiBtn.classList.remove('active');
             }
+            if (!quickPhrasePanel.contains(e.target) && e.target !== quickPhraseBtn) {
+                quickPhrasePanel.classList.add('hidden');
+                quickPhraseBtn.classList.remove('active');
+            }
+        });
+        
+        // ============ 快捷短语功能 ============
+        
+        // 切换快捷短语面板
+        quickPhraseBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isHidden = quickPhrasePanel.classList.contains('hidden');
+            
+            // 关闭 emoji 面板
+            emojiPanel.classList.add('hidden');
+            emojiBtn.classList.remove('active');
+            
+            // 切换快捷短语面板
+            quickPhrasePanel.classList.toggle('hidden');
+            quickPhraseBtn.classList.toggle('active');
+            
+            if (isHidden) {
+                renderQuickPhrases();
+            }
+        });
+        
+        // 渲染快捷短语列表
+        function renderQuickPhrases(filterText = '') {
+            if (!quickPhrases || quickPhrases.length === 0) {
+                quickPhraseContent.innerHTML = '<div class="empty-hint">暂无快捷短语，请在设置中添加</div>';
+                return;
+            }
+            
+            // 过滤短语
+            const filtered = filterText ? 
+                quickPhrases.filter(p => 
+                    p.Title.toLowerCase().includes(filterText.toLowerCase()) ||
+                    p.Content.toLowerCase().includes(filterText.toLowerCase()) ||
+                    (p.Category && p.Category.toLowerCase().includes(filterText.toLowerCase()))
+                ) : quickPhrases;
+            
+            if (filtered.length === 0) {
+                quickPhraseContent.innerHTML = '<div class="empty-hint">没有找到匹配的短语</div>';
+                return;
+            }
+            
+            quickPhraseContent.innerHTML = '';
+            filtered.forEach(phrase => {
+                const item = document.createElement('div');
+                item.className = 'quick-phrase-item';
+                item.innerHTML = `
+                    <div class="quick-phrase-item-title">${escapeHtml(phrase.Title)}</div>
+                    <div class="quick-phrase-item-category">📁 ${escapeHtml(phrase.Category || '默认')}</div>
+                    <div class="quick-phrase-item-content">${escapeHtml(phrase.Content)}</div>
+                `;
+                item.onclick = () => useQuickPhrase(phrase);
+                quickPhraseContent.appendChild(item);
+            });
+        }
+        
+        // 使用快捷短语
+        function useQuickPhrase(phrase) {
+            // 插入到输入框
+            const currentText = inputEl.innerText.trim();
+            if (currentText) {
+                inputEl.innerText = currentText + '\n\n' + phrase.Content;
+            } else {
+                inputEl.innerText = phrase.Content;
+            }
+            
+            // 关闭面板
+            quickPhrasePanel.classList.add('hidden');
+            quickPhraseBtn.classList.remove('active');
+            
+            // 聚焦输入框
+            inputEl.focus();
+            
+            // 将光标移到末尾
+            const range = document.createRange();
+            const selection = window.getSelection();
+            range.selectNodeContents(inputEl);
+            range.collapse(false);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            // 通知 WPF 使用了快捷短语
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'quickPhraseUsed',
+                    id: phrase.Id
+                });
+            }
+        }
+        
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // 搜索快捷短语
+        phraseSearch.addEventListener('input', (e) => {
+            renderQuickPhrases(e.target.value);
         });
         
         // ============ 图片功能 ============
@@ -1189,6 +1642,27 @@
                     type: 'pageLoaded'
                 });
             }
+            
+            // ⭐ 测试图片服务器连接（等待C#传递服务器URL）
+            setTimeout(() => {
+                const serverUrl = window.imageServerUrl || 'http://localhost:8889/';
+                console.log('🧪 开始测试本地图片服务器连接:', serverUrl);
+                fetch(serverUrl)
+                    .then(response => {
+                        if (response.ok) {
+                            return response.text();
+                        } else {
+                            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                        }
+                    })
+                    .then(text => {
+                        console.log('✅ 本地图片服务器连接成功！服务器响应:', text);
+                    })
+                    .catch(error => {
+                        console.error('❌ 无法连接到本地图片服务器:', error);
+                        console.error('⚠️ 这可能导致图片无法显示！请检查服务器是否启动。');
+                    });
+            }, 500); // 延迟500ms，等待C#设置window.imageServerUrl
         });
     </script>
 </body>

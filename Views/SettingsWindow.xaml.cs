@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -29,45 +30,106 @@ namespace AiCallPlatform.Views
 
         public SettingsWindow(AppData appData)
         {
-            InitializeComponent();
-            
-            // 应用屏幕自适应大小（占屏幕70%）
-            ScreenHelper.ApplyScreenPercentSize(this, 0.7, 0.7);
-            
-            _appData = appData;
-            
-            // ✅ 添加 ESC 键关闭功能
-            KeyDown += SettingsWindow_KeyDown;
-            
             try
             {
-                _allModels = ModelLibrary.GetAllModels();
-                LoadAllModels();
+                InitializeComponent();
+                
+                // 应用屏幕自适应大小（占屏幕70%）
+                ScreenHelper.ApplyScreenPercentSize(this, 0.7, 0.7);
+                
+                _appData = appData;
+                
+                // ✅ 添加 ESC 键关闭功能
+                KeyDown += SettingsWindow_KeyDown;
+                
+                try
+                {
+                    _allModels = ModelLibrary.GetAllModels();
+                    LoadAllModels();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"加载模型库失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    _allModels = new List<ModelInfo>();
+                }
+                
+                try
+                {
+                    // 加载API配置列表
+                    if (_appData?.ApiConfigs != null)
+                    {
+                        ConfigListBox.ItemsSource = _appData.ApiConfigs;
+                        if (_appData.ApiConfigs.Count > 0)
+                        {
+                            ConfigListBox.SelectedIndex = 0;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载API配置失败：{ex.Message}\n{ex.StackTrace}");
+                }
+                
+                try
+                {
+                    // 加载全局用户配置
+                    LoadUserProfile();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载用户配置失败：{ex.Message}\n{ex.StackTrace}");
+                }
+                
+                try
+                {
+                    // 加载快捷短语列表
+                    LoadQuickPhrases();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载快捷短语失败：{ex.Message}\n{ex.StackTrace}");
+                }
+                
+                try
+                {
+                    // 加载图片库
+                    LoadImageGallery();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载图片库失败：{ex.Message}\n{ex.StackTrace}");
+                }
+                
+                try
+                {
+                    // 加载快捷方式状态
+                    LoadShortcutStatus();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载快捷方式状态失败：{ex.Message}\n{ex.StackTrace}");
+                }
+                
+                try
+                {
+                    // ⭐ 加载数据管理统计（合并文件管理和数据清理）
+                    LoadDataManagementStats();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载数据管理统计失败：{ex.Message}\n{ex.StackTrace}");
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"加载模型库失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-                _allModels = new List<ModelInfo>();
+                MessageBox.Show(
+                    $"初始化设置窗口失败：\n\n{ex.Message}\n\n详情：\n{ex.StackTrace}",
+                    "严重错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+                throw;
             }
-            
-            // 加载API配置列表
-            ConfigListBox.ItemsSource = _appData.ApiConfigs;
-            if (_appData.ApiConfigs.Count > 0)
-            {
-                ConfigListBox.SelectedIndex = 0;
-            }
-            
-            // 加载全局用户配置
-            LoadUserProfile();
-            
-            // 加载快捷短语列表
-            LoadQuickPhrases();
-            
-            // 加载图片库
-            LoadImageGallery();
-            
-            // 加载快捷方式状态
-            LoadShortcutStatus();
         }
         
         /// <summary>
@@ -477,6 +539,12 @@ namespace AiCallPlatform.Views
 
         private void LoadUserProfile()
         {
+            // ⚠️ 确保 UserProfile 不为空
+            if (_appData.UserProfile == null)
+            {
+                _appData.UserProfile = new UserProfile();
+            }
+            
             var profile = _appData.UserProfile;
             
             // ⚠️ 强制启用全局配置（隐藏的复选框始终为true）
@@ -606,10 +674,13 @@ namespace AiCallPlatform.Views
 
         private void LoadQuickPhrases()
         {
-            QuickPhraseListBox.ItemsSource = _appData.QuickPhrases;
-            if (_appData.QuickPhrases.Count > 0)
+            if (_appData?.QuickPhrases != null)
             {
-                QuickPhraseListBox.SelectedIndex = 0;
+                QuickPhraseListBox.ItemsSource = _appData.QuickPhrases;
+                if (_appData.QuickPhrases.Count > 0)
+                {
+                    QuickPhraseListBox.SelectedIndex = 0;
+                }
             }
         }
 
@@ -1447,5 +1518,1142 @@ namespace AiCallPlatform.Views
         }
 
         #endregion
+
+        #region 数据管理
+
+        /// <summary>
+        /// 加载数据管理统计（合并文件管理和数据清理）
+        /// </summary>
+        private void LoadDataManagementStats()
+        {
+            try
+            {
+                // 对话数量
+                TxtConversationCount.Text = _appData.Conversations?.Count.ToString() ?? "0";
+                
+                // API配置数量
+                TxtApiConfigCount.Text = _appData.ApiConfigs?.Count.ToString() ?? "0";
+                
+                // 图片附件统计
+                UpdateAttachmentStatistics();
+                
+                // 激活状态
+                bool isActivated = _appData.TraySettings?.IsActivated ?? false;
+                TxtActivationStatus.Text = isActivated ? "已激活" : "未激活";
+                TxtActivationStatus.Foreground = new SolidColorBrush(isActivated ? 
+                    (Color)ColorConverter.ConvertFromString("#4CAF50") :
+                    (Color)ColorConverter.ConvertFromString("#F44336"));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"加载数据管理统计失败：{ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 更新图片附件统计
+        /// </summary>
+        private void UpdateAttachmentStatistics()
+        {
+            Task.Run(() =>
+            {
+                try
+                {
+                    var dataPath = GetDataFilePath();
+                    var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
+                    
+                    int imageCount = 0;
+                    long imageSize = 0;
+                    
+                    if (Directory.Exists(attachmentPath))
+                    {
+                        var files = Directory.GetFiles(attachmentPath, "*.*", SearchOption.AllDirectories);
+                        imageCount = files.Length;
+                        imageSize = files.Sum(f => new FileInfo(f).Length);
+                    }
+                    
+                    Dispatcher.Invoke(() =>
+                    {
+                        TxtAttachmentCount.Text = imageCount.ToString();
+                        TxtAttachmentSize.Text = $"({FormatFileSize(imageSize)})";
+                    });
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"更新图片统计失败：{ex.Message}");
+                }
+            });
+        }
+
+        /// <summary>
+        /// 获取数据文件路径
+        /// </summary>
+        private string GetDataFilePath()
+        {
+            // 使用反射调用 DataService 的私有方法获取路径
+            var dataServiceType = typeof(Services.DataService);
+            var dataFolderField = dataServiceType.GetField("DataFolder", 
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var dataFileField = dataServiceType.GetField("DataFile", 
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+            if (dataFileField != null)
+            {
+                return dataFileField.GetValue(null) as string ?? "";
+            }
+
+            // 备用方案
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "AppData", "data.json");
+        }
+
+        /// <summary>
+        /// 导出聊天记录
+        /// </summary>
+        private void ExportConversations_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"ChatHistory_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var conversations = _appData.Conversations ?? new List<Conversation>();
+                    var json = JsonConvert.SerializeObject(conversations, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+
+                    MessageBox.Show(
+                        $"✅ 成功导出 {conversations.Count} 个对话\n\n文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入聊天记录
+        /// </summary>
+        private void ImportConversations_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var conversations = JsonConvert.DeserializeObject<List<Conversation>>(json);
+
+                    if (conversations != null && conversations.Count > 0)
+                    {
+                        var result = MessageBox.Show(
+                            $"确定要导入 {conversations.Count} 个对话吗？\n\n" +
+                            "⚠️ 这将添加到现有对话中（不会覆盖）",
+                            "确认导入",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Question
+                        );
+
+                        if (result == MessageBoxResult.Yes)
+                        {
+                            // ⭐ 检查并处理分组ID：如果对话的分组不存在，分配到默认分组
+                            var defaultGroup = _appData.Groups.FirstOrDefault();
+                            if (defaultGroup == null)
+                            {
+                                // 如果没有分组，创建一个默认分组
+                                defaultGroup = new ConversationGroup { Name = "默认分组" };
+                                _appData.Groups.Add(defaultGroup);
+                            }
+                            
+                            int assignedToDefault = 0;
+                            foreach (var conv in conversations)
+                            {
+                                // 检查对话的分组是否存在
+                                bool groupExists = _appData.Groups.Any(g => g.Id == conv.GroupId);
+                                if (!groupExists)
+                                {
+                                    // 分组不存在，分配到默认分组
+                                    conv.GroupId = defaultGroup.Id;
+                                    assignedToDefault++;
+                                }
+                                
+                                _appData.Conversations.Add(conv);
+                            }
+
+                            var dataService = new Services.DataService();
+                            dataService.SaveData(_appData);
+                            TxtConversationCount.Text = _appData.Conversations.Count.ToString();
+
+                            string message = $"✅ 成功导入 {conversations.Count} 个对话";
+                            if (assignedToDefault > 0)
+                            {
+                                message += $"\n\n其中 {assignedToDefault} 个对话的原分组不存在，已分配到默认分组。";
+                            }
+                            message += "\n\n对话已添加，关闭设置窗口后将自动刷新。";
+                            
+                            MessageBox.Show(
+                                message,
+                                "导入成功",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Information
+                            );
+                        }
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            "文件中没有找到有效的对话数据",
+                            "导入失败",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning
+                        );
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导出API配置
+        /// </summary>
+        private void ExportApiConfigs_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"API_Configs_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var apiConfigs = _appData.ApiConfigs ?? new List<ApiConfig>();
+                    var json = JsonConvert.SerializeObject(apiConfigs, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+
+                    MessageBox.Show(
+                        $"✅ 成功导出 {apiConfigs.Count} 个API配置\n\n文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入API配置
+        /// </summary>
+        private void ImportApiConfigs_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var apiConfigs = JsonConvert.DeserializeObject<List<ApiConfig>>(json);
+
+                    if (apiConfigs != null && apiConfigs.Count > 0)
+                    {
+                        // ⭐ 询问用户是覆盖还是叠加
+                        var result = MessageBox.Show(
+                            $"检测到 {apiConfigs.Count} 个API配置。\n\n" +
+                            "请选择导入模式：\n\n" +
+                            "【是】：覆盖模式（删除现有配置，使用导入的配置）\n" +
+                            "【否】：叠加模式（保留现有配置，添加新配置）\n" +
+                            "【取消】：取消导入",
+                            "选择导入模式",
+                            MessageBoxButton.YesNoCancel,
+                            MessageBoxImage.Question
+                        );
+
+                        if (result == MessageBoxResult.Cancel)
+                            return;
+
+                        if (result == MessageBoxResult.Yes)
+                        {
+                            // 覆盖模式：清空现有配置
+                            _appData.ApiConfigs.Clear();
+                        }
+
+                        // 添加导入的配置
+                        foreach (var config in apiConfigs)
+                        {
+                            _appData.ApiConfigs.Add(config);
+                        }
+
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+                        TxtApiConfigCount.Text = _appData.ApiConfigs.Count.ToString();
+                        
+                        // 刷新API配置列表
+                        ConfigListBox.ItemsSource = null;
+                        ConfigListBox.ItemsSource = _appData.ApiConfigs;
+
+                        string mode = result == MessageBoxResult.Yes ? "覆盖" : "叠加";
+                        MessageBox.Show(
+                            $"✅ 成功以【{mode}模式】导入 {apiConfigs.Count} 个API配置\n\n" +
+                            $"当前总配置数：{_appData.ApiConfigs.Count} 个",
+                            "导入成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            "文件中没有找到有效的API配置数据",
+                            "导入失败",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning
+                        );
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导出图片附件
+        /// </summary>
+        private void ExportAttachments_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dataPath = GetDataFilePath();
+                var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
+
+                if (!Directory.Exists(attachmentPath) || Directory.GetFiles(attachmentPath).Length == 0)
+                {
+                    MessageBox.Show(
+                        "没有找到图片附件",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"Images_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".zip",
+                    Filter = "ZIP 压缩包 (*.zip)|*.zip"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    // 使用.NET内置的压缩功能
+                    System.IO.Compression.ZipFile.CreateFromDirectory(attachmentPath, dialog.FileName);
+
+                    var files = Directory.GetFiles(attachmentPath);
+                    long totalSize = files.Sum(f => new FileInfo(f).Length);
+
+                    MessageBox.Show(
+                        $"✅ 成功导出 {files.Length} 张图片\n\n" +
+                        $"总大小：{FormatFileSize(totalSize)}\n" +
+                        $"文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入图片附件
+        /// </summary>
+        private void ImportAttachments_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".zip",
+                    Filter = "ZIP 压缩包 (*.zip)|*.zip"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var dataPath = GetDataFilePath();
+                    var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
+
+                    if (!Directory.Exists(attachmentPath))
+                    {
+                        Directory.CreateDirectory(attachmentPath);
+                    }
+
+                    // 解压ZIP文件（手动实现覆盖功能，因为 .NET Framework 不支持第三个参数）
+                    using (var archive = ZipFile.OpenRead(dialog.FileName))
+                    {
+                        foreach (var entry in archive.Entries)
+                        {
+                            if (string.IsNullOrEmpty(entry.Name))
+                                continue; // 跳过文件夹条目
+
+                            var destinationPath = Path.Combine(attachmentPath, entry.FullName);
+                            
+                            // 确保目标目录存在
+                            var destDirectory = Path.GetDirectoryName(destinationPath);
+                            if (!Directory.Exists(destDirectory))
+                            {
+                                Directory.CreateDirectory(destDirectory);
+                            }
+
+                            // 如果文件存在，先删除（实现覆盖功能）
+                            if (File.Exists(destinationPath))
+                            {
+                                File.Delete(destinationPath);
+                            }
+
+                            // 提取文件
+                            entry.ExtractToFile(destinationPath);
+                        }
+                    }
+
+                    // 更新统计
+                    UpdateAttachmentStatistics();
+
+                    var files = Directory.GetFiles(attachmentPath);
+                    MessageBox.Show(
+                        $"✅ 成功导入图片附件\n\n" +
+                        $"当前图片总数：{files.Length} 张",
+                        "导入成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}\n\n" +
+                    "提示：如果文件已存在，导入会覆盖同名文件。",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 打开图片附件文件夹
+        /// </summary>
+        private void OpenAttachmentsFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dataPath = GetDataFilePath();
+                var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
+
+                if (!Directory.Exists(attachmentPath))
+                {
+                    Directory.CreateDirectory(attachmentPath);
+                }
+
+                System.Diagnostics.Process.Start("explorer.exe", attachmentPath);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"打开文件夹失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导出激活信息
+        /// </summary>
+        private void ExportActivation_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.TraySettings == null || !_appData.TraySettings.IsActivated)
+                {
+                    MessageBox.Show(
+                        "当前未激活，无法导出激活信息",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"Activation_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = JsonConvert.SerializeObject(_appData.TraySettings, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+
+                    MessageBox.Show(
+                        $"✅ 成功导出激活信息\n\n" +
+                        $"激活时间：{_appData.TraySettings.ActivationDate?.ToString("yyyy-MM-dd HH:mm:ss")}\n" +
+                        $"文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入激活信息
+        /// </summary>
+        private void ImportActivation_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "⚠️ 导入激活信息会覆盖当前的激活状态！\n\n" +
+                    "确定要继续吗？",
+                    "确认导入",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var traySettings = JsonConvert.DeserializeObject<TraySettings>(json);
+
+                    if (traySettings != null && traySettings.IsActivated)
+                    {
+                        // 覆盖激活信息
+                        _appData.TraySettings = traySettings;
+
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+
+                        // 更新界面显示
+                        TxtActivationStatus.Text = "已激活";
+                        TxtActivationStatus.Foreground = new SolidColorBrush(
+                            (Color)ColorConverter.ConvertFromString("#4CAF50"));
+
+                        MessageBox.Show(
+                            $"✅ 成功导入激活信息\n\n" +
+                            $"激活时间：{traySettings.ActivationDate?.ToString("yyyy-MM-dd HH:mm:ss")}\n\n" +
+                            "应用已激活，可以正常使用。",
+                            "导入成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            "文件中没有找到有效的激活信息",
+                            "导入失败",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning
+                        );
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导出所有数据
+        /// </summary>
+        private void ExportAllData_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"OMNINET_Backup_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = JsonConvert.SerializeObject(_appData, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+
+                    MessageBox.Show(
+                        $"✅ 成功导出所有数据\n\n" +
+                        $"包含内容：\n" +
+                        $"• API 配置：{_appData.ApiConfigs?.Count ?? 0} 个\n" +
+                        $"• 聊天记录：{_appData.Conversations?.Count ?? 0} 个\n" +
+                        $"• 全局配置：已导出\n\n" +
+                        $"文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入所有数据
+        /// </summary>
+        private void ImportAllData_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "⚠️ 警告：导入数据会覆盖当前所有配置和记录！\n\n" +
+                    "建议在导入前先导出当前数据作为备份。\n\n" +
+                    "确定要继续吗？",
+                    "确认导入",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var importedData = JsonConvert.DeserializeObject<AppData>(json);
+
+                    if (importedData != null)
+                    {
+                        // 更新数据
+                        _appData.ApiConfigs = importedData.ApiConfigs ?? new List<ApiConfig>();
+                        _appData.Conversations = importedData.Conversations ?? new List<Conversation>();
+                        _appData.Groups = importedData.Groups ?? new List<ConversationGroup>();
+                        _appData.UserProfile = importedData.UserProfile ?? new UserProfile();
+                        _appData.TraySettings = importedData.TraySettings ?? new TraySettings();
+                        _appData.QuickPhrases = importedData.QuickPhrases ?? new List<QuickPhrase>();
+
+                        // 保存
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+
+                        MessageBox.Show(
+                            "✅ 数据导入成功！\n\n请重启应用以确保所有数据正确加载。",
+                            "导入成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+
+                        Close();
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            "文件格式不正确或数据为空",
+                            "导入失败",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Error
+                        );
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 打开数据文件夹
+        /// </summary>
+        private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dataPath = GetDataFilePath();
+                var dataFolder = Path.GetDirectoryName(dataPath);
+
+                if (!string.IsNullOrEmpty(dataFolder) && Directory.Exists(dataFolder))
+                {
+                    System.Diagnostics.Process.Start("explorer.exe", dataFolder);
+                }
+                else
+                {
+                    MessageBox.Show(
+                        "数据文件夹不存在",
+                        "错误",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"打开文件夹失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        #endregion
+
+        /// <summary>
+        /// 清理聊天记录（保留用于清理按钮）
+        /// </summary>
+        private void CleanConversations_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                int count = _appData.Conversations?.Count ?? 0;
+                if (count == 0)
+                {
+                    MessageBox.Show("没有可清理的聊天记录", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var result = MessageBox.Show(
+                    $"⚠️ 确定要删除所有聊天记录吗？\n\n" +
+                    $"将删除 {count} 个对话，此操作不可撤销！",
+                    "确认清理",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    _appData.Conversations.Clear();
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+
+                    // 更新界面统计
+                    TxtConversationCount.Text = "0";
+                    LoadDataManagementStats();
+
+                    MessageBox.Show(
+                        $"✅ 成功清理 {count} 个对话",
+                        "清理完成",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清理失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 清理 API 配置
+        /// </summary>
+        private void CleanApiConfigs_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                int count = _appData.ApiConfigs?.Count ?? 0;
+                if (count == 0)
+                {
+                    MessageBox.Show("没有可清理的 API 配置", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var result = MessageBox.Show(
+                    $"⚠️ 确定要删除所有 API 配置吗？\n\n" +
+                    $"将删除 {count} 个配置，此操作不可撤销！\n\n" +
+                    "注意：激活密钥不会被删除。",
+                    "确认清理",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    _appData.ApiConfigs.Clear();
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+
+                    // 更新界面统计
+                    TxtApiConfigCount.Text = "0";
+                    ConfigListBox.ItemsSource = null;
+                    ConfigListBox.ItemsSource = _appData.ApiConfigs;
+                    LoadDataManagementStats();
+
+                    MessageBox.Show(
+                        $"✅ 成功清理 {count} 个 API 配置",
+                        "清理完成",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清理失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 清理图片附件
+        /// </summary>
+        private void CleanAttachments_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dataPath = GetDataFilePath();
+                var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
+
+                if (!Directory.Exists(attachmentPath))
+                {
+                    MessageBox.Show("附件文件夹不存在", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var files = Directory.GetFiles(attachmentPath, "*.*", SearchOption.AllDirectories);
+                if (files.Length == 0)
+                {
+                    MessageBox.Show("没有可清理的图片", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var result = MessageBox.Show(
+                    $"⚠️ 确定要删除所有图片附件吗？\n\n" +
+                    $"将删除 {files.Length} 张图片，此操作不可撤销！",
+                    "确认清理",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    int deletedCount = 0;
+                    foreach (var file in files)
+                    {
+                        try
+                        {
+                            File.Delete(file);
+                            deletedCount++;
+                        }
+                        catch { }
+                    }
+
+                    // 删除空文件夹
+                    try
+                    {
+                        if (Directory.GetFiles(attachmentPath).Length == 0)
+                        {
+                            Directory.Delete(attachmentPath, true);
+                        }
+                    }
+                    catch { }
+
+                    // 更新界面统计
+                    TxtAttachmentCount.Text = "0";
+                    TxtAttachmentSize.Text = "0 B";
+                    LoadDataManagementStats();
+
+                    // 刷新图片库
+                    LoadImageGallery();
+
+                    MessageBox.Show(
+                        $"✅ 成功清理 {deletedCount} 张图片",
+                        "清理完成",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清理失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 清理激活密钥
+        /// </summary>
+        private void CleanActivationKey_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                bool isActivated = _appData.TraySettings?.IsActivated ?? false;
+                if (!isActivated)
+                {
+                    MessageBox.Show("当前未激活，无需清理", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var result = MessageBox.Show(
+                    "⚠️ 确定要清除激活密钥吗？\n\n" +
+                    "清除后下次启动需要重新激活应用。",
+                    "确认清理",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    if (_appData.TraySettings != null)
+                    {
+                        _appData.TraySettings.IsActivated = false;
+                        _appData.TraySettings.ActivationApiKey = null;
+                        _appData.TraySettings.ActivationDate = null;
+                    }
+
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+
+                    TxtActivationStatus.Text = "未激活";
+                    TxtActivationStatus.Foreground = new SolidColorBrush(
+                        (Color)ColorConverter.ConvertFromString("#F44336"));
+
+                    MessageBox.Show(
+                        "✅ 激活密钥已清除\n\n下次启动时将显示激活页面。",
+                        "清理完成",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清理失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 一键清除所有数据
+        /// </summary>
+        private void CleanAllData_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "⚠️⚠️⚠️ 危险操作警告！⚠️⚠️⚠️\n\n" +
+                    "此操作将清除所有数据，包括：\n" +
+                    "• 所有聊天记录\n" +
+                    "• 所有 API 配置\n" +
+                    "• 所有图片附件\n" +
+                    "• 激活密钥\n" +
+                    "• 全局配置\n\n" +
+                    "此操作不可撤销！确定要继续吗？",
+                    "最终确认",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Stop
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                // 二次确认
+                var finalConfirm = MessageBox.Show(
+                    "请再次确认：\n\n" +
+                    "您真的要删除所有数据吗？\n\n" +
+                    "这是最后一次警告！",
+                    "二次确认",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (finalConfirm != MessageBoxResult.Yes)
+                    return;
+
+                // 执行清理
+                int totalCleaned = 0;
+
+                // 清理聊天记录
+                int convCount = _appData.Conversations?.Count ?? 0;
+                _appData.Conversations?.Clear();
+                totalCleaned += convCount;
+
+                // 清理 API 配置
+                int apiCount = _appData.ApiConfigs?.Count ?? 0;
+                _appData.ApiConfigs?.Clear();
+                totalCleaned += apiCount;
+
+                // 清理激活密钥
+                if (_appData.TraySettings != null)
+                {
+                    _appData.TraySettings.IsActivated = false;
+                    _appData.TraySettings.ActivationApiKey = null;
+                    _appData.TraySettings.ActivationDate = null;
+                    totalCleaned++;
+                }
+
+                // 清理图片
+                var dataPath = GetDataFilePath();
+                var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
+                int imageCount = 0;
+
+                if (Directory.Exists(attachmentPath))
+                {
+                    var files = Directory.GetFiles(attachmentPath, "*.*", SearchOption.AllDirectories);
+                    imageCount = files.Length;
+                    foreach (var file in files)
+                    {
+                        try { File.Delete(file); } catch { }
+                    }
+                    try { Directory.Delete(attachmentPath, true); } catch { }
+                }
+
+                // 保存
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+
+                // 更新统计
+                LoadDataManagementStats();
+
+                MessageBox.Show(
+                    $"✅ 清理完成！\n\n" +
+                    $"已清理：\n" +
+                    $"• 对话：{convCount} 个\n" +
+                    $"• API 配置：{apiCount} 个\n" +
+                    $"• 图片：{imageCount} 张\n" +
+                    $"• 激活密钥：已清除\n\n" +
+                    "应用将在关闭设置窗口后重新加载。",
+                    "清理完成",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清理失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
     }
 }

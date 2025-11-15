@@ -255,7 +255,7 @@ namespace AiCallPlatform.Views
                 }
                 
                 // 聚焦到输入框
-                Dispatcher.BeginInvoke(new Action(() =>
+                _ = Dispatcher.BeginInvoke(new Action(() =>
                 {
                     TxtApiKey.Focus();
                 }), DispatcherPriority.Loaded);
