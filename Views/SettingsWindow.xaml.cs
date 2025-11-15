@@ -3560,5 +3560,165 @@ namespace AiCallPlatform.Views
                 );
             }
         }
+
+        /// <summary>
+        /// 一键初始化 - 恢复到软件默认状态
+        /// </summary>
+        private void ResetToDefault_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "🔄 一键初始化警告\n\n" +
+                    "此操作将清除所有数据并恢复到软件初始状态！\n\n" +
+                    "将清除：\n" +
+                    "• 所有聊天记录和分组\n" +
+                    "• 所有 API 配置\n" +
+                    "• 全局配置（系统提示词、用户信息）\n" +
+                    "• 所有快捷短语和分类\n" +
+                    "• 所有图片附件\n" +
+                    "• 托盘设置（快捷键、主题、激活密钥）\n\n" +
+                    "恢复为：\n" +
+                    "• 默认的快捷短语分类（默认、问候、请求、感谢、工作、编程）\n" +
+                    "• 固定快捷键：Alt+空格（快速呼出/隐藏）\n" +
+                    "• 可选快捷键：Ctrl+Shift+A（可在设置中自定义）\n" +
+                    "• 明亮主题\n\n" +
+                    "⚠️ 此操作不可撤销！建议先导出备份！\n\n" +
+                    "确定要继续吗？",
+                    "确认初始化",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                // 二次确认
+                var finalConfirm = MessageBox.Show(
+                    "⚠️ 最终确认 ⚠️\n\n" +
+                    "您确定要将所有设置恢复到初始状态吗？\n\n" +
+                    "所有数据将被清空！\n\n" +
+                    "这是最后一次警告！",
+                    "最终确认",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Stop
+                );
+
+                if (finalConfirm != MessageBoxResult.Yes)
+                    return;
+
+                // 执行初始化
+                var summary = new System.Text.StringBuilder("初始化完成：\n\n");
+                int totalItems = 0;
+
+                // 1. 清理聊天记录
+                int convCount = _appData.Conversations?.Count ?? 0;
+                _appData.Conversations?.Clear();
+                _appData.Groups?.Clear();
+                summary.AppendLine($"• 清除聊天记录：{convCount} 个对话");
+                totalItems += convCount;
+
+                // 2. 清理 API 配置
+                int apiCount = _appData.ApiConfigs?.Count ?? 0;
+                _appData.ApiConfigs?.Clear();
+                summary.AppendLine($"• 清除 API 配置：{apiCount} 个");
+                totalItems += apiCount;
+
+                // 3. 重置全局配置
+                _appData.UserProfile = new UserProfile();
+                summary.AppendLine("• 重置全局配置：系统提示词、用户信息");
+
+                // 4. 重置快捷短语
+                int phraseCount = _appData.QuickPhrases?.Count ?? 0;
+                _appData.QuickPhrases?.Clear();
+                _appData.QuickPhraseCategories = new List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
+                summary.AppendLine($"• 重置快捷短语：{phraseCount} 个（恢复默认分类）");
+                totalItems += phraseCount;
+
+                // 5. 重置托盘设置
+                _appData.TraySettings = new TraySettings
+                {
+                    HotKeyModifiers = "Ctrl+Shift",
+                    HotKey = "A",
+                    ThemeMode = 0, // 0=明亮模式
+                    ShowTrayTip = true,
+                    MinimizeToTray = false,
+                    IsActivated = false,
+                    ActivationApiKey = null,
+                    ActivationDate = null
+                };
+                summary.AppendLine("• 重置托盘设置：Alt+空格(固定)、Ctrl+Shift+A(可选)、主题(明亮)");
+
+                // 6. 清理图片附件
+                var dataPath = GetDataFilePath();
+                var attachmentPath = Path.Combine(Path.GetDirectoryName(dataPath) ?? "", "Attachments");
+                int imageCount = 0;
+
+                if (Directory.Exists(attachmentPath))
+                {
+                    var files = Directory.GetFiles(attachmentPath, "*.*", SearchOption.AllDirectories);
+                    imageCount = files.Length;
+                    foreach (var file in files)
+                    {
+                        try { File.Delete(file); } catch { }
+                    }
+                    try { Directory.Delete(attachmentPath, true); } catch { }
+                }
+                summary.AppendLine($"• 清除图片附件：{imageCount} 张");
+
+                // 保存数据
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+
+                // 刷新界面
+                LoadUserProfile();
+                LoadQuickPhrases();
+                LoadCategories();
+                LoadDataManagementStats();
+
+                // 刷新聊天界面
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                mainWindow?.RefreshQuickPhrasesInChat();
+
+                summary.AppendLine($"\n✅ 共处理 {totalItems + imageCount} 项数据");
+                summary.AppendLine("\n⚠️ 建议立即重启应用以确保所有设置生效！");
+
+                MessageBox.Show(
+                    summary.ToString(),
+                    "初始化完成",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+
+                // 提示重启
+                var restartResult = MessageBox.Show(
+                    "初始化已完成！\n\n" +
+                    "建议立即重启应用以确保所有设置正确加载。\n\n" +
+                    "是否立即关闭应用？\n" +
+                    "（关闭后请手动重新启动）",
+                    "建议重启",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question
+                );
+
+                if (restartResult == MessageBoxResult.Yes)
+                {
+                    Application.Current.Shutdown();
+                }
+                else
+                {
+                    Close();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"初始化失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
     }
 }

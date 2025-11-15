@@ -82,8 +82,8 @@ namespace AiCallPlatform.Models
 
         public TraySettings()
         {
-            HotKeyModifiers = "Ctrl+Alt";
-            HotKey = "Q";
+            HotKeyModifiers = "Ctrl+Shift";
+            HotKey = "A";
             ShowTrayTip = true;
             MinimizeToTray = true;
             ThemeMode = 2; // 默认跟随系统

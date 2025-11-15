@@ -1462,17 +1462,108 @@
                                        CornerRadius="8"
                                        Padding="20"
                                        Margin="0,0,0,20">
-                                    <StackPanel>
-                                        <TextBlock Text="💾 数据管理中心" 
-                                                  FontSize="18" 
-                                                  FontWeight="Bold"
-                                                  Foreground="{DynamicResource TextBrush}"
-                                                  Margin="0,0,0,10"/>
-                                        <TextBlock Text="统一管理所有数据的导入、导出、清理和查看。支持一键备份所有数据，也可以单独管理聊天记录、API配置、全局配置、快捷短语、图片附件和激活信息。" 
-                                                  FontSize="13"
-                                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                                  TextWrapping="Wrap"/>
-                                    </StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="💾 数据管理中心" 
+                                                      FontSize="18" 
+                                                      FontWeight="Bold"
+                                                      Foreground="{DynamicResource TextBrush}"
+                                                      Margin="0,0,0,10"/>
+                                            <TextBlock Text="统一管理所有数据的导入、导出、清理和查看。支持一键备份所有数据，也可以单独管理聊天记录、API配置、全局配置、快捷短语、图片附件和激活信息。" 
+                                                      FontSize="13"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        
+                                        <!-- 一键初始化按钮 -->
+                                        <Button Grid.Column="1"
+                                               Click="ResetToDefault_Click"
+                                               ToolTip="将所有设置恢复到软件初始状态（谨慎操作！建议先备份）"
+                                               VerticalAlignment="Center"
+                                               Margin="30,0,0,0"
+                                               Padding="30,18"
+                                               MinWidth="180"
+                                               Height="70"
+                                               Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Background">
+                                                        <Setter.Value>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                <GradientStop Color="#FF6B35" Offset="0"/>
+                                                                <GradientStop Color="#F7931E" Offset="1"/>
+                                                            </LinearGradientBrush>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                    <Setter Property="Effect">
+                                                        <Setter.Value>
+                                                            <DropShadowEffect Color="#FF6B35" BlurRadius="15" ShadowDepth="0" Opacity="0.4"/>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}"
+                                                                       CornerRadius="12"
+                                                                       BorderThickness="{TemplateBinding BorderThickness}"
+                                                                       BorderBrush="{TemplateBinding BorderBrush}">
+                                                                    <Grid>
+                                                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                            <TextBlock Text="🔄" 
+                                                                                      FontSize="28" 
+                                                                                      HorizontalAlignment="Center"
+                                                                                      Margin="0,0,0,5"/>
+                                                                            <TextBlock Text="一键初始化" 
+                                                                                      FontSize="16" 
+                                                                                      FontWeight="Bold"
+                                                                                      HorizontalAlignment="Center"
+                                                                                      Foreground="White"/>
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background">
+                                                                <Setter.Value>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                        <GradientStop Color="#E65100" Offset="0"/>
+                                                                        <GradientStop Color="#FF6B35" Offset="1"/>
+                                                                    </LinearGradientBrush>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Setter Property="Effect">
+                                                                <Setter.Value>
+                                                                    <DropShadowEffect Color="#FF6B35" BlurRadius="20" ShadowDepth="0" Opacity="0.6"/>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </Trigger>
+                                                        <Trigger Property="IsPressed" Value="True">
+                                                            <Setter Property="Background">
+                                                                <Setter.Value>
+                                                                    <SolidColorBrush Color="#D84315"/>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Setter Property="Effect">
+                                                                <Setter.Value>
+                                                                    <DropShadowEffect Color="#D84315" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
                                 </Border>
 
                                 <!-- 数据模块列表 -->
