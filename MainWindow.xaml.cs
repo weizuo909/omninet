@@ -91,6 +91,8 @@ namespace AiCallPlatform
             // ✅ 添加窗口快捷键支持
             KeyDown += MainWindow_KeyDown;
             
+            // ⭐ Popup的鼠标捕获逻辑在Popup_Opened/Closed事件中处理
+            
             // 初始化主题
             InitializeTheme();
             
@@ -99,17 +101,17 @@ namespace AiCallPlatform
         }
         
         /// <summary>
-        /// 初始化智能焦点跟随定时器（每50ms检查一次鼠标位置）
+        /// 初始化智能焦点跟随定时器（每30ms检查一次鼠标位置，更快响应）
         /// </summary>
         private void InitializeFocusTracking()
         {
             _focusTrackingTimer = new System.Windows.Threading.DispatcherTimer
             {
-                Interval = TimeSpan.FromMilliseconds(50)
+                Interval = TimeSpan.FromMilliseconds(30)  // ⭐ 从50ms优化为30ms，提升响应速度
             };
             _focusTrackingTimer.Tick += FocusTrackingTimer_Tick;
             _focusTrackingTimer.Start();
-            System.Diagnostics.Debug.WriteLine("✅ 智能焦点跟随已启动（50ms间隔）");
+            System.Diagnostics.Debug.WriteLine("✅ 智能焦点跟随已启动（30ms间隔）");
         }
 
         /// <summary>
@@ -122,36 +124,39 @@ namespace AiCallPlatform
                 // 获取鼠标相对于窗口的位置
                 var mousePos = Mouse.GetPosition(this);
                 
-                // 使用 VisualTreeHelper 找到鼠标位置下的元素
-                var hitElement = InputHitTest(mousePos) as DependencyObject;
+                // ⭐ 优先使用边界检测（对WebView2更准确）
+                bool isOverChatView = false;
+                bool isOverConversationList = false;
                 
-                if (hitElement == null) return;
-                
-                // 向上查找，找到可获得焦点的父元素
-                var focusableElement = FindFocusableParent(hitElement);
-                
-                if (focusableElement != null)
+                // 检查鼠标是否在 ChatView 区域
+                if (ChatView != null && ChatView.IsVisible)
                 {
-                    // ⭐ 转换为 UIElement 检查 IsFocused 属性
-                    var uiElement = focusableElement as UIElement;
-                    if (uiElement != null && !uiElement.IsFocused)
-                    {
-                        // 检查是否是对话列表或 WebView2
-                        if (focusableElement == ConversationListBox)
-                        {
-                            // ⭐ 模拟鼠标点击效果：强制键盘焦点
-                            Keyboard.Focus(ConversationListBox);
-                            ConversationListBox.Focus();
-                            System.Diagnostics.Debug.WriteLine("🎯 对话列表自动获得焦点（智能跟随）");
-                        }
-                        else if (focusableElement == ChatView)
-                        {
-                            // ⭐ 模拟鼠标点击效果：强制键盘焦点
-                            Keyboard.Focus(ChatView);
-                            ChatView.Focus();
-                            System.Diagnostics.Debug.WriteLine("🎯 WebView2 自动获得焦点（智能跟随）");
-                        }
-                    }
+                    var chatViewPos = ChatView.TranslatePoint(new Point(0, 0), this);
+                    var chatViewBounds = new Rect(chatViewPos, new Size(ChatView.ActualWidth, ChatView.ActualHeight));
+                    isOverChatView = chatViewBounds.Contains(mousePos);
+                }
+                
+                // 检查鼠标是否在 ConversationListBox 区域
+                if (!isOverChatView && ConversationListBox != null && ConversationListBox.IsVisible)
+                {
+                    var listBoxPos = ConversationListBox.TranslatePoint(new Point(0, 0), this);
+                    var listBoxBounds = new Rect(listBoxPos, new Size(ConversationListBox.ActualWidth, ConversationListBox.ActualHeight));
+                    isOverConversationList = listBoxBounds.Contains(mousePos);
+                }
+                
+                // ⭐ 根据边界检测结果设置焦点
+                if (isOverChatView && !ChatView.IsFocused)
+                {
+                    // WebView2 需要先设置键盘焦点，再调用Focus
+                    Keyboard.Focus(ChatView);
+                    ChatView.Focus();
+                    System.Diagnostics.Debug.WriteLine("🎯 WebView2 自动获得焦点（智能跟随）");
+                }
+                else if (isOverConversationList && !ConversationListBox.IsFocused)
+                {
+                    Keyboard.Focus(ConversationListBox);
+                    ConversationListBox.Focus();
+                    System.Diagnostics.Debug.WriteLine("🎯 对话列表自动获得焦点（智能跟随）");
                 }
             }
             catch
@@ -330,25 +335,24 @@ namespace AiCallPlatform
                 if (template != null)
                 {
                     var icon = template.FindName("ThemeIcon", ThemeToggleButton) as TextBlock;
-                    var title = template.FindName("ThemeTitle", ThemeToggleButton) as TextBlock;
                     
-                    if (icon != null && title != null)
+                    if (icon != null)
                     {
                         switch (mode)
                         {
                             case Helpers.ThemeMode.Light:
                                 icon.Text = "☀️";
-                                title.Text = "明亮模式";
+                                ThemeToggleButton.ToolTip = "明亮模式";
                                 ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(255, 193, 7)); // 金黄色
                                 break;
                             case Helpers.ThemeMode.Dark:
                                 icon.Text = "🌙";
-                                title.Text = "暗夜模式";
+                                ThemeToggleButton.ToolTip = "暗夜模式";
                                 ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(63, 81, 181)); // 深蓝色
                                 break;
                             case Helpers.ThemeMode.Auto:
                                 icon.Text = "🔄";
-                                title.Text = "跟随系统";
+                                ThemeToggleButton.ToolTip = "跟随系统";
                                 ThemeToggleButton.Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // 绿色
                                 break;
                         }
@@ -934,6 +938,250 @@ namespace AiCallPlatform
                 }
                 e.Handled = true;
             }
+        }
+
+        #endregion
+
+        #region 集成式分组管理
+
+        /// <summary>
+        /// 新增分组按钮点击
+        /// </summary>
+        private void AddGroupButton_Click(object sender, RoutedEventArgs e)
+        {
+            // 关闭ComboBox下拉框
+            GroupComboBox.IsDropDownOpen = false;
+            
+            var dialog = new InputDialog("新建分组", "请输入分组名称：")
+            {
+                Owner = this
+            };
+            
+            if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
+            {
+                var group = new ConversationGroup
+                {
+                    Name = dialog.InputText.Trim()
+                };
+
+                _viewModel.AppData.Groups.Add(group);
+                _viewModel.Groups.Add(group);
+                _viewModel.SelectedGroup = group;
+                _viewModel.SaveData();
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 创建新分组：{group.Name}");
+            }
+        }
+
+        /// <summary>
+        /// 删除分组按钮点击
+        /// </summary>
+        private void DeleteGroupButton_Click(object sender, RoutedEventArgs e)
+        {
+            // 阻止事件冒泡到 ComboBox
+            e.Handled = true;
+            
+            var button = sender as Button;
+            var group = button?.Tag as ConversationGroup;
+            
+            if (group == null || _viewModel.Groups.Count <= 1)
+            {
+                MessageBox.Show("至少需要保留一个分组！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 检查该分组下是否有对话
+            var conversationsInGroup = _viewModel.AppData.Conversations
+                .Where(c => c.GroupId == group.Id)
+                .ToList();
+
+            if (conversationsInGroup.Count > 0)
+            {
+                // 创建自定义对话框
+                var dialog = new Window
+                {
+                    Title = "删除分组",
+                    Width = 420,
+                    Height = 260,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = this,
+                    ResizeMode = ResizeMode.NoResize,
+                    Background = this.Resources["ContentBackgroundBrush"] as System.Windows.Media.Brush
+                };
+
+                var mainPanel = new StackPanel { Margin = new Thickness(20) };
+
+                // 标题
+                var titleText = new TextBlock
+                {
+                    Text = $"删除分组 '{group.Name}'",
+                    FontSize = 16,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = this.Resources["TextBrush"] as System.Windows.Media.Brush,
+                    Margin = new Thickness(0, 0, 0, 15)
+                };
+                mainPanel.Children.Add(titleText);
+
+                // 提示信息
+                var infoText = new TextBlock
+                {
+                    Text = $"该分组下有 {conversationsInGroup.Count} 个对话，请选择如何处理：",
+                    FontSize = 13,
+                    Foreground = this.Resources["TextBrush"] as System.Windows.Media.Brush,
+                    Margin = new Thickness(0, 0, 0, 20),
+                    TextWrapping = TextWrapping.Wrap
+                };
+                mainPanel.Children.Add(infoText);
+
+                // 选择目标分组
+                var targetGroupPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 20) };
+                var targetGroupLabel = new TextBlock
+                {
+                    Text = "移动到分组：",
+                    FontSize = 12,
+                    Foreground = this.Resources["TextSecondaryBrush"] as System.Windows.Media.Brush,
+                    Margin = new Thickness(0, 0, 0, 5)
+                };
+                targetGroupPanel.Children.Add(targetGroupLabel);
+
+                var targetGroupCombo = new ComboBox
+                {
+                    ItemsSource = _viewModel.Groups.Where(g => g.Id != group.Id).ToList(),
+                    DisplayMemberPath = "Name",
+                    SelectedIndex = 0,
+                    Height = 36,
+                    Foreground = this.Resources["TextBrush"] as System.Windows.Media.Brush,
+                    Background = this.Resources["InputBackgroundBrush"] as System.Windows.Media.Brush
+                };
+                targetGroupPanel.Children.Add(targetGroupCombo);
+                mainPanel.Children.Add(targetGroupPanel);
+
+                // 按钮区域
+                var buttonPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Margin = new Thickness(0, 10, 0, 0)
+                };
+
+                var moveButton = new Button
+                {
+                    Content = "移动对话",
+                    Width = 100,
+                    Height = 36,
+                    Margin = new Thickness(0, 0, 10, 0),
+                    Cursor = Cursors.Hand
+                };
+                moveButton.Click += (s, args) =>
+                {
+                    dialog.DialogResult = true;
+                    dialog.Tag = targetGroupCombo.SelectedItem;
+                };
+
+                var deleteButton = new Button
+                {
+                    Content = "删除对话",
+                    Width = 100,
+                    Height = 36,
+                    Margin = new Thickness(0, 0, 10, 0),
+                    Cursor = Cursors.Hand
+                };
+                deleteButton.Click += (s, args) =>
+                {
+                    var confirmResult = MessageBox.Show(
+                        $"确定要删除该分组及其下的 {conversationsInGroup.Count} 个对话吗？此操作不可恢复！",
+                        "确认删除",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+
+                    if (confirmResult == MessageBoxResult.Yes)
+                    {
+                        dialog.DialogResult = false;
+                        dialog.Tag = "DELETE";
+                        dialog.Close();
+                    }
+                };
+
+                var cancelButton = new Button
+                {
+                    Content = "取消",
+                    Width = 100,
+                    Height = 36,
+                    Cursor = Cursors.Hand
+                };
+                cancelButton.Click += (s, args) => dialog.Close();
+
+                buttonPanel.Children.Add(moveButton);
+                buttonPanel.Children.Add(deleteButton);
+                buttonPanel.Children.Add(cancelButton);
+                mainPanel.Children.Add(buttonPanel);
+
+                dialog.Content = mainPanel;
+
+                var result = dialog.ShowDialog();
+
+                if (result == true)
+                {
+                    // 移动对话到目标分组
+                    var targetGroup = dialog.Tag as ConversationGroup;
+                    if (targetGroup != null)
+                    {
+                        foreach (var conv in conversationsInGroup)
+                        {
+                            conv.GroupId = targetGroup.Id;
+                        }
+
+                        _viewModel.AppData.Groups.Remove(group);
+                        _viewModel.Groups.Remove(group);
+                        _viewModel.SelectedGroup = targetGroup;
+                        _viewModel.SaveData();
+
+                        System.Diagnostics.Debug.WriteLine($"✅ 已将 {conversationsInGroup.Count} 个对话移动到 '{targetGroup.Name}'");
+                    }
+                }
+                else if (dialog.Tag as string == "DELETE")
+                {
+                    // 删除分组和所有对话
+                    foreach (var conv in conversationsInGroup)
+                    {
+                        _viewModel.AppData.Conversations.Remove(conv);
+                    }
+
+                    _viewModel.AppData.Groups.Remove(group);
+                    _viewModel.Groups.Remove(group);
+                    _viewModel.SelectedGroup = _viewModel.Groups.FirstOrDefault();
+                    _viewModel.SaveData();
+
+                    System.Diagnostics.Debug.WriteLine($"✅ 已删除分组 '{group.Name}' 及其 {conversationsInGroup.Count} 个对话");
+                }
+            }
+            else
+            {
+                // 没有对话，直接删除
+                var result = MessageBox.Show(
+                    $"确定要删除分组 '{group.Name}' 吗？",
+                    "确认删除",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    _viewModel.AppData.Groups.Remove(group);
+                    _viewModel.Groups.Remove(group);
+                    _viewModel.SelectedGroup = _viewModel.Groups.FirstOrDefault();
+                    _viewModel.SaveData();
+
+                    System.Diagnostics.Debug.WriteLine($"✅ 已删除空分组 '{group.Name}'");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 分组下拉框选择改变
+        /// </summary>
+        private void GroupComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // 这里可以添加额外的逻辑，目前保持默认行为即可
         }
 
         #endregion
@@ -3025,6 +3273,304 @@ namespace AiCallPlatform
         #endregion
 
         #region 可编辑ComboBox处理
+
+        /// <summary>
+        /// 全局鼠标点击事件 - 用于关闭下拉框
+        /// </summary>
+        private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            // 检查 GroupComboBox 是否打开
+            if (GroupComboBox == null || !GroupComboBox.IsDropDownOpen)
+                return;
+
+            try
+            {
+                // 获取鼠标点击位置
+                var mousePosition = e.GetPosition(this);
+                
+                // 使用HitTest来找到点击位置的元素
+                DependencyObject hitElement = null;
+                VisualTreeHelper.HitTest(
+                    this,
+                    null,
+                    (result) =>
+                    {
+                        hitElement = result.VisualHit;
+                        return HitTestResultBehavior.Stop;
+                    },
+                    new PointHitTestParameters(mousePosition)
+                );
+
+                // 检查是否点击在Popup内
+                if (hitElement != null)
+                {
+                    // 检查是否在ComboBox或其Popup内
+                    bool isInsideComboBox = IsVisualDescendant(hitElement, GroupComboBox);
+                    
+                    // 检查是否是Popup内的元素（通过名称识别）
+                    bool isInsidePopup = CheckIfInsidePopup(hitElement);
+                    
+                    System.Diagnostics.Debug.WriteLine($"点击检测: isInsideComboBox={isInsideComboBox}, isInsidePopup={isInsidePopup}");
+                    
+                    if (!isInsideComboBox && !isInsidePopup)
+                    {
+                        System.Diagnostics.Debug.WriteLine("关闭下拉框");
+                        GroupComboBox.IsDropDownOpen = false;
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine("点击在内部，保持打开");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"下拉框关闭检测异常: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 检查元素是否在Popup内（通过查找特定的父元素名称）
+        /// </summary>
+        private bool CheckIfInsidePopup(DependencyObject element)
+        {
+            var current = element;
+            int maxDepth = 20; // 防止无限循环
+            int depth = 0;
+            
+            while (current != null && depth < maxDepth)
+            {
+                depth++;
+                
+                // 检查是否是ComboBoxItem
+                if (current is ComboBoxItem)
+                {
+                    System.Diagnostics.Debug.WriteLine("找到 ComboBoxItem");
+                    return true;
+                }
+                
+                // 检查是否是新增分组按钮
+                if (current is Button btn)
+                {
+                    if (btn.Name == "AddGroupButtonInDropdown")
+                    {
+                        System.Diagnostics.Debug.WriteLine("找到 AddGroupButtonInDropdown");
+                        return true;
+                    }
+                }
+                
+                // 检查是否是Border（Popup的容器）
+                if (current is Border border && border.Name == "DropDown")
+                {
+                    System.Diagnostics.Debug.WriteLine("找到 DropDown Border");
+                    return true;
+                }
+                
+                // 向上查找
+                try
+                {
+                    var parent = VisualTreeHelper.GetParent(current);
+                    if (parent == null)
+                        parent = LogicalTreeHelper.GetParent(current);
+                    current = parent;
+                }
+                catch
+                {
+                    break;
+                }
+            }
+            
+            return false;
+        }
+        
+        /// <summary>
+        /// 检查元素是否是另一个元素的可视后代
+        /// </summary>
+        private bool IsVisualDescendant(DependencyObject child, DependencyObject parent)
+        {
+            if (child == null || parent == null)
+                return false;
+                
+            var current = child;
+            int maxDepth = 20;
+            int depth = 0;
+            
+            while (current != null && depth < maxDepth)
+            {
+                depth++;
+                if (current == parent)
+                    return true;
+                    
+                try
+                {
+                    current = VisualTreeHelper.GetParent(current);
+                }
+                catch
+                {
+                    break;
+                }
+            }
+            
+            return false;
+        }
+        
+        /// <summary>
+        /// 处理外部点击事件
+        /// </summary>
+        private void OnPreviewMouseDownOutsideCapturedElement(object sender, MouseButtonEventArgs e)
+        {
+            // 这个方法用于处理特殊的外部点击情况
+        }
+        
+        /// <summary>
+        /// Popup打开事件 - 暂停焦点跟随，监听外部点击
+        /// </summary>
+        private void Popup_Opened(object sender, EventArgs e)
+        {
+            try
+            {
+                // ⭐ 暂停智能焦点跟随，避免抢夺焦点导致Popup关闭
+                if (_focusTrackingTimer != null && _focusTrackingTimer.IsEnabled)
+                {
+                    _focusTrackingTimer.Stop();
+                    System.Diagnostics.Debug.WriteLine("⏸️ 智能焦点跟随已暂停（Popup打开）");
+                }
+                
+                // ⭐ 监听全局鼠标点击，用于检测外部点击
+                this.PreviewMouseDown += Window_PreviewMouseDownForPopup;
+                
+                System.Diagnostics.Debug.WriteLine("✅ Popup已打开 - 监听外部点击");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Popup打开异常: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// Popup关闭事件 - 清理资源
+        /// </summary>
+        private void Popup_Closed(object sender, EventArgs e)
+        {
+            try
+            {
+                // ⭐ 恢复智能焦点跟随
+                if (_focusTrackingTimer != null && !_focusTrackingTimer.IsEnabled)
+                {
+                    _focusTrackingTimer.Start();
+                    System.Diagnostics.Debug.WriteLine("▶️ 智能焦点跟随已恢复（Popup关闭）");
+                }
+                
+                // ⭐ 移除全局鼠标点击监听
+                this.PreviewMouseDown -= Window_PreviewMouseDownForPopup;
+                
+                System.Diagnostics.Debug.WriteLine("❌ Popup已关闭 - 清理完成");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Popup关闭异常: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 窗口全局鼠标点击事件 - 用于检测Popup外部点击
+        /// </summary>
+        private void Window_PreviewMouseDownForPopup(object sender, MouseButtonEventArgs e)
+        {
+            if (GroupComboBox == null || !GroupComboBox.IsDropDownOpen)
+                return;
+            
+            try
+            {
+                var originalSource = e.OriginalSource as DependencyObject;
+                
+                // 检查点击是否在 ComboBox 或其 Popup 内部
+                bool isInsideComboBox = IsElementInsideControl(originalSource, GroupComboBox);
+                
+                if (!isInsideComboBox)
+                {
+                    // 点击在外部，关闭下拉框
+                    GroupComboBox.IsDropDownOpen = false;
+                    System.Diagnostics.Debug.WriteLine("🔽 点击外部，关闭下拉框");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("🔼 点击在下拉框内部，保持打开");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"外部点击检测异常: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 检查元素是否在指定控件内部
+        /// </summary>
+        private bool IsElementInsideControl(DependencyObject element, Control control)
+        {
+            if (element == null || control == null)
+                return false;
+            
+            var current = element;
+            int maxDepth = 30;
+            int depth = 0;
+            
+            while (current != null && depth < maxDepth)
+            {
+                depth++;
+                
+                if (current == control)
+                    return true;
+                
+                // 检查是否是 ComboBox 的 Popup
+                if (current is System.Windows.Controls.Primitives.Popup popup)
+                {
+                    // 检查这个 Popup 是否属于我们的 ComboBox
+                    var popupParent = popup.PlacementTarget;
+                    if (popupParent != null && IsElementInsideControl(popupParent, control))
+                        return true;
+                }
+                
+                try
+                {
+                    var parent = VisualTreeHelper.GetParent(current);
+                    if (parent == null)
+                        parent = LogicalTreeHelper.GetParent(current);
+                    current = parent;
+                }
+                catch
+                {
+                    break;
+                }
+            }
+            
+            return false;
+        }
+        
+        /// <summary>
+        /// 在可视树中查找指定类型的父元素
+        /// </summary>
+        private T FindVisualParent<T>(DependencyObject child) where T : DependencyObject
+        {
+            while (child != null)
+            {
+                if (child is T parent)
+                    return parent;
+                    
+                child = VisualTreeHelper.GetParent(child);
+            }
+            return null;
+        }
+        
+        /// <summary>
+        /// 下拉框边框的PreviewMouseDown事件（保留用于调试）
+        /// </summary>
+        private void DropDownBorder_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            System.Diagnostics.Debug.WriteLine("DropDownBorder PreviewMouseDown - 不做任何处理");
+            // 不处理事件，让鼠标事件正常传递到子元素
+        }
 
         /// <summary>
         /// 可编辑文本框获得焦点时打开下拉列表

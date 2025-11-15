@@ -9,7 +9,7 @@
         <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="ContentBackgroundBrush" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="BorderBrush" Color="#DCDCDC"/>
-        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#333333"/>
+        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#B4B4B4"/>
         <SolidColorBrush x:Key="TextBrush" Color="#212121"/>
         <SolidColorBrush x:Key="TextSecondaryBrush" Color="#757575"/>
         <SolidColorBrush x:Key="UserMessageBrush" Color="#E3F2FD"/>
@@ -19,5 +19,27 @@
         <SolidColorBrush x:Key="ListItemSelectedBrush" Color="#E3F2FD"/>
         <SolidColorBrush x:Key="MessageTextBrush" Color="#333333"/>
         <SolidColorBrush x:Key="AccentTextBrush" Color="#666666"/>
+        
+        <!-- 滚动条颜色 -->
+        <SolidColorBrush x:Key="ScrollBarBackgroundBrush" Color="#FAFAFA"/>
+        <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#C8C8C8"/>
+        <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#AAAAAA"/>
+        
+        <!-- 按钮颜色 -->
+        <LinearGradientBrush x:Key="PrimaryButtonBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#667eea" Offset="0"/>
+            <GradientStop Color="#764ba2" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="SecondaryButtonBackgroundBrush" Color="#50000000"/>
+        <SolidColorBrush x:Key="SecondaryButtonBorderBrush" Color="#78000000"/>
+        <SolidColorBrush x:Key="HoverBackgroundBrush" Color="#F0F0F0"/>
+        
+        <!-- 图标按钮颜色 - 默认明亮模式 -->
+        <SolidColorBrush x:Key="NewConversationIconBrush" Color="#FF6366F1"/>
+        <SolidColorBrush x:Key="NewConversationBackgroundBrush" Color="#326366F1"/>
+        <SolidColorBrush x:Key="ExportIconBrush" Color="#FF3B82F6"/>
+        <SolidColorBrush x:Key="ExportBackgroundBrush" Color="#2D3B82F6"/>
+        <SolidColorBrush x:Key="SettingsIconBrush" Color="#FF6B7280"/>
+        <SolidColorBrush x:Key="SettingsBackgroundBrush" Color="#2D6B7280"/>
     </Application.Resources>
 </Application>

@@ -97,6 +97,23 @@ namespace AiCallPlatform.Helpers
                 resources["ScrollBarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(30, 30, 30));     // 滚动条背景：深灰
                 resources["ScrollBarThumbBrush"] = new SolidColorBrush(Color.FromRgb(80, 80, 80));          // 滚动条滑块：中灰
                 resources["ScrollBarThumbHoverBrush"] = new SolidColorBrush(Color.FromRgb(100, 100, 100));  // 滚动条滑块悬停：浅灰
+                
+                // 按钮颜色 - 暗夜模式
+                resources["PrimaryButtonBackgroundBrush"] = new LinearGradientBrush(
+                    Color.FromRgb(102, 126, 234),  // #667eea
+                    Color.FromRgb(118, 75, 162),   // #764ba2
+                    new Point(0, 0), new Point(1, 1));
+                resources["SecondaryButtonBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(48, 255, 255, 255));  // 半透明白
+                resources["SecondaryButtonBorderBrush"] = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255));
+                resources["HoverBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(60, 60, 60));
+                
+                // 图标按钮颜色 - 暗夜模式（深色调）
+                resources["NewConversationIconBrush"] = new SolidColorBrush(Color.FromRgb(129, 140, 248));     // 深紫蓝 #818CF8
+                resources["NewConversationBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(40, 129, 140, 248));
+                resources["ExportIconBrush"] = new SolidColorBrush(Color.FromRgb(96, 165, 250));               // 深蓝 #60A5FA
+                resources["ExportBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(35, 96, 165, 250));
+                resources["SettingsIconBrush"] = new SolidColorBrush(Color.FromRgb(156, 163, 175));            // 深灰 #9CA3AF
+                resources["SettingsBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(35, 156, 163, 175));
             }
             else
             {
@@ -105,7 +122,7 @@ namespace AiCallPlatform.Helpers
                 resources["SidebarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));    // 侧边栏：纯白
                 resources["ContentBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));    // 内容区：纯白
                 resources["BorderBrush"] = new SolidColorBrush(Color.FromRgb(220, 220, 220));               // 边框：浅灰
-                resources["ComboBoxBorderBrush"] = new SolidColorBrush(Color.FromRgb(51, 51, 51));          // 下拉框边框：黑色
+                resources["ComboBoxBorderBrush"] = new SolidColorBrush(Color.FromRgb(180, 180, 180));       // 下拉框边框：深灰（更明显）
                 resources["TextBrush"] = new SolidColorBrush(Color.FromRgb(33, 33, 33));                    // 主文本：深黑
                 resources["TextSecondaryBrush"] = new SolidColorBrush(Color.FromRgb(117, 117, 117));        // 次要文本：中灰
                 resources["UserMessageBrush"] = new SolidColorBrush(Color.FromRgb(227, 242, 253));          // 用户消息：浅蓝
@@ -120,6 +137,23 @@ namespace AiCallPlatform.Helpers
                 resources["ScrollBarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(250, 250, 250));  // 滚动条背景：极浅灰
                 resources["ScrollBarThumbBrush"] = new SolidColorBrush(Color.FromRgb(200, 200, 200));       // 滚动条滑块：浅灰
                 resources["ScrollBarThumbHoverBrush"] = new SolidColorBrush(Color.FromRgb(170, 170, 170));  // 滚动条滑块悬停：中灰
+                
+                // 按钮颜色 - 明亮模式
+                resources["PrimaryButtonBackgroundBrush"] = new LinearGradientBrush(
+                    Color.FromRgb(102, 126, 234),  // #667eea
+                    Color.FromRgb(118, 75, 162),   // #764ba2
+                    new Point(0, 0), new Point(1, 1));
+                resources["SecondaryButtonBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(80, 0, 0, 0));      // 半透明黑（更明显）
+                resources["SecondaryButtonBorderBrush"] = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0));         // 深灰边框
+                resources["HoverBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(240, 240, 240));
+                
+                // 图标按钮颜色 - 明亮模式（柔和亮色调）
+                resources["NewConversationIconBrush"] = new SolidColorBrush(Color.FromRgb(99, 102, 241));           // 亮紫蓝 #6366F1
+                resources["NewConversationBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(50, 99, 102, 241));
+                resources["ExportIconBrush"] = new SolidColorBrush(Color.FromRgb(59, 130, 246));                    // 亮蓝 #3B82F6
+                resources["ExportBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(45, 59, 130, 246));
+                resources["SettingsIconBrush"] = new SolidColorBrush(Color.FromRgb(107, 114, 128));                 // 中灰 #6B7280
+                resources["SettingsBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(45, 107, 114, 128));
             }
 
             // 强制刷新所有打开的窗口
