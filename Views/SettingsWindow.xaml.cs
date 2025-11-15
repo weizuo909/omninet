@@ -1808,6 +1808,428 @@ namespace AiCallPlatform.Views
         }
 
         /// <summary>
+        /// 一键导出所有数据（ZIP压缩包）
+        /// </summary>
+        private void ExportAllData_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"AiptBackup_{timestamp}",
+                    DefaultExt = ".zip",
+                    Filter = "ZIP 压缩包 (*.zip)|*.zip"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    // 创建临时目录
+                    var tempDir = Path.Combine(Path.GetTempPath(), $"AiptBackup_{Guid.NewGuid()}");
+                    Directory.CreateDirectory(tempDir);
+
+                    try
+                    {
+                        int exportedCount = 0;
+                        var exportSummary = new StringBuilder("导出内容：\n\n");
+
+                        // 1. 导出API配置
+                        if (_appData.ApiConfigs != null && _appData.ApiConfigs.Count > 0)
+                        {
+                            var apiJson = JsonConvert.SerializeObject(_appData.ApiConfigs, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "api_configs.json"), apiJson);
+                            exportSummary.AppendLine($"✓ API配置：{_appData.ApiConfigs.Count} 个");
+                            exportedCount++;
+                        }
+
+                        // 2. 导出全局配置（用户信息）
+                        if (_appData.UserProfile != null)
+                        {
+                            var profileJson = JsonConvert.SerializeObject(_appData.UserProfile, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "user_profile.json"), profileJson);
+                            exportSummary.AppendLine($"✓ 全局配置：系统提示词、用户信息");
+                            exportedCount++;
+                        }
+
+                        // 3. 导出快捷短语
+                        if (_appData.QuickPhrases != null && _appData.QuickPhrases.Count > 0)
+                        {
+                            var phrasesData = new
+                            {
+                                QuickPhrases = _appData.QuickPhrases,
+                                QuickPhraseCategories = _appData.QuickPhraseCategories ?? new List<string>()
+                            };
+                            var phrasesJson = JsonConvert.SerializeObject(phrasesData, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "quick_phrases.json"), phrasesJson);
+                            exportSummary.AppendLine($"✓ 快捷短语：{_appData.QuickPhrases.Count} 个");
+                            exportedCount++;
+                        }
+
+                        // 4. 导出聊天记录
+                        if (_appData.Conversations != null && _appData.Conversations.Count > 0)
+                        {
+                            var conversationsData = new
+                            {
+                                Conversations = _appData.Conversations,
+                                Groups = _appData.Groups ?? new List<ConversationGroup>()
+                            };
+                            var conversationsJson = JsonConvert.SerializeObject(conversationsData, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "conversations.json"), conversationsJson);
+                            exportSummary.AppendLine($"✓ 聊天记录：{_appData.Conversations.Count} 个对话");
+                            exportedCount++;
+                        }
+
+                        // 5. 导出托盘设置（包括激活密钥、主题等）
+                        if (_appData.TraySettings != null)
+                        {
+                            var trayJson = JsonConvert.SerializeObject(_appData.TraySettings, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "tray_settings.json"), trayJson);
+                            var activationStatus = _appData.TraySettings.IsActivated ? "已激活" : "未激活";
+                            exportSummary.AppendLine($"✓ 托盘设置：快捷键、主题、激活状态({activationStatus})");
+                            exportedCount++;
+                        }
+
+                        // 6. 导出图片附件
+                        var dataService = new Services.DataService();
+                        var attachmentFolder = dataService.GetAttachmentFolder();
+                        if (Directory.Exists(attachmentFolder))
+                        {
+                            var attachmentFiles = Directory.GetFiles(attachmentFolder, "*.*", SearchOption.AllDirectories);
+                            if (attachmentFiles.Length > 0)
+                            {
+                                var attachmentDir = Path.Combine(tempDir, "Attachments");
+                                Directory.CreateDirectory(attachmentDir);
+                                
+                                long totalSize = 0;
+                                foreach (var file in attachmentFiles)
+                                {
+                                    var relativePath = file.Substring(attachmentFolder.Length + 1);
+                                    var destFile = Path.Combine(attachmentDir, relativePath);
+                                    var destDir = Path.GetDirectoryName(destFile);
+                                    if (!Directory.Exists(destDir))
+                                        Directory.CreateDirectory(destDir);
+                                    File.Copy(file, destFile, true);
+                                    totalSize += new FileInfo(file).Length;
+                                }
+                                
+                                var sizeMB = totalSize / 1024.0 / 1024.0;
+                                exportSummary.AppendLine($"✓ 图片附件：{attachmentFiles.Length} 个文件 ({sizeMB:F2} MB)");
+                                exportedCount++;
+                            }
+                        }
+
+                        // 7. 创建说明文件
+                        var readmeContent = "AIPT 完整数据备份\n" +
+                            "====================\n\n" +
+                            $"备份时间：{DateTime.Now:yyyy年MM月dd日 HH:mm:ss}\n\n" +
+                            "📦 备份内容：\n" +
+                            "━━━━━━━━━━━━━━━━━━━━\n" +
+                            "1. api_configs.json - API配置信息\n" +
+                            "   包含所有API密钥、模型设置\n\n" +
+                            "2. user_profile.json - 全局配置\n" +
+                            "   包含系统提示词、用户信息\n\n" +
+                            "3. quick_phrases.json - 快捷短语\n" +
+                            "   包含所有快捷短语和分类\n\n" +
+                            "4. conversations.json - 聊天记录\n" +
+                            "   包含所有对话历史和分组\n\n" +
+                            "5. tray_settings.json - 托盘设置\n" +
+                            "   包含快捷键、主题、激活密钥\n\n" +
+                            "6. Attachments/ - 图片附件文件夹\n" +
+                            "   包含所有聊天中上传的图片\n\n" +
+                            "📥 导入方法：\n" +
+                            "━━━━━━━━━━━━━━━━━━━━\n" +
+                            "1. 打开 AIPT 应用程序\n" +
+                            "2. 点击\"设置\"按钮（⚙️图标）\n" +
+                            "3. 切换到\"数据管理\"选项卡\n" +
+                            "4. 点击\"📥 一键导入全部数据\"按钮\n" +
+                            "5. 选择此ZIP文件\n" +
+                            "6. 确认导入并重启应用\n\n" +
+                            "⚠️ 重要提示：\n" +
+                            "━━━━━━━━━━━━━━━━━━━━\n" +
+                            "• 导入会完全覆盖当前所有数据\n" +
+                            "• 强烈建议导入前先导出当前数据作为备份\n" +
+                            "• 导入后必须重启应用才能正确加载所有数据\n" +
+                            "• 图片附件会自动恢复到正确位置\n" +
+                            "• 激活密钥会被恢复（如果原备份已激活）\n\n" +
+                            "📝 技术说明：\n" +
+                            "━━━━━━━━━━━━━━━━━━━━\n" +
+                            "- 文件格式：ZIP压缩包\n" +
+                            "- 数据格式：JSON + 二进制文件\n" +
+                            "- 兼容版本：AIPT v3.5+\n" +
+                            "- 备份类型：完整备份（包含所有数据）\n";
+                        File.WriteAllText(Path.Combine(tempDir, "README.txt"), readmeContent, Encoding.UTF8);
+
+                        // 创建ZIP压缩包
+                        if (File.Exists(dialog.FileName))
+                            File.Delete(dialog.FileName);
+                        
+                        ZipFile.CreateFromDirectory(tempDir, dialog.FileName, CompressionLevel.Optimal, false);
+
+                        var fileInfo = new FileInfo(dialog.FileName);
+                        var fileSize = fileInfo.Length / 1024.0; // KB
+
+                        exportSummary.AppendLine($"\n文件大小：{fileSize:F2} KB");
+                        exportSummary.AppendLine($"保存位置：\n{dialog.FileName}");
+
+                        MessageBox.Show(
+                            $"✅ 备份完成！\n\n{exportSummary}",
+                            "一键导出成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                    }
+                    finally
+                    {
+                        // 清理临时目录
+                        if (Directory.Exists(tempDir))
+                            Directory.Delete(tempDir, true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 一键导入所有数据（ZIP压缩包）
+        /// </summary>
+        private void ImportAllData_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "⚠️ 警告：导入数据会完全覆盖当前所有配置和记录！\n\n" +
+                    "包括：\n" +
+                    "• API配置和密钥\n" +
+                    "• 全局配置（系统提示词、用户信息）\n" +
+                    "• 快捷短语和分类\n" +
+                    "• 聊天记录和分组\n" +
+                    "• 托盘设置（快捷键、主题、激活密钥）\n" +
+                    "• 图片附件\n\n" +
+                    "⚠️ 强烈建议在导入前先导出当前数据作为备份！\n\n" +
+                    "确定要继续吗？",
+                    "确认导入 - 将覆盖所有数据",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".zip",
+                    Filter = "ZIP 压缩包 (*.zip)|*.zip"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    // 创建临时目录
+                    var tempDir = Path.Combine(Path.GetTempPath(), $"AiptImport_{Guid.NewGuid()}");
+                    Directory.CreateDirectory(tempDir);
+
+                    try
+                    {
+                        // 解压ZIP文件
+                        ZipFile.ExtractToDirectory(dialog.FileName, tempDir);
+
+                        var importSummary = new StringBuilder("导入内容：\n\n");
+                        int importedCount = 0;
+
+                        // 1. 导入API配置
+                        var apiConfigFile = Path.Combine(tempDir, "api_configs.json");
+                        if (File.Exists(apiConfigFile))
+                        {
+                            var json = File.ReadAllText(apiConfigFile);
+                            var apiConfigs = JsonConvert.DeserializeObject<List<ApiConfig>>(json);
+                            if (apiConfigs != null && apiConfigs.Count > 0)
+                            {
+                                _appData.ApiConfigs.Clear();
+                                foreach (var config in apiConfigs)
+                                    _appData.ApiConfigs.Add(config);
+                                importSummary.AppendLine($"✓ API配置：{apiConfigs.Count} 个");
+                                importedCount++;
+                            }
+                        }
+
+                        // 2. 导入全局配置
+                        var profileFile = Path.Combine(tempDir, "user_profile.json");
+                        if (File.Exists(profileFile))
+                        {
+                            var json = File.ReadAllText(profileFile);
+                            var profile = JsonConvert.DeserializeObject<UserProfile>(json);
+                            if (profile != null)
+                            {
+                                _appData.UserProfile = profile;
+                                importSummary.AppendLine($"✓ 全局配置：系统提示词、用户信息");
+                                importedCount++;
+                            }
+                        }
+
+                        // 3. 导入快捷短语
+                        var phrasesFile = Path.Combine(tempDir, "quick_phrases.json");
+                        if (File.Exists(phrasesFile))
+                        {
+                            var json = File.ReadAllText(phrasesFile);
+                            var phrasesData = JsonConvert.DeserializeObject<dynamic>(json);
+                            if (phrasesData != null)
+                            {
+                                var phrases = JsonConvert.DeserializeObject<List<QuickPhrase>>(phrasesData.QuickPhrases.ToString());
+                                var categories = JsonConvert.DeserializeObject<List<string>>(phrasesData.QuickPhraseCategories.ToString());
+                                
+                                if (phrases != null && phrases.Count > 0)
+                                {
+                                    _appData.QuickPhrases.Clear();
+                                    foreach (var phrase in phrases)
+                                        _appData.QuickPhrases.Add(phrase);
+                                    
+                                    if (categories != null && categories.Count > 0)
+                                        _appData.QuickPhraseCategories = categories;
+                                    
+                                    importSummary.AppendLine($"✓ 快捷短语：{phrases.Count} 个");
+                                    importedCount++;
+                                }
+                            }
+                        }
+
+                        // 4. 导入聊天记录
+                        var conversationsFile = Path.Combine(tempDir, "conversations.json");
+                        if (File.Exists(conversationsFile))
+                        {
+                            var json = File.ReadAllText(conversationsFile);
+                            var conversationsData = JsonConvert.DeserializeObject<dynamic>(json);
+                            if (conversationsData != null)
+                            {
+                                var conversations = JsonConvert.DeserializeObject<List<Conversation>>(conversationsData.Conversations.ToString());
+                                var groups = JsonConvert.DeserializeObject<List<ConversationGroup>>(conversationsData.Groups.ToString());
+                                
+                                if (conversations != null && conversations.Count > 0)
+                                {
+                                    _appData.Conversations.Clear();
+                                    foreach (var conv in conversations)
+                                        _appData.Conversations.Add(conv);
+                                    
+                                    if (groups != null && groups.Count > 0)
+                                    {
+                                        _appData.Groups.Clear();
+                                        foreach (var group in groups)
+                                            _appData.Groups.Add(group);
+                                    }
+                                    
+                                    importSummary.AppendLine($"✓ 聊天记录：{conversations.Count} 个对话");
+                                    importedCount++;
+                                }
+                            }
+                        }
+
+                        // 5. 导入托盘设置（包括激活密钥）
+                        var trayFile = Path.Combine(tempDir, "tray_settings.json");
+                        if (File.Exists(trayFile))
+                        {
+                            var json = File.ReadAllText(trayFile);
+                            var traySettings = JsonConvert.DeserializeObject<TraySettings>(json);
+                            if (traySettings != null)
+                            {
+                                _appData.TraySettings = traySettings;
+                                var activationStatus = traySettings.IsActivated ? "已激活" : "未激活";
+                                importSummary.AppendLine($"✓ 托盘设置：快捷键、主题、激活状态({activationStatus})");
+                                importedCount++;
+                            }
+                        }
+
+                        // 6. 导入图片附件
+                        var dataService = new Services.DataService();
+                        var attachmentSourceDir = Path.Combine(tempDir, "Attachments");
+                        if (Directory.Exists(attachmentSourceDir))
+                        {
+                            var attachmentFiles = Directory.GetFiles(attachmentSourceDir, "*.*", SearchOption.AllDirectories);
+                            if (attachmentFiles.Length > 0)
+                            {
+                                var attachmentTargetDir = dataService.GetAttachmentFolder();
+                                
+                                // 清空现有附件文件夹（可选）
+                                if (Directory.Exists(attachmentTargetDir))
+                                {
+                                    foreach (var file in Directory.GetFiles(attachmentTargetDir, "*.*", SearchOption.AllDirectories))
+                                    {
+                                        try { File.Delete(file); } catch { }
+                                    }
+                                }
+                                
+                                long totalSize = 0;
+                                foreach (var file in attachmentFiles)
+                                {
+                                    var relativePath = file.Substring(attachmentSourceDir.Length + 1);
+                                    var destFile = Path.Combine(attachmentTargetDir, relativePath);
+                                    var destDir = Path.GetDirectoryName(destFile);
+                                    if (!Directory.Exists(destDir))
+                                        Directory.CreateDirectory(destDir);
+                                    File.Copy(file, destFile, true);
+                                    totalSize += new FileInfo(file).Length;
+                                }
+                                
+                                var sizeMB = totalSize / 1024.0 / 1024.0;
+                                importSummary.AppendLine($"✓ 图片附件：{attachmentFiles.Length} 个文件 ({sizeMB:F2} MB)");
+                                importedCount++;
+                            }
+                        }
+
+                        if (importedCount == 0)
+                        {
+                            MessageBox.Show(
+                                "未找到有效的数据文件！\n\n请确保选择的是正确的AIPT备份ZIP文件。",
+                                "导入失败",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Warning
+                            );
+                            return;
+                        }
+
+                        // 保存数据
+                        dataService.SaveData(_appData);
+
+                        // 刷新界面统计
+                        LoadUserProfile();
+                        LoadQuickPhrases();
+                        LoadDataManagementStats();
+
+                        importSummary.AppendLine($"\n✅ 数据已保存！");
+                        importSummary.AppendLine($"\n⚠️ 建议重启应用以确保所有数据正确加载。");
+
+                        MessageBox.Show(
+                            importSummary.ToString(),
+                            "一键导入成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                    }
+                    finally
+                    {
+                        // 清理临时目录
+                        if (Directory.Exists(tempDir))
+                            Directory.Delete(tempDir, true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}\n\n{ex.StackTrace}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
         /// 导出聊天记录
         /// </summary>
         private void ExportConversations_Click(object sender, RoutedEventArgs e)
@@ -2350,126 +2772,6 @@ namespace AiCallPlatform.Views
                 );
             }
         }
-
-        /// <summary>
-        /// 导出所有数据
-        /// </summary>
-        private void ExportAllData_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                var dialog = new Microsoft.Win32.SaveFileDialog
-                {
-                    FileName = $"OMNINET_Backup_{DateTime.Now:yyyyMMdd_HHmmss}",
-                    DefaultExt = ".json",
-                    Filter = "JSON 文件 (*.json)|*.json"
-                };
-
-                if (dialog.ShowDialog() == true)
-                {
-                    var json = JsonConvert.SerializeObject(_appData, Formatting.Indented);
-                    File.WriteAllText(dialog.FileName, json);
-
-                    MessageBox.Show(
-                        $"✅ 成功导出所有数据\n\n" +
-                        $"包含内容：\n" +
-                        $"• API 配置：{_appData.ApiConfigs?.Count ?? 0} 个\n" +
-                        $"• 聊天记录：{_appData.Conversations?.Count ?? 0} 个\n" +
-                        $"• 全局配置：已导出\n\n" +
-                        $"文件位置：\n{dialog.FileName}",
-                        "导出成功",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information
-                    );
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    $"导出失败：\n{ex.Message}",
-                    "错误",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error
-                );
-            }
-        }
-
-        /// <summary>
-        /// 导入所有数据
-        /// </summary>
-        private void ImportAllData_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                var result = MessageBox.Show(
-                    "⚠️ 警告：导入数据会覆盖当前所有配置和记录！\n\n" +
-                    "建议在导入前先导出当前数据作为备份。\n\n" +
-                    "确定要继续吗？",
-                    "确认导入",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning
-                );
-
-                if (result != MessageBoxResult.Yes)
-                    return;
-
-                var dialog = new Microsoft.Win32.OpenFileDialog
-                {
-                    DefaultExt = ".json",
-                    Filter = "JSON 文件 (*.json)|*.json"
-                };
-
-                if (dialog.ShowDialog() == true)
-                {
-                    var json = File.ReadAllText(dialog.FileName);
-                    var importedData = JsonConvert.DeserializeObject<AppData>(json);
-
-                    if (importedData != null)
-                    {
-                        // 更新数据
-                        _appData.ApiConfigs = importedData.ApiConfigs ?? new List<ApiConfig>();
-                        _appData.Conversations = importedData.Conversations ?? new List<Conversation>();
-                        _appData.Groups = importedData.Groups ?? new List<ConversationGroup>();
-                        _appData.UserProfile = importedData.UserProfile ?? new UserProfile();
-                        _appData.TraySettings = importedData.TraySettings ?? new TraySettings();
-                        _appData.QuickPhrases = importedData.QuickPhrases ?? new List<QuickPhrase>();
-                        _appData.QuickPhraseCategories = importedData.QuickPhraseCategories ?? new List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
-
-                        // 保存
-                        var dataService = new Services.DataService();
-                        dataService.SaveData(_appData);
-
-                        MessageBox.Show(
-                            "✅ 数据导入成功！\n\n请重启应用以确保所有数据正确加载。",
-                            "导入成功",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Information
-                        );
-
-                        Close();
-                    }
-                    else
-                    {
-                        MessageBox.Show(
-                            "文件格式不正确或数据为空",
-                            "导入失败",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Error
-                        );
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    $"导入失败：\n{ex.Message}",
-                    "错误",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error
-                );
-            }
-        }
-
         /// <summary>
         /// 打开数据文件夹
         /// </summary>

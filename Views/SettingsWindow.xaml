@@ -1479,6 +1479,68 @@
                                 <!-- 数据模块列表 -->
                                 <StackPanel Grid.Row="1">
 
+                                    <!-- ⭐ 一键导入导出模块 -->
+                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                           BorderBrush="#FF6B6B"
+                                           BorderThickness="2"
+                                           CornerRadius="12"
+                                           Padding="30"
+                                           Margin="0,0,0,25">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <!-- 模块标题 -->
+                                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="📦" FontSize="28" Margin="0,0,15,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="一键备份还原" 
+                                                                  FontSize="20" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="All-in-One Backup &amp; Restore" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <!-- 说明信息 -->
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="一键导出/导入所有数据，包括：API配置、全局配置（系统提示词、用户信息）、快捷短语、聊天记录。自动打包为ZIP文件，含时间戳命名。" 
+                                                      FontSize="13"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="20"
+                                                      Margin="0,0,0,20"/>
+                                            
+                                            <!-- 操作按钮 -->
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="2">
+                                                <Button Content="📦 一键导出全部数据"
+                                                       Click="ExportAllData_Click"
+                                                       ToolTip="导出所有数据到ZIP压缩包（含时间戳）"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="50"
+                                                       FontSize="15"
+                                                       FontWeight="Bold"
+                                                       Margin="0,0,8,0"/>
+                                                <Button Content="📥 一键导入全部数据"
+                                                       Click="ImportAllData_Click"
+                                                       ToolTip="从ZIP压缩包导入所有数据"
+                                                       Style="{StaticResource ModernButtonStyle}"
+                                                       Height="50"
+                                                       FontSize="15"
+                                                       FontWeight="Bold"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
+
                                     <!-- 💬 聊天记录模块 -->
                                     <Border Background="{DynamicResource SidebarBackgroundBrush}"
                                            BorderBrush="{DynamicResource BorderBrush}"
