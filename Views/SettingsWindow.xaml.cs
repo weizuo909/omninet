@@ -34,7 +34,7 @@ namespace AiCallPlatform.Views
         private ApiConfig _draggedItem;
         
         // ⭐ 自定义排序保存
-        private List<int> _customSortOrder; // 保存用户的自定义拖动排序
+        private List<string> _customSortOrder; // 保存用户的自定义拖动排序（保存配置ID列表）
 
         public SettingsWindow(AppData appData)
         {
@@ -803,12 +803,16 @@ namespace AiCallPlatform.Views
                     
                     // ⭐ 保存自定义排序
                     SaveCustomSortOrder();
+                    
+                    // ⭐ 保存到JSON文件
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
 
                     // 刷新列表
                     ConfigListBox.Items.Refresh();
                     ConfigListBox.SelectedItem = _draggedItem;
 
-                    System.Diagnostics.Debug.WriteLine($"✅ 拖放排序：{_draggedItem.Name} 从位置 {draggedIndex} 移至 {targetIndex}，已保存");
+                    System.Diagnostics.Debug.WriteLine($"✅ 拖放排序：{_draggedItem.Name} 从位置 {draggedIndex} 移至 {targetIndex}，已保存到JSON文件");
                 }
             }
 
@@ -844,30 +848,30 @@ namespace AiCallPlatform.Views
         }
         
         /// <summary>
-        /// ⭐ 保存当前的自定义排序
+        /// ⭐ 保存当前的自定义排序（保存配置ID列表，而不是SortOrder值）
         /// </summary>
         private void SaveCustomSortOrder()
         {
-            _customSortOrder = _appData.ApiConfigs.Select(c => c.SortOrder).ToList();
-            System.Diagnostics.Debug.WriteLine($"✅ 已保存自定义排序（{_customSortOrder.Count}项）");
+            _customSortOrder = _appData.ApiConfigs.Select(c => c.Id).ToList();
+            System.Diagnostics.Debug.WriteLine($"✅ 已保存自定义排序（{_customSortOrder.Count}项ID）: {string.Join(", ", _customSortOrder.Select(id => id.Substring(0, 8)))}");
         }
         
         /// <summary>
-        /// ⭐ 恢复自定义排序
+        /// ⭐ 恢复自定义排序（根据保存的配置ID列表恢复）
         /// </summary>
         private void RestoreCustomSortOrder()
         {
             if (_customSortOrder == null || _customSortOrder.Count == 0)
             {
-                System.Diagnostics.Debug.WriteLine("ℹ️ 没有保存的自定义排序，使用当前SortOrder");
+                System.Diagnostics.Debug.WriteLine("ℹ️ 没有保存的自定义排序，使用当前顺序");
                 return;
             }
             
-            // 根据保存的SortOrder恢复顺序
+            // 根据保存的ID列表恢复顺序
             var sortedConfigs = new List<ApiConfig>();
-            foreach (var sortOrder in _customSortOrder)
+            foreach (var configId in _customSortOrder)
             {
-                var config = _appData.ApiConfigs.FirstOrDefault(c => c.SortOrder == sortOrder);
+                var config = _appData.ApiConfigs.FirstOrDefault(c => c.Id == configId);
                 if (config != null)
                 {
                     sortedConfigs.Add(config);
@@ -883,13 +887,17 @@ namespace AiCallPlatform.Views
                 }
             }
             
+            // 清空并重新添加
             _appData.ApiConfigs.Clear();
             foreach (var config in sortedConfigs)
             {
                 _appData.ApiConfigs.Add(config);
             }
             
-            System.Diagnostics.Debug.WriteLine($"✅ 已恢复自定义排序");
+            // 更新SortOrder
+            UpdateSortOrder();
+            
+            System.Diagnostics.Debug.WriteLine($"✅ 已恢复自定义排序（根据ID列表）: {string.Join(", ", _customSortOrder.Select(id => id.Substring(0, 8)))}");
         }
 
         /// <summary>
@@ -920,8 +928,17 @@ namespace AiCallPlatform.Views
         {
             try
             {
-                // ⭐ 保存当前排序，以便恢复
-                SaveCustomSortOrder();
+                // ⭐ 在排序之前，保存当前的拖动排序（以便稍后恢复）
+                // 只有在还没有保存过的情况下才保存（避免覆盖之前的拖动排序）
+                if (_customSortOrder == null || _customSortOrder.Count == 0)
+                {
+                    SaveCustomSortOrder();
+                    System.Diagnostics.Debug.WriteLine("✅ 首次排序，已保存当前排序作为拖动排序基准");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"ℹ️ 已有保存的拖动排序（{_customSortOrder.Count}项），不覆盖");
+                }
                 
                 var sortedConfigs = _appData.ApiConfigs
                     .OrderBy(c => string.IsNullOrWhiteSpace(c.Provider) ? "ZZZ" : c.Provider) // 空的排最后
@@ -935,9 +952,14 @@ namespace AiCallPlatform.Views
                 }
 
                 UpdateSortOrder();
+                
+                // ⭐ 保存到JSON文件
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+                
                 ConfigListBox.Items.Refresh();
 
-                System.Diagnostics.Debug.WriteLine("✅ 已按服务商排序");
+                System.Diagnostics.Debug.WriteLine("✅ 已按服务商排序并保存到JSON文件");
                 
                 // 视觉反馈
                 BtnSortByProvider.Content = "✓ 服务商";
@@ -963,9 +985,13 @@ namespace AiCallPlatform.Views
                 // ⭐ 从保存的自定义排序中恢复
                 RestoreCustomSortOrder();
                 
+                // ⭐ 保存到JSON文件
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+                
                 ConfigListBox.Items.Refresh();
 
-                System.Diagnostics.Debug.WriteLine("✅ 已恢复拖动排序");
+                System.Diagnostics.Debug.WriteLine("✅ 已恢复拖动排序并保存到JSON文件");
                 
                 // 视觉反馈
                 BtnRestoreCustomOrder.Content = "✓ 拖动";
@@ -2313,13 +2339,25 @@ namespace AiCallPlatform.Views
                         int exportedCount = 0;
                         var exportSummary = new StringBuilder("导出内容：\n\n");
 
-                        // 1. 导出API配置
+                        // 1. 导出API配置（包含排序信息）
                         if (_appData.ApiConfigs != null && _appData.ApiConfigs.Count > 0)
                         {
+                            // ⭐ 确保所有配置都有SortOrder
+                            bool needsUpdate = _appData.ApiConfigs.Any(c => c.SortOrder == 0 && _appData.ApiConfigs.IndexOf(c) != 0);
+                            if (needsUpdate)
+                            {
+                                for (int i = 0; i < _appData.ApiConfigs.Count; i++)
+                                {
+                                    _appData.ApiConfigs[i].SortOrder = i;
+                                }
+                                System.Diagnostics.Debug.WriteLine("✅ 导出前已初始化SortOrder");
+                            }
+                            
                             var apiJson = JsonConvert.SerializeObject(_appData.ApiConfigs, Formatting.Indented);
                             File.WriteAllText(Path.Combine(tempDir, "api_configs.json"), apiJson);
-                            exportSummary.AppendLine($"✓ API配置：{_appData.ApiConfigs.Count} 个");
+                            exportSummary.AppendLine($"✓ API配置：{_appData.ApiConfigs.Count} 个（含排序信息）");
                             exportedCount++;
+                            System.Diagnostics.Debug.WriteLine($"✅ 已导出 {_appData.ApiConfigs.Count} 个API配置（含SortOrder）");
                         }
 
                         // 2. 导出全局配置（用户信息）
@@ -2449,7 +2487,8 @@ namespace AiCallPlatform.Views
                             "📦 备份内容：\n" +
                             "━━━━━━━━━━━━━━━━━━━━\n" +
                             "1. api_configs.json - API配置信息\n" +
-                            "   包含所有API密钥、模型设置\n\n" +
+                            "   包含所有API密钥、模型设置、自定义排序\n" +
+                            "   ⭐ 排序信息（SortOrder）会被保存和恢复\n\n" +
                             "2. user_profile.json - 全局配置\n" +
                             "   包含系统提示词、用户信息\n\n" +
                             "3. quick_phrases.json - 快捷短语\n" +
@@ -2469,12 +2508,13 @@ namespace AiCallPlatform.Views
                             "3. 切换到\"数据管理\"选项卡\n" +
                             "4. 点击\"📥 一键导入全部数据\"按钮\n" +
                             "5. 选择此ZIP文件\n" +
-                            "6. 确认导入并重启应用\n\n" +
+                            "6. 确认导入（所有界面会自动实时刷新）\n\n" +
                             "⚠️ 重要提示：\n" +
                             "━━━━━━━━━━━━━━━━━━━━\n" +
                             "• 导入会完全覆盖当前所有数据\n" +
                             "• 强烈建议导入前先导出当前数据作为备份\n" +
-                            "• 导入后必须重启应用才能正确加载所有数据\n" +
+                            "• 导入后会自动实时刷新，无需重启应用\n" +
+                            "• API配置的排序会被完整恢复\n" +
                             "• 图片附件会自动恢复到正确位置\n" +
                             "• 激活密钥会被恢复（如果原备份已激活）\n\n" +
                             "📝 技术说明：\n" +
@@ -2482,7 +2522,7 @@ namespace AiCallPlatform.Views
                             "- 文件格式：ZIP压缩包\n" +
                             "- 数据格式：JSON + 二进制文件\n" +
                             "- 兼容版本：AIPT v3.5+\n" +
-                            "- 备份类型：完整备份（包含所有数据）\n";
+                            "- 备份类型：完整备份（包含所有数据和排序信息）\n";
                         File.WriteAllText(Path.Combine(tempDir, "README.txt"), readmeContent, Encoding.UTF8);
 
                         // 创建ZIP压缩包
@@ -2533,7 +2573,7 @@ namespace AiCallPlatform.Views
                 var result = MessageBox.Show(
                     "⚠️ 警告：导入数据会完全覆盖当前所有配置和记录！\n\n" +
                     "包括：\n" +
-                    "• API配置和密钥\n" +
+                    "• API配置和密钥（含自定义排序）\n" +
                     "• 全局配置（系统提示词、用户信息）\n" +
                     "• 快捷短语和分类\n" +
                     "• 聊天记录和分组\n" +
@@ -2570,7 +2610,7 @@ namespace AiCallPlatform.Views
                         var importSummary = new StringBuilder("导入内容：\n\n");
                         int importedCount = 0;
 
-                        // 1. 导入API配置
+                        // 1. 导入API配置（包含排序信息）
                         var apiConfigFile = Path.Combine(tempDir, "api_configs.json");
                         if (File.Exists(apiConfigFile))
                         {
@@ -2579,10 +2619,15 @@ namespace AiCallPlatform.Views
                             if (apiConfigs != null && apiConfigs.Count > 0)
                             {
                                 _appData.ApiConfigs.Clear();
-                                foreach (var config in apiConfigs)
+                                
+                                // ⭐ 按照SortOrder排序后添加（保持原有顺序）
+                                var sortedConfigs = apiConfigs.OrderBy(c => c.SortOrder).ToList();
+                                foreach (var config in sortedConfigs)
                                     _appData.ApiConfigs.Add(config);
-                                importSummary.AppendLine($"✓ API配置：{apiConfigs.Count} 个");
+                                    
+                                importSummary.AppendLine($"✓ API配置：{apiConfigs.Count} 个（含排序信息）");
                                 importedCount++;
+                                System.Diagnostics.Debug.WriteLine($"✅ 已导入 {apiConfigs.Count} 个API配置，按SortOrder排序");
                             }
                         }
 
@@ -3077,15 +3122,28 @@ namespace AiCallPlatform.Views
                 if (dialog.ShowDialog() == true)
                 {
                     var apiConfigs = _appData.ApiConfigs ?? new List<ApiConfig>();
+                    
+                    // ⭐ 确保所有配置都有SortOrder
+                    bool needsUpdate = apiConfigs.Any(c => c.SortOrder == 0 && apiConfigs.IndexOf(c) != 0);
+                    if (needsUpdate)
+                    {
+                        for (int i = 0; i < apiConfigs.Count; i++)
+                        {
+                            apiConfigs[i].SortOrder = i;
+                        }
+                        System.Diagnostics.Debug.WriteLine("✅ 导出API配置前已初始化SortOrder");
+                    }
+                    
                     var json = JsonConvert.SerializeObject(apiConfigs, Formatting.Indented);
                     File.WriteAllText(dialog.FileName, json);
 
                     MessageBox.Show(
-                        $"✅ 成功导出 {apiConfigs.Count} 个API配置\n\n文件位置：\n{dialog.FileName}",
+                        $"✅ 成功导出 {apiConfigs.Count} 个API配置\n（含自定义排序信息）\n\n文件位置：\n{dialog.FileName}",
                         "导出成功",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information
                     );
+                    System.Diagnostics.Debug.WriteLine($"✅ 已导出 {apiConfigs.Count} 个API配置（含SortOrder）");
                 }
             }
             catch (Exception ex)
@@ -3140,23 +3198,34 @@ namespace AiCallPlatform.Views
                             _appData.ApiConfigs.Clear();
                         }
 
-                        // 添加导入的配置
-                        foreach (var config in apiConfigs)
+                        // ⭐ 按照SortOrder排序后添加导入的配置
+                        var sortedConfigs = apiConfigs.OrderBy(c => c.SortOrder).ToList();
+                        foreach (var config in sortedConfigs)
                         {
                             _appData.ApiConfigs.Add(config);
+                        }
+                        
+                        // ⭐ 如果是叠加模式，重新设置所有配置的SortOrder
+                        if (result == MessageBoxResult.No)
+                        {
+                            for (int i = 0; i < _appData.ApiConfigs.Count; i++)
+                            {
+                                _appData.ApiConfigs[i].SortOrder = i;
+                            }
                         }
 
                         var dataService = new Services.DataService();
                         dataService.SaveData(_appData);
                         TxtApiConfigCount.Text = _appData.ApiConfigs.Count.ToString();
                         
-                        // 刷新API配置列表
+                        // 刷新API配置列表（按SortOrder排序）
+                        var displayConfigs = _appData.ApiConfigs.OrderBy(c => c.SortOrder).ToList();
                         ConfigListBox.ItemsSource = null;
-                        ConfigListBox.ItemsSource = _appData.ApiConfigs;
+                        ConfigListBox.ItemsSource = displayConfigs;
 
                         string mode = result == MessageBoxResult.Yes ? "覆盖" : "叠加";
                         MessageBox.Show(
-                            $"✅ 成功以【{mode}模式】导入 {apiConfigs.Count} 个API配置\n\n" +
+                            $"✅ 成功以【{mode}模式】导入 {apiConfigs.Count} 个API配置\n（含自定义排序信息）\n\n" +
                             $"当前总配置数：{_appData.ApiConfigs.Count} 个",
                             "导入成功",
                             MessageBoxButton.OK,
