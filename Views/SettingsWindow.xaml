@@ -463,40 +463,145 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     
+                    <!-- 新增配置按钮 -->
                     <Button Grid.Row="0" 
                            Content="+ 新增配置" 
                            Click="AddConfig_Click"
-                                           Style="{StaticResource ModernButtonStyle}"
+                           Style="{StaticResource ModernButtonStyle}"
                            HorizontalAlignment="Stretch"
-                                           Height="42"
-                                           FontSize="14"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,12"/>
+                           Height="42"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,8"/>
 
-                    <ListBox x:Name="ConfigListBox"
-                            Grid.Row="1"
-                            ItemsSource="{Binding}"
-                            BorderThickness="0"
-                            Background="Transparent"
-                            SelectionChanged="ConfigListBox_SelectionChanged">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,4">
-                                    <TextBlock Text="{Binding Name}" 
-                                              FontWeight="SemiBold"
-                                              FontSize="14"
-                                              Foreground="{DynamicResource TextBrush}"/>
-                                    <TextBlock Text="{Binding Provider}" 
-                                              FontSize="12" 
-                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                              Margin="0,3,0,0"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <!-- 排序按钮 -->
+                    <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,12">
+                        <Button x:Name="BtnSortByProvider"
+                               Content="📋 服务商"
+                               Click="SortByProvider_Click"
+                               Background="{DynamicResource SidebarBackgroundBrush}"
+                               BorderBrush="{DynamicResource BorderBrush}"
+                               BorderThickness="1"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Height="32"
+                               FontSize="12"
+                               Padding="8,0"
+                               Margin="0,0,3,0"
+                               Cursor="Hand"
+                               ToolTip="按服务商分组排序">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}"
+                                                       BorderBrush="{TemplateBinding BorderBrush}"
+                                                       BorderThickness="{TemplateBinding BorderThickness}"
+                                                       CornerRadius="4"
+                                                       Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        
+                        <Button x:Name="BtnRestoreCustomOrder"
+                               Content="🔄 拖动"
+                               Click="RestoreCustomOrder_Click"
+                               Background="{DynamicResource SidebarBackgroundBrush}"
+                               BorderBrush="{DynamicResource BorderBrush}"
+                               BorderThickness="1"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Height="32"
+                               FontSize="12"
+                               Padding="8,0"
+                               Margin="3,0,0,0"
+                               Cursor="Hand"
+                               ToolTip="恢复自定义拖动排序">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}"
+                                                       BorderBrush="{TemplateBinding BorderBrush}"
+                                                       BorderThickness="{TemplateBinding BorderThickness}"
+                                                       CornerRadius="4"
+                                                       Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </UniformGrid>
+
+                    <!-- 配置列表容器（支持拖放） -->
+                    <Grid Grid.Row="2">
+                        <!-- 配置列表 -->
+                        <ListBox x:Name="ConfigListBox"
+                                ItemsSource="{Binding}"
+                                BorderThickness="0"
+                                Background="Transparent"
+                                SelectionChanged="ConfigListBox_SelectionChanged"
+                                AllowDrop="True"
+                                PreviewMouseLeftButtonDown="ConfigListBox_PreviewMouseLeftButtonDown"
+                                PreviewMouseMove="ConfigListBox_PreviewMouseMove"
+                                DragOver="ConfigListBox_DragOver"
+                                Drop="ConfigListBox_Drop">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,4" Background="Transparent">
+                                        <TextBlock Text="{Binding Name}" 
+                                                  FontWeight="SemiBold"
+                                                  FontSize="14"
+                                                  Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="{Binding Provider}" 
+                                                  FontSize="12" 
+                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                  Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        
+                        <!-- 拖放指示线 -->
+                        <Border x:Name="DropIndicator"
+                               Height="3"
+                               Background="#667eea"
+                               CornerRadius="2"
+                               Visibility="Collapsed"
+                               IsHitTestVisible="False"
+                               HorizontalAlignment="Stretch"
+                               VerticalAlignment="Top"
+                               Margin="5,0">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#667eea" 
+                                                 BlurRadius="8" 
+                                                 ShadowDepth="0" 
+                                                 Opacity="0.8"/>
+                            </Border.Effect>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
 

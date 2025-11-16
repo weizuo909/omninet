@@ -17,6 +17,7 @@ namespace AiCallPlatform.Models
         public int MaxTokens { get; set; }
         public bool IsDefault { get; set; }
         public DateTime CreatedAt { get; set; }
+        public int SortOrder { get; set; } // ⭐ 自定义排序顺序
 
         public ApiConfig()
         {

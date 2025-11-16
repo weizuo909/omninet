@@ -28,6 +28,13 @@ namespace AiCallPlatform.Views
         private List<ModelInfo> _allModels;
         private bool _isPasswordVisible = false;
         private bool _isApiKeyAutoFilled = false; // ⭐ 标记API密钥是否是自动填充的
+        
+        // ⭐ 拖放相关
+        private Point _dragStartPoint;
+        private ApiConfig _draggedItem;
+        
+        // ⭐ 自定义排序保存
+        private List<int> _customSortOrder; // 保存用户的自定义拖动排序
 
         public SettingsWindow(AppData appData)
         {
@@ -59,6 +66,20 @@ namespace AiCallPlatform.Views
                     // 加载API配置列表
                     if (_appData?.ApiConfigs != null)
                     {
+                        // ⭐ 初始化SortOrder（如果还没有设置）
+                        InitializeSortOrder();
+                        
+                        // ⭐ 按自定义排序显示
+                        var sortedConfigs = _appData.ApiConfigs.OrderBy(c => c.SortOrder).ToList();
+                        _appData.ApiConfigs.Clear();
+                        foreach (var config in sortedConfigs)
+                        {
+                            _appData.ApiConfigs.Add(config);
+                        }
+                        
+                        // ⭐ 保存初始的自定义排序
+                        SaveCustomSortOrder();
+                        
                         ConfigListBox.ItemsSource = _appData.ApiConfigs;
                         if (_appData.ApiConfigs.Count > 0)
                         {
@@ -362,11 +383,12 @@ namespace AiCallPlatform.Views
                 Provider = "",
                 ApiKey = activationKey, // ⭐ 自动填充启动验证密钥
                 BaseUrl = "https://api.gptsapi.net/v1",
-                Model = "gpt-4o-mini"
+                Model = "gpt-4o-mini",
+                SortOrder = _appData.ApiConfigs.Count // ⭐ 设置为最后一个
             };
             
             _isApiKeyAutoFilled = !string.IsNullOrWhiteSpace(activationKey); // ⭐ 标记为自动填充
-            System.Diagnostics.Debug.WriteLine($"✅ 新增配置自动填充启动验证密钥（长度：{activationKey.Length}，已标记）");
+            System.Diagnostics.Debug.WriteLine($"✅ 新增配置自动填充启动验证密钥（长度：{activationKey.Length}，已标记），SortOrder={newConfig.SortOrder}");
 
             _appData.ApiConfigs.Add(newConfig);
             ConfigListBox.Items.Refresh();
@@ -668,6 +690,298 @@ namespace AiCallPlatform.Views
             // 服务提供商文本变化时，不需要特殊处理
             // 保存时会自动从文本框读取
         }
+
+        #region 拖放排序功能
+        
+        /// <summary>
+        /// ⭐ 记录拖放起始点
+        /// </summary>
+        private void ConfigListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _dragStartPoint = e.GetPosition(null);
+            
+            // 隐藏指示线
+            if (DropIndicator != null)
+                DropIndicator.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// ⭐ 开始拖放操作
+        /// </summary>
+        private void ConfigListBox_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        {
+            if (e.LeftButton == MouseButtonState.Pressed)
+            {
+                Point currentPosition = e.GetPosition(null);
+                Vector diff = _dragStartPoint - currentPosition;
+
+                // 检查是否移动足够远以启动拖放
+                if (Math.Abs(diff.X) > SystemParameters.MinimumHorizontalDragDistance ||
+                    Math.Abs(diff.Y) > SystemParameters.MinimumVerticalDragDistance)
+                {
+                    // 获取拖动的项
+                    var listBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
+                    if (listBoxItem != null)
+                    {
+                        _draggedItem = (ApiConfig)ConfigListBox.ItemContainerGenerator.ItemFromContainer(listBoxItem);
+                        if (_draggedItem != null)
+                        {
+                            DragDrop.DoDragDrop(listBoxItem, _draggedItem, DragDropEffects.Move);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 拖放悬停效果 - 显示插入位置指示线
+        /// </summary>
+        private void ConfigListBox_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = DragDropEffects.Move;
+            e.Handled = true;
+            
+            // 获取鼠标悬停的ListBoxItem
+            var targetListBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
+            if (targetListBoxItem != null && DropIndicator != null)
+            {
+                try
+                {
+                    // 获取ListBoxItem相对于ConfigListBox的位置
+                    var position = targetListBoxItem.TransformToAncestor(ConfigListBox).Transform(new Point(0, 0));
+                    var mousePos = e.GetPosition(targetListBoxItem);
+                    
+                    // 判断鼠标在项的上半部分还是下半部分
+                    double itemHeight = targetListBoxItem.ActualHeight;
+                    bool isUpperHalf = mousePos.Y < itemHeight / 2;
+                    
+                    // 设置指示线位置
+                    double indicatorY = isUpperHalf ? position.Y : position.Y + itemHeight;
+                    
+                    // 显示指示线并设置位置
+                    DropIndicator.Visibility = Visibility.Visible;
+                    DropIndicator.Margin = new Thickness(5, indicatorY, 5, 0);
+                }
+                catch
+                {
+                    DropIndicator.Visibility = Visibility.Collapsed;
+                }
+            }
+            else
+            {
+                DropIndicator.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 完成拖放操作，重新排序
+        /// </summary>
+        private void ConfigListBox_Drop(object sender, DragEventArgs e)
+        {
+            // 隐藏指示线
+            if (DropIndicator != null)
+                DropIndicator.Visibility = Visibility.Collapsed;
+            
+            if (_draggedItem == null) return;
+
+            // 获取目标位置的项
+            var targetListBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
+            if (targetListBoxItem != null)
+            {
+                var targetItem = (ApiConfig)ConfigListBox.ItemContainerGenerator.ItemFromContainer(targetListBoxItem);
+                if (targetItem != null && targetItem != _draggedItem)
+                {
+                    int draggedIndex = _appData.ApiConfigs.IndexOf(_draggedItem);
+                    int targetIndex = _appData.ApiConfigs.IndexOf(targetItem);
+
+                    // 移动项
+                    _appData.ApiConfigs.RemoveAt(draggedIndex);
+                    _appData.ApiConfigs.Insert(targetIndex, _draggedItem);
+
+                    // 更新所有项的SortOrder
+                    UpdateSortOrder();
+                    
+                    // ⭐ 保存自定义排序
+                    SaveCustomSortOrder();
+
+                    // 刷新列表
+                    ConfigListBox.Items.Refresh();
+                    ConfigListBox.SelectedItem = _draggedItem;
+
+                    System.Diagnostics.Debug.WriteLine($"✅ 拖放排序：{_draggedItem.Name} 从位置 {draggedIndex} 移至 {targetIndex}，已保存");
+                }
+            }
+
+            _draggedItem = null;
+        }
+
+        /// <summary>
+        /// ⭐ 初始化SortOrder（如果配置还没有设置）
+        /// </summary>
+        private void InitializeSortOrder()
+        {
+            bool needsUpdate = _appData.ApiConfigs.Any(c => c.SortOrder == 0 && _appData.ApiConfigs.IndexOf(c) != 0);
+            
+            if (needsUpdate)
+            {
+                for (int i = 0; i < _appData.ApiConfigs.Count; i++)
+                {
+                    _appData.ApiConfigs[i].SortOrder = i;
+                }
+                System.Diagnostics.Debug.WriteLine("✅ 初始化SortOrder");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 更新所有配置的排序顺序
+        /// </summary>
+        private void UpdateSortOrder()
+        {
+            for (int i = 0; i < _appData.ApiConfigs.Count; i++)
+            {
+                _appData.ApiConfigs[i].SortOrder = i;
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 保存当前的自定义排序
+        /// </summary>
+        private void SaveCustomSortOrder()
+        {
+            _customSortOrder = _appData.ApiConfigs.Select(c => c.SortOrder).ToList();
+            System.Diagnostics.Debug.WriteLine($"✅ 已保存自定义排序（{_customSortOrder.Count}项）");
+        }
+        
+        /// <summary>
+        /// ⭐ 恢复自定义排序
+        /// </summary>
+        private void RestoreCustomSortOrder()
+        {
+            if (_customSortOrder == null || _customSortOrder.Count == 0)
+            {
+                System.Diagnostics.Debug.WriteLine("ℹ️ 没有保存的自定义排序，使用当前SortOrder");
+                return;
+            }
+            
+            // 根据保存的SortOrder恢复顺序
+            var sortedConfigs = new List<ApiConfig>();
+            foreach (var sortOrder in _customSortOrder)
+            {
+                var config = _appData.ApiConfigs.FirstOrDefault(c => c.SortOrder == sortOrder);
+                if (config != null)
+                {
+                    sortedConfigs.Add(config);
+                }
+            }
+            
+            // 处理可能新增的配置（不在保存的排序中）
+            foreach (var config in _appData.ApiConfigs)
+            {
+                if (!sortedConfigs.Contains(config))
+                {
+                    sortedConfigs.Add(config);
+                }
+            }
+            
+            _appData.ApiConfigs.Clear();
+            foreach (var config in sortedConfigs)
+            {
+                _appData.ApiConfigs.Add(config);
+            }
+            
+            System.Diagnostics.Debug.WriteLine($"✅ 已恢复自定义排序");
+        }
+
+        /// <summary>
+        /// ⭐ 辅助方法：查找父级元素
+        /// </summary>
+        private static T FindAncestor<T>(DependencyObject current) where T : DependencyObject
+        {
+            do
+            {
+                if (current is T)
+                {
+                    return (T)current;
+                }
+                current = VisualTreeHelper.GetParent(current);
+            }
+            while (current != null);
+            return null;
+        }
+
+        #endregion
+
+        #region 排序功能
+
+        /// <summary>
+        /// ⭐ 按服务商排序
+        /// </summary>
+        private void SortByProvider_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // ⭐ 保存当前排序，以便恢复
+                SaveCustomSortOrder();
+                
+                var sortedConfigs = _appData.ApiConfigs
+                    .OrderBy(c => string.IsNullOrWhiteSpace(c.Provider) ? "ZZZ" : c.Provider) // 空的排最后
+                    .ThenBy(c => c.Name)
+                    .ToList();
+
+                _appData.ApiConfigs.Clear();
+                foreach (var config in sortedConfigs)
+                {
+                    _appData.ApiConfigs.Add(config);
+                }
+
+                UpdateSortOrder();
+                ConfigListBox.Items.Refresh();
+
+                System.Diagnostics.Debug.WriteLine("✅ 已按服务商排序");
+                
+                // 视觉反馈
+                BtnSortByProvider.Content = "✓ 服务商";
+                Task.Delay(1500).ContinueWith(_ =>
+                {
+                    Dispatcher.Invoke(() => BtnSortByProvider.Content = "📋 服务商");
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 排序失败: {ex.Message}");
+                MessageBox.Show($"排序失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 恢复自定义拖动排序
+        /// </summary>
+        private void RestoreCustomOrder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // ⭐ 从保存的自定义排序中恢复
+                RestoreCustomSortOrder();
+                
+                ConfigListBox.Items.Refresh();
+
+                System.Diagnostics.Debug.WriteLine("✅ 已恢复拖动排序");
+                
+                // 视觉反馈
+                BtnRestoreCustomOrder.Content = "✓ 拖动";
+                Task.Delay(1500).ContinueWith(_ =>
+                {
+                    Dispatcher.Invoke(() => BtnRestoreCustomOrder.Content = "🔄 拖动");
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 恢复排序失败: {ex.Message}");
+                MessageBox.Show($"恢复排序失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        #endregion
 
         #endregion
 

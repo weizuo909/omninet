@@ -1309,10 +1309,14 @@ namespace AiCallPlatform.ViewModels
                 return;
             }
 
-            foreach (var config in _appData.ApiConfigs)
+            // ⭐ 按SortOrder排序后加载
+            var sortedConfigs = _appData.ApiConfigs.OrderBy(c => c.SortOrder).ToList();
+            foreach (var config in sortedConfigs)
             {
                 ApiConfigs.Add(config);
             }
+            
+            System.Diagnostics.Debug.WriteLine($"✅ 刷新API配置列表（按SortOrder排序），共 {ApiConfigs.Count} 个配置");
             
             // 如果当前选中的API配置不存在了，选择第一个或默认配置
             if (CurrentApiConfig == null || !ApiConfigs.Any(c => c.Id == CurrentApiConfig.Id))
