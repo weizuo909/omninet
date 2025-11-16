@@ -27,6 +27,7 @@ namespace AiCallPlatform.Views
         private QuickPhrase _currentPhrase;
         private List<ModelInfo> _allModels;
         private bool _isPasswordVisible = false;
+        private bool _isApiKeyAutoFilled = false; // ⭐ 标记API密钥是否是自动填充的
 
         public SettingsWindow(AppData appData)
         {
@@ -223,11 +224,51 @@ namespace AiCallPlatform.Views
             TxtName.Text = config.Name;
             TxtProvider.Text = config.Provider ?? "";
             
-            PwdApiKey.Password = config.ApiKey;
-            TxtApiKey.Text = config.ApiKey;
-            
             // ⭐ 判断是否使用官网默认配置
             bool isDefaultUrl = config.BaseUrl == "https://api.gptsapi.net/v1" || string.IsNullOrWhiteSpace(config.BaseUrl);
+            
+            // 获取启动验证密钥
+            string activationKey = _appData?.TraySettings?.ActivationApiKey;
+            string apiKeyToUse = config.ApiKey;
+            _isApiKeyAutoFilled = false; // 先重置标志
+            
+            if (isDefaultUrl)
+            {
+                if (string.IsNullOrWhiteSpace(apiKeyToUse))
+                {
+                    // ⭐ 情况1：密钥为空，自动填充启动验证密钥
+                    if (!string.IsNullOrWhiteSpace(activationKey))
+                    {
+                        apiKeyToUse = activationKey;
+                        config.ApiKey = activationKey; // 同步到配置对象
+                        _isApiKeyAutoFilled = true; // ⭐ 标记为自动填充
+                        System.Diagnostics.Debug.WriteLine("✅ 官网默认配置（密钥为空），自动填充启动验证密钥（已标记）");
+                    }
+                }
+                else if (apiKeyToUse == activationKey)
+                {
+                    // ⭐ 情况2：密钥不为空，但等于启动验证密钥（说明是自动填充的）
+                    _isApiKeyAutoFilled = true; // ⭐ 标记为自动填充
+                    System.Diagnostics.Debug.WriteLine("✅ 官网默认配置（密钥=启动验证密钥），标记为自动填充");
+                }
+                else
+                {
+                    // ⭐ 情况3：密钥不为空，且不等于启动验证密钥（用户手动输入的）
+                    _isApiKeyAutoFilled = false;
+                    System.Diagnostics.Debug.WriteLine("ℹ️ 官网默认配置（密钥≠启动验证密钥），标记为用户输入");
+                }
+            }
+            
+            // ⭐ 设置密钥时，临时移除事件处理器，避免触发 ApiKey_Changed
+            PwdApiKey.PasswordChanged -= ApiKey_Changed;
+            TxtApiKey.TextChanged -= ApiKey_Changed;
+            
+            PwdApiKey.Password = apiKeyToUse;
+            TxtApiKey.Text = apiKeyToUse;
+            
+            // 重新添加事件
+            PwdApiKey.PasswordChanged += ApiKey_Changed;
+            TxtApiKey.TextChanged += ApiKey_Changed;
             
             // 先取消事件，避免触发
             ChkUseDefaultUrl.Checked -= ChkUseDefaultUrl_Changed;
@@ -312,14 +353,20 @@ namespace AiCallPlatform.Views
 
         private void AddConfig_Click(object sender, RoutedEventArgs e)
         {
+            // ⭐ 获取启动验证密钥（用于官网默认配置）
+            string activationKey = _appData?.TraySettings?.ActivationApiKey ?? "";
+            
             var newConfig = new ApiConfig
             {
                 Name = "新配置",
                 Provider = "",
-                ApiKey = "",
+                ApiKey = activationKey, // ⭐ 自动填充启动验证密钥
                 BaseUrl = "https://api.gptsapi.net/v1",
                 Model = "gpt-4o-mini"
             };
+            
+            _isApiKeyAutoFilled = !string.IsNullOrWhiteSpace(activationKey); // ⭐ 标记为自动填充
+            System.Diagnostics.Debug.WriteLine($"✅ 新增配置自动填充启动验证密钥（长度：{activationKey.Length}，已标记）");
 
             _appData.ApiConfigs.Add(newConfig);
             ConfigListBox.Items.Refresh();
@@ -492,6 +539,10 @@ namespace AiCallPlatform.Views
         {
             _isPasswordVisible = !_isPasswordVisible;
 
+            // 临时移除事件，避免在同步密钥时触发
+            PwdApiKey.PasswordChanged -= ApiKey_Changed;
+            TxtApiKey.TextChanged -= ApiKey_Changed;
+
             if (_isPasswordVisible)
             {
                 TxtApiKey.Text = PwdApiKey.Password;
@@ -508,6 +559,10 @@ namespace AiCallPlatform.Views
                 BtnTogglePassword.Content = "👁";
                 BtnTogglePassword.ToolTip = "显示密钥";
             }
+            
+            // 重新添加事件
+            PwdApiKey.PasswordChanged += ApiKey_Changed;
+            TxtApiKey.TextChanged += ApiKey_Changed;
         }
 
         private void ChkUseDefaultUrl_Changed(object sender, RoutedEventArgs e)
@@ -519,13 +574,92 @@ namespace AiCallPlatform.Views
                 // ⭐ 使用官网默认配置：隐藏URL输入框
                 TxtBaseUrl.Visibility = Visibility.Collapsed;
                 TxtBaseUrl.Text = "";
+                
+                // ⭐⭐ 如果当前API Key为空，自动填充启动验证密钥
+                string currentKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
+                if (string.IsNullOrWhiteSpace(currentKey))
+                {
+                    string activationKey = _appData?.TraySettings?.ActivationApiKey;
+                    if (!string.IsNullOrWhiteSpace(activationKey))
+                    {
+                        // 临时移除事件
+                        PwdApiKey.PasswordChanged -= ApiKey_Changed;
+                        TxtApiKey.TextChanged -= ApiKey_Changed;
+                        
+                        PwdApiKey.Password = activationKey;
+                        TxtApiKey.Text = activationKey;
+                        _isApiKeyAutoFilled = true; // ⭐ 标记为自动填充
+                        
+                        // 重新添加事件
+                        PwdApiKey.PasswordChanged += ApiKey_Changed;
+                        TxtApiKey.TextChanged += ApiKey_Changed;
+                        
+                        System.Diagnostics.Debug.WriteLine("✅ 切换到官网默认配置，自动填充启动验证密钥（已标记）");
+                    }
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("ℹ️ 切换到官网默认配置，但API Key已有值，保持不变");
+                }
             }
             else
             {
-                // ⭐ 自定义URL：显示空白输入框
+                // ⭐ 取消使用官网默认配置：显示自定义URL输入框
                 TxtBaseUrl.Visibility = Visibility.Visible;
                 TxtBaseUrl.Text = "";
+                
+                // ⭐⭐ 如果API Key是自动填充的，则清空；如果是用户手动输入的，则保留
+                if (_isApiKeyAutoFilled)
+                {
+                    // 临时移除事件
+                    PwdApiKey.PasswordChanged -= ApiKey_Changed;
+                    TxtApiKey.TextChanged -= ApiKey_Changed;
+                    
+                    PwdApiKey.Password = "";
+                    TxtApiKey.Text = "";
+                    _isApiKeyAutoFilled = false; // 清除标记
+                    
+                    // 重新添加事件
+                    PwdApiKey.PasswordChanged += ApiKey_Changed;
+                    TxtApiKey.TextChanged += ApiKey_Changed;
+                    
+                    System.Diagnostics.Debug.WriteLine("✅ 取消官网默认配置，清空自动填充的密钥");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("ℹ️ 取消官网默认配置，保留用户手动输入的密钥");
+                }
+                
                 TxtBaseUrl.Focus();
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ API密钥变化事件：当用户手动修改密钥时，清除自动填充标记
+        /// </summary>
+        private void ApiKey_Changed(object sender, RoutedEventArgs e)
+        {
+            // 只有在自动填充标记为true时才需要检查
+            if (!_isApiKeyAutoFilled)
+                return;
+            
+            // 获取当前密钥值
+            string currentKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
+            
+            // 检查是否与启动验证密钥不同（说明用户修改了）
+            string activationKey = _appData?.TraySettings?.ActivationApiKey;
+            
+            // 如果密钥不为空，且不等于启动验证密钥，说明用户手动修改了
+            if (!string.IsNullOrWhiteSpace(currentKey) && currentKey != activationKey)
+            {
+                _isApiKeyAutoFilled = false;
+                System.Diagnostics.Debug.WriteLine("ℹ️ 用户手动修改了密钥，清除自动填充标记");
+            }
+            // 如果用户删除了密钥（变为空），也清除标记
+            else if (string.IsNullOrWhiteSpace(currentKey))
+            {
+                _isApiKeyAutoFilled = false;
+                System.Diagnostics.Debug.WriteLine("ℹ️ 用户清空了密钥，清除自动填充标记");
             }
         }
         
