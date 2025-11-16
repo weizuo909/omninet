@@ -712,7 +712,63 @@ namespace AiCallPlatform.Views
                     
                     if (!isValid)
                     {
-                        throw new Exception("备份中的 API Key 验证失败，可能已过期或无效");
+                        // ⭐ API Key 验证失败，询问用户是否继续导入其他数据
+                        System.Diagnostics.Debug.WriteLine("⚠️ API Key 验证失败，询问用户是否继续导入");
+                        TxtActivationStatus.Text = "⚠️ API Key 验证失败";
+                        TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
+                        
+                        var result = MessageBox.Show(
+                            "备份文件中的 API Key 验证失败（可能已过期或无效）。\n\n" +
+                            "是否继续导入其他数据（聊天记录、配置、快捷短语等）？\n\n" +
+                            "选择【是】：导入除 API Key 外的所有数据，稍后您需要重新输入有效的 API Key\n" +
+                            "选择【否】：取消本次导入",
+                            "API Key 验证失败",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Warning
+                        );
+                        
+                        if (result != MessageBoxResult.Yes)
+                        {
+                            // 用户选择取消导入
+                            System.Diagnostics.Debug.WriteLine("✗ 用户取消导入");
+                            TxtActivationStatus.Text = "❌ 已取消导入";
+                            TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
+                            
+                            // 恢复控件
+                            TxtApiKey.IsEnabled = true;
+                            BtnActivate.IsEnabled = !string.IsNullOrWhiteSpace(TxtApiKey.Text);
+                            BtnImportBackup.IsEnabled = true;
+                            return;
+                        }
+                        
+                        // 用户选择继续导入（不包含无效的API Key）
+                        System.Diagnostics.Debug.WriteLine("✓ 用户选择继续导入其他数据（不含API Key）");
+                        TxtActivationStatus.Text = "📦 正在导入其他数据...";
+                        TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));
+                        await System.Threading.Tasks.Task.Delay(300);
+                        
+                        // 导入数据，但不保存API Key（传null表示不激活）
+                        await ImportAllDataFromBackup(tempDir, null);
+                        
+                        // 显示消息并返回激活面板
+                        TxtActivationStatus.Text = "✅ 数据导入完成！请输入有效的 API Key 激活程序";
+                        TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));
+                        
+                        // 恢复控件，让用户输入新的API Key
+                        TxtApiKey.IsEnabled = true;
+                        TxtApiKey.Text = ""; // 清空输入框
+                        BtnActivate.IsEnabled = false;
+                        BtnImportBackup.IsEnabled = true;
+                        TxtApiKey.Focus();
+                        
+                        MessageBox.Show(
+                            "备份数据（聊天记录、配置等）已成功导入！\n\n" +
+                            "请输入有效的 API Key 并点击【激活并启动】按钮完成激活。",
+                            "导入成功",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information
+                        );
+                        return;
                     }
                     
                     System.Diagnostics.Debug.WriteLine("✅ API Key 验证通过");
@@ -720,7 +776,7 @@ namespace AiCallPlatform.Views
                     TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));
                     await System.Threading.Tasks.Task.Delay(300);
                     
-                    // 导入所有数据
+                    // 导入所有数据（包含有效的API Key）
                     await ImportAllDataFromBackup(tempDir, apiKey);
                     
                     // 显示成功消息
@@ -785,7 +841,15 @@ namespace AiCallPlatform.Views
                     {
                         _appData.ApiConfigs.Clear();
                         foreach (var config in apiConfigs)
+                        {
+                            // ⭐ 如果API Key无效（为null），清除所有配置中的API Key
+                            if (string.IsNullOrWhiteSpace(apiKey))
+                            {
+                                config.ApiKey = "";
+                                System.Diagnostics.Debug.WriteLine($"⚠️ 清除配置【{config.Name}】中的 API Key（原Key已失效）");
+                            }
                             _appData.ApiConfigs.Add(config);
+                        }
                         System.Diagnostics.Debug.WriteLine($"✓ 导入 {apiConfigs.Count} 个 API 配置");
                     }
                 }
@@ -869,20 +933,41 @@ namespace AiCallPlatform.Views
                     var traySettings = JsonConvert.DeserializeObject<TraySettings>(json);
                     if (traySettings != null)
                     {
-                        // ⭐ 强制设置为已激活状态，并保存密钥
-                        traySettings.IsActivated = true;
-                        traySettings.ActivationApiKey = apiKey;
-                        traySettings.ActivationDate = DateTime.Now;
+                        // ⭐ 根据apiKey是否为null决定是否激活
+                        if (!string.IsNullOrWhiteSpace(apiKey))
+                        {
+                            // API Key有效，设置为已激活状态
+                            traySettings.IsActivated = true;
+                            traySettings.ActivationApiKey = apiKey;
+                            traySettings.ActivationDate = DateTime.Now;
+                            System.Diagnostics.Debug.WriteLine("✓ 导入托盘设置（已激活）");
+                        }
+                        else
+                        {
+                            // API Key无效，清除激活状态
+                            traySettings.IsActivated = false;
+                            traySettings.ActivationApiKey = "";
+                            traySettings.ActivationDate = null;
+                            System.Diagnostics.Debug.WriteLine("✓ 导入托盘设置（未激活，需要重新输入API Key）");
+                        }
                         _appData.TraySettings = traySettings;
-                        System.Diagnostics.Debug.WriteLine("✓ 导入托盘设置（已激活）");
                     }
                 }
                 else
                 {
-                    // 如果没有托盘设置，创建新的并设置激活状态
-                    _appData.TraySettings.IsActivated = true;
-                    _appData.TraySettings.ActivationApiKey = apiKey;
-                    _appData.TraySettings.ActivationDate = DateTime.Now;
+                    // 如果没有托盘设置，根据apiKey决定激活状态
+                    if (!string.IsNullOrWhiteSpace(apiKey))
+                    {
+                        _appData.TraySettings.IsActivated = true;
+                        _appData.TraySettings.ActivationApiKey = apiKey;
+                        _appData.TraySettings.ActivationDate = DateTime.Now;
+                    }
+                    else
+                    {
+                        _appData.TraySettings.IsActivated = false;
+                        _appData.TraySettings.ActivationApiKey = "";
+                        _appData.TraySettings.ActivationDate = null;
+                    }
                 }
                 
                 // 6. 导入界面布局

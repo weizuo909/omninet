@@ -65,6 +65,7 @@
                HorizontalAlignment="Right"
                VerticalAlignment="Top"
                Margin="20"
+               Panel.ZIndex="9999"
                Background="Transparent"
                BorderThickness="0"
                Cursor="Hand"
