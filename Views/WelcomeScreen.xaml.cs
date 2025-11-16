@@ -121,7 +121,7 @@ namespace AiCallPlatform.Views
                     }
                 };
                 
-                MainBorder.BeginAnimation(OpacityProperty, fadeOut);
+                RootGrid.BeginAnimation(OpacityProperty, fadeOut);
                 System.Diagnostics.Debug.WriteLine("✓ 淡出动画已启动");
             }
             catch (Exception ex)
@@ -201,7 +201,7 @@ namespace AiCallPlatform.Views
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"动画加载失败: {ex.Message}");
-                    MainBorder.Opacity = 1;
+                    RootGrid.Opacity = 1;
                 }
                 
                 // ⭐ 延迟一下再验证，让动画先播放
@@ -261,7 +261,7 @@ namespace AiCallPlatform.Views
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"动画加载失败: {ex.Message}");
-                    MainBorder.Opacity = 1;
+                    RootGrid.Opacity = 1;
                 }
                 
                 // 聚焦到输入框
@@ -315,7 +315,7 @@ namespace AiCallPlatform.Views
                             Close();
                         }
                     };
-                    MainBorder.BeginAnimation(OpacityProperty, fadeOut);
+                    RootGrid.BeginAnimation(OpacityProperty, fadeOut);
                     System.Diagnostics.Debug.WriteLine("✓ 淡出动画已启动");
                 }
                 catch (Exception ex)
