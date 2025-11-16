@@ -221,6 +221,7 @@ namespace AiCallPlatform.Views
             if (config == null) return;
             
             TxtName.Text = config.Name;
+            TxtProvider.Text = config.Provider ?? "";
             
             PwdApiKey.Password = config.ApiKey;
             TxtApiKey.Text = config.ApiKey;
@@ -249,10 +250,7 @@ namespace AiCallPlatform.Views
             }
             
             // 根据是否使用默认配置设置服务提供商
-            if (CmbProvider != null)
-            {
-                CmbProvider.Text = isDefaultUrl ? "官网默认配置" : "自定义";
-            }
+            // ⭐ 不再需要设置Provider，用户可以自定义填写
             
             // 重新添加事件
             ChkUseDefaultUrl.Checked += ChkUseDefaultUrl_Changed;
@@ -280,7 +278,7 @@ namespace AiCallPlatform.Views
         private void SaveConfigFromForm(ApiConfig config)
         {
             config.Name = TxtName.Text;
-            config.Provider = ChkUseDefaultUrl.IsChecked == true ? "官网默认配置" : "自定义";
+            config.Provider = TxtProvider.Text?.Trim() ?? "";
             config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
             
             // ⭐ 根据复选框状态决定使用官网配置还是自定义URL
@@ -317,7 +315,7 @@ namespace AiCallPlatform.Views
             var newConfig = new ApiConfig
             {
                 Name = "新配置",
-                Provider = "官网默认配置",
+                Provider = "",
                 ApiKey = "",
                 BaseUrl = "https://api.gptsapi.net/v1",
                 Model = "gpt-4o-mini"
@@ -514,23 +512,27 @@ namespace AiCallPlatform.Views
 
         private void ChkUseDefaultUrl_Changed(object sender, RoutedEventArgs e)
         {
-            if (TxtBaseUrl == null || CmbProvider == null) return;
+            if (TxtBaseUrl == null) return;
             
             if (ChkUseDefaultUrl.IsChecked == true)
             {
                 // ⭐ 使用官网默认配置：隐藏URL输入框
                 TxtBaseUrl.Visibility = Visibility.Collapsed;
                 TxtBaseUrl.Text = "";
-                CmbProvider.Text = "官网默认配置";
             }
             else
             {
                 // ⭐ 自定义URL：显示空白输入框
                 TxtBaseUrl.Visibility = Visibility.Visible;
                 TxtBaseUrl.Text = "";
-                CmbProvider.Text = "自定义";
                 TxtBaseUrl.Focus();
             }
+        }
+        
+        private void TxtProvider_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            // 服务提供商文本变化时，不需要特殊处理
+            // 保存时会自动从文本框读取
         }
 
         #endregion
