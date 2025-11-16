@@ -3062,12 +3062,12 @@ namespace AiCallPlatform
             var dialog = new Window
             {
                 Width = 650,
-                Height = 540,  // 增加高度，确保提示完整显示
+                SizeToContent = SizeToContent.Height,  // ⭐ 自适应内容高度
                 MinWidth = 550,  // 最小宽度
-                MinHeight = 450, // 最小高度
+                MaxHeight = 800, // ⭐ 最大高度限制（防止内容过多超出屏幕）
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
-                ResizeMode = ResizeMode.CanResize,  // ✅ 允许调整大小
+                ResizeMode = ResizeMode.NoResize,  // ⭐ 禁止手动调整大小（自动适配）
                 WindowStyle = WindowStyle.None,  // 无边框
                 AllowsTransparency = true,       // 透明
                 Background = Brushes.Transparent // 透明背景
@@ -3113,9 +3113,6 @@ namespace AiCallPlatform
             };
             
             var containerGrid = new Grid();
-            
-            // ✅ 添加调整大小的拖拽区域（8个方向）
-            AddResizeBorders(containerGrid, dialog);
             
             // 添加自定义标题栏（可拖动）- ⭐ 设置高层级确保可点击
             var titleBar = new Border
@@ -3212,7 +3209,7 @@ namespace AiCallPlatform
                 new { Category = "消息输入", Items = new[]
                     {
                         new { Keys = "Ctrl + Enter", Description = "发送消息" },
-                        new { Keys = "Shift + Enter", Description = "换行（不发送）" }
+                        new { Keys = "Enter", Description = "换行（不发送）" }
                     }
                 },
                 new { Category = "界面操作", Items = new[]
@@ -3346,17 +3343,15 @@ namespace AiCallPlatform
             tipBorder.Child = tipText;
             mainPanel.Children.Add(tipBorder);
             
-            // ✅ 使用 ScrollViewer 包裹内容（窗口变小时可以滚动）
-            var scrollViewer = new ScrollViewer
+            // ⭐ 直接使用内容面板，不使用 ScrollViewer（自适应高度，无滚动条）
+            var contentContainer = new Border
             {
-                Content = mainPanel,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Child = mainPanel,
                 Margin = new Thickness(0, 50, 0, 0) // ⭐ 从标题栏下方开始，不覆盖标题栏
             };
-            Panel.SetZIndex(scrollViewer, 0); // ⭐ 设置低层级，避免覆盖标题栏
+            Panel.SetZIndex(contentContainer, 0); // ⭐ 设置低层级，避免覆盖标题栏
             
-            containerGrid.Children.Add(scrollViewer);
+            containerGrid.Children.Add(contentContainer);
             mainBorder.Child = containerGrid;
             dialog.Content = mainBorder;
             

@@ -1017,7 +1017,7 @@
         
         <!-- 输入框 -->
         <div id="inputArea">
-            <div id="input" contenteditable="true" placeholder="输入消息... (Ctrl+Enter 发送)"></div>
+            <div id="input" contenteditable="true" placeholder="输入消息... (Ctrl+Enter 发送, Enter 换行)"></div>
             <button id="sendBtn">发送</button>
         </div>
     </div>
@@ -1856,10 +1856,13 @@
         
         // 输入框快捷键
         inputEl.addEventListener('keydown', (e) => {
+            // ⭐ Ctrl+Enter 发送消息
             if (e.key === 'Enter' && e.ctrlKey) {
                 e.preventDefault();
                 sendMessage();
             }
+            // ⭐ 普通 Enter 键允许换行（不阻止默认行为）
+            // 不需要额外处理，contenteditable 元素默认支持 Enter 换行
         });
         
         // ============ Emoji 面板功能 ============
