@@ -455,11 +455,19 @@ namespace AiCallPlatform
         private Helpers.ThemeMode _currentTheme = Helpers.ThemeMode.Light;
         
         /// <summary>
-        /// 应用主题（并自动保存设置）
+        /// 应用主题（并自动保存设置）- 异步版本，确保WPF和WebView2同步刷新
         /// </summary>
-        private void ApplyTheme(Helpers.ThemeMode mode)
+        private async System.Threading.Tasks.Task ApplyThemeAsync(Helpers.ThemeMode mode)
         {
             _currentTheme = mode;
+            
+            // ⭐ 先同步WebView2主题（如果已初始化）
+            if (_isWebViewInitialized)
+            {
+                await SyncThemeToWebView();
+            }
+            
+            // ⭐ 然后立即应用WPF主题（此时WebView2已经开始切换）
             Helpers.ThemeManager.ApplyTheme(this, mode);
             UpdateThemeButton(mode);
             
@@ -469,7 +477,7 @@ namespace AiCallPlatform
                 _viewModel.AppData.TraySettings.ThemeMode = (int)mode;
                 
                 // 异步保存，不阻塞UI
-                System.Threading.Tasks.Task.Run(() =>
+                _ = System.Threading.Tasks.Task.Run(() =>
                 {
                     try
                     {
@@ -482,8 +490,17 @@ namespace AiCallPlatform
                 });
             }
             
-            // 强制刷新对话消息列表，确保主题立即生效
-            RefreshMessageList();
+            // ⭐ 最后重新同步消息（使用新主题渲染）
+            await RefreshMessageListAsync();
+        }
+        
+        /// <summary>
+        /// 应用主题（并自动保存设置）- 同步版本（向后兼容）
+        /// </summary>
+        private void ApplyTheme(Helpers.ThemeMode mode)
+        {
+            // 调用异步版本，但不等待（向后兼容旧代码）
+            _ = ApplyThemeAsync(mode);
         }
         
         /// <summary>
@@ -499,12 +516,24 @@ namespace AiCallPlatform
         }
         
         /// <summary>
-        /// 强制刷新对话消息列表
+        /// 强制刷新对话消息列表 - 异步版本
+        /// </summary>
+        private async System.Threading.Tasks.Task RefreshMessageListAsync()
+        {
+            if (_isWebViewInitialized && _viewModel?.Messages != null)
+            {
+                // 重新同步消息（主题已经在前面同步过了）
+                await SyncMessagesToWebView();
+            }
+        }
+        
+        /// <summary>
+        /// 强制刷新对话消息列表 - 同步版本（向后兼容）
         /// </summary>
         private void RefreshMessageList()
         {
             // ⭐ 主题切换时重新同步消息到 WebView2（WebView2 会自动应用新主题）
-            Dispatcher.InvokeAsync(async () =>
+            _ = Dispatcher.InvokeAsync(async () =>
             {
                 if (_isWebViewInitialized && _viewModel?.Messages != null)
                 {
@@ -584,7 +613,7 @@ namespace AiCallPlatform
         /// <summary>
         /// 主题切换按钮点击
         /// </summary>
-        private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+        private async void ThemeToggle_Click(object sender, RoutedEventArgs e)
         {
             // 循环切换：明亮 -> 暗夜 -> 跟随系统 -> 明亮
             Helpers.ThemeMode nextMode;
@@ -603,7 +632,8 @@ namespace AiCallPlatform
                     break;
             }
             
-            ApplyTheme(nextMode);
+            // ⭐ 异步应用主题，确保WPF和WebView2同步刷新
+            await ApplyThemeAsync(nextMode);
         }
 
         /// <summary>

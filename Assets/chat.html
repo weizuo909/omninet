@@ -128,7 +128,8 @@
             height: 100vh;
             display: flex;
             flex-direction: column;
-            transition: background-color 0.3s ease, color 0.3s ease;
+            /* ⭐ 移除过渡动画，实现即时切换，与WPF同步 */
+            transition: none;
         }
         
         /* 消息容器 */
