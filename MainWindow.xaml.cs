@@ -4633,6 +4633,26 @@ namespace AiCallPlatform
                     assetsFolder, 
                     Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
                 
+                // ⭐ 在导航前添加脚本，注入主题信息（防止闪烁）
+                // 读取当前主题设置
+                string theme = "light";
+                if (_viewModel?.AppData?.TraySettings != null)
+                {
+                    var themeMode = (Helpers.ThemeMode)_viewModel.AppData.TraySettings.ThemeMode;
+                    bool isDark = themeMode == Helpers.ThemeMode.Dark || 
+                                  (themeMode == Helpers.ThemeMode.Auto && Helpers.ThemeManager.IsSystemDarkMode());
+                    theme = isDark ? "dark" : "light";
+                }
+                
+                // 添加初始化脚本
+                await ChatView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($@"
+                    window.initialTheme = '{theme}';
+                    localStorage.setItem('app_theme', '{theme}');
+                    console.log('🎨 已预加载主题: {theme}');
+                ");
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 已注入主题预加载脚本: {theme}");
+                
                 // 使用虚拟主机加载页面（这样就是http协议，可以访问localhost）
                 ChatView.CoreWebView2.Navigate("http://app.local/chat.html");
 
@@ -4668,6 +4688,9 @@ namespace AiCallPlatform
                     {
                         case "pageLoaded":
                             System.Diagnostics.Debug.WriteLine("✅ WebView2 页面加载完成");
+                            
+                            // ⭐ 立即同步主题（确保主题已正确应用）
+                            _ = SyncThemeToWebView();
                             
                             // ⭐ 将图片服务器URL传递给JavaScript
                             if (_imageServer != null)

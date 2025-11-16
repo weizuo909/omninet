@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>聊天界面</title>
     
+    <!-- ⭐ 预加载主题脚本 - 在页面渲染前就应用主题，防止闪烁 -->
+    <script>
+        (function() {
+            // 从 localStorage 读取主题设置（由 C# 传递）
+            var savedTheme = window.initialTheme || localStorage.getItem('app_theme') || 'light';
+            
+            // 立即应用主题 class 到 body
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark-preload');
+            }
+            
+            console.log('⚡ 预加载主题:', savedTheme);
+        })();
+    </script>
+    
     <!-- 引入 Marked.js (Markdown 渲染) -->
     <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
     
@@ -50,6 +65,15 @@
             --preview-item-border: #ddd;
             --drag-over-bg: #f0f4ff;
             --drag-over-border: #667eea;
+        }
+        
+        /* ============ 暗色主题（预加载版本） ============ */
+        html.dark-preload {
+            background-color: #181818 !important;
+        }
+        
+        html.dark-preload body {
+            background-color: #181818 !important;
         }
         
         /* ============ 暗色主题 ============ */
@@ -976,6 +1000,23 @@
     </style>
 </head>
 <body>
+    <!-- ⭐ 页面加载时立即应用预加载的主题 -->
+    <script>
+        (function() {
+            // 如果有预加载的暗色主题，立即应用到 body
+            if (document.documentElement.classList.contains('dark-preload')) {
+                document.body.classList.add('dark');
+                // 切换 highlight.js 主题
+                var hljsLight = document.getElementById('hljs-light');
+                var hljsDark = document.getElementById('hljs-dark');
+                if (hljsLight && hljsDark) {
+                    hljsLight.disabled = true;
+                    hljsDark.disabled = false;
+                }
+                console.log('✅ 暗色主题已预加载应用');
+            }
+        })();
+    </script>
     <!-- 消息显示区 -->
     <div id="chat"></div>
     
@@ -1779,6 +1820,12 @@
              */
             setTheme(theme) {
                 const isDark = theme === 'dark';
+                
+                // 保存主题到 localStorage（供下次预加载使用）
+                localStorage.setItem('app_theme', theme);
+                
+                // 移除预加载class（如果有）
+                document.documentElement.classList.remove('dark-preload');
                 
                 // 切换body的dark class
                 if (isDark) {
