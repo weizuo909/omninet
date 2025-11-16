@@ -22,6 +22,18 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
 
+    <!-- ⭐ 圆角遮罩 - 彻底解决直角问题 -->
+    <Window.OpacityMask>
+        <VisualBrush>
+            <VisualBrush.Visual>
+                <Border Background="Black" 
+                        CornerRadius="12"
+                        Width="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=ActualWidth}"
+                        Height="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=ActualHeight}"/>
+            </VisualBrush.Visual>
+        </VisualBrush>
+    </Window.OpacityMask>
+
     <Window.Resources>
         <conv:MessageRoleToAlignmentConverter x:Key="RoleToAlignmentConverter"/>
         <conv:MessageRoleToBackgroundConverter x:Key="RoleToBackgroundConverter"/>
@@ -450,11 +462,21 @@
     </Window.Resources>
 
     <!-- 主容器 - 带圆角边框 -->
-    <Border Background="{DynamicResource WindowBackgroundBrush}"
+    <Border x:Name="MainBorder"
+            Background="{DynamicResource WindowBackgroundBrush}"
             CornerRadius="12"
-            BorderThickness="1"
-            BorderBrush="{DynamicResource BorderBrush}">
-        <Grid>
+            BorderThickness="0"
+            ClipToBounds="True"
+            UseLayoutRounding="True"
+            SnapsToDevicePixels="True">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" 
+                            BlurRadius="25" 
+                            ShadowDepth="0" 
+                            Opacity="0.4"
+                            RenderingBias="Quality"/>
+        </Border.Effect>
+        <Grid UseLayoutRounding="True" SnapsToDevicePixels="True">
             <!-- 调整大小的边框 (8个方向) - 放在内部 -->
             <!-- 上边 -->
             <Rectangle Fill="Transparent" Height="5" VerticalAlignment="Top" Cursor="SizeNS" 
@@ -481,7 +503,7 @@
             <Rectangle Fill="Transparent" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" 
                        Cursor="SizeNWSE" MouseLeftButtonDown="ResizeWindow" Tag="BottomRight" Panel.ZIndex="999"/>
             
-            <Grid>
+            <Grid Background="Transparent">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -490,9 +512,8 @@
             <!-- 自定义标题栏 -->
             <Border Grid.Row="0" 
                     Background="{DynamicResource SidebarBackgroundBrush}"
-                    CornerRadius="12,12,0,0"
-                    BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="0,0,0,1"
+                    CornerRadius="11,11,0,0"
+                    BorderThickness="0"
                     MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid Height="45">
                     <Grid.ColumnDefinitions>
@@ -594,7 +615,11 @@
                 </Border>
             
             <!-- 主内容区 -->
-            <Grid Grid.Row="1">
+            <Border Grid.Row="1" 
+                    Background="{DynamicResource WindowBackgroundBrush}"
+                    CornerRadius="0,0,11,11"
+                    ClipToBounds="True">
+            <Grid Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="280" MinWidth="200"/>
                     <ColumnDefinition Width="Auto"/>
@@ -606,9 +631,9 @@
         <!-- 左侧边栏 -->
         <Border x:Name="SidebarBorder" Grid.Column="0" 
                 Background="{DynamicResource SidebarBackgroundBrush}" 
-                BorderBrush="{DynamicResource BorderBrush}" 
-                BorderThickness="0,0,1,0"
-                CornerRadius="0,0,0,12">
+                BorderBrush="Transparent" 
+                BorderThickness="0,0,0,0"
+                CornerRadius="0,0,0,11">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -1563,13 +1588,14 @@
                       Width="1"
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Stretch"
-                      Background="Transparent"
+                      Background="{DynamicResource BorderBrush}"
                       Cursor="SizeWE"
                       ShowsPreview="False"
+                      Opacity="0.3"
                       Visibility="Visible"/>
 
         <!-- 右侧主要区域 -->
-        <Grid Grid.Column="2">
+        <Grid Grid.Column="2" Background="Transparent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -1789,9 +1815,15 @@
             </Border>
 
             <!-- WebView2 聊天界面（支持彩色 Emoji + Markdown + 代码高亮） -->
-            <wpf:WebView2 Grid.Row="1" 
-                          x:Name="ChatView"
-                          MouseEnter="ChatView_MouseEnter"/>
+            <!-- ⭐ 用Border包裹WebView2以实现圆角裁剪效果 -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource ContentBackgroundBrush}"
+                    CornerRadius="0,0,11,0"
+                    ClipToBounds="True"
+                    Margin="0">
+                <wpf:WebView2 x:Name="ChatView"
+                              MouseEnter="ChatView_MouseEnter"/>
+            </Border>
 
             <!-- 输入区域（工具栏保留，输入框已移到 WebView2）-->
             <Border Grid.Row="2" 
@@ -2100,9 +2132,9 @@
         <Border x:Name="ToolStepsPanel"
                 Grid.Column="4"
                 Background="{DynamicResource SidebarBackgroundBrush}"
-                BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1,0,0,0"
-                CornerRadius="0,0,12,0"
+                BorderBrush="Transparent"
+                BorderThickness="0"
+                CornerRadius="0,0,11,0"
                 Visibility="Collapsed">
             
             <Grid>
@@ -2244,6 +2276,7 @@
             </Grid>
         </Border>
         </Grid>
+            </Border>
             </Grid>
         </Grid>
     </Border>
