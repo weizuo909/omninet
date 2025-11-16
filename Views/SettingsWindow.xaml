@@ -1611,116 +1611,74 @@
                             </StackPanel>
                         </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <Grid Margin="20">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                </Grid.RowDefinitions>
-
-                                <!-- 顶部说明 -->
-                                <Border Grid.Row="0" 
-                                       Background="{DynamicResource ListItemHoverBrush}"
-                                       BorderBrush="#2196F3"
-                                       BorderThickness="2"
-                                       CornerRadius="8"
-                                       Padding="20"
-                                       Margin="0,0,0,20">
+                            <StackPanel Margin="20">
+                                
+                                <!-- 顶部横幅 -->
+                                <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                       BorderBrush="#667eea"
+                                       BorderThickness="1.5"
+                                       CornerRadius="10"
+                                       Padding="20,14"
+                                       Margin="0,0,0,16">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Text="💾 数据管理中心" 
-                                                      FontSize="18" 
+                                        <TextBlock Grid.Column="0" Text="💾" FontSize="24" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="数据管理中心" 
+                                                      FontSize="15" 
                                                       FontWeight="Bold"
-                                                      Foreground="{DynamicResource TextBrush}"
-                                                      Margin="0,0,0,10"/>
-                                            <TextBlock Text="统一管理所有数据的导入、导出、清理和查看。支持一键备份所有数据，也可以单独管理聊天记录、API配置、全局配置、快捷短语、界面布局、图片附件和激活信息。" 
-                                                      FontSize="13"
+                                                      Foreground="{DynamicResource TextBrush}"/>
+                                            <TextBlock Text="统一管理数据的导入、导出、清理和备份" 
+                                                      FontSize="12"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                                      TextWrapping="Wrap"/>
+                                                      Margin="0,2,0,0"/>
                                         </StackPanel>
                                         
                                         <!-- 一键初始化按钮 -->
-                                        <Button Grid.Column="1"
+                                        <Button Grid.Column="2"
                                                Click="ResetToDefault_Click"
-                                               ToolTip="将所有设置恢复到软件初始状态（谨慎操作！建议先备份）"
+                                               ToolTip="恢复所有设置到初始状态（谨慎操作！）"
                                                VerticalAlignment="Center"
-                                               Margin="30,0,0,0"
-                                               Padding="30,18"
-                                               MinWidth="180"
-                                               Height="70"
+                                               Margin="16,0,0,0"
+                                               Width="130"
+                                               Height="44"
                                                Cursor="Hand">
                                             <Button.Style>
                                                 <Style TargetType="Button">
-                                                    <Setter Property="Background">
-                                                        <Setter.Value>
-                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                <GradientStop Color="#FF6B35" Offset="0"/>
-                                                                <GradientStop Color="#F7931E" Offset="1"/>
-                                                            </LinearGradientBrush>
-                                                        </Setter.Value>
-                                                    </Setter>
+                                                    <Setter Property="Background" Value="#FF6B35"/>
                                                     <Setter Property="Foreground" Value="White"/>
                                                     <Setter Property="BorderThickness" Value="0"/>
-                                                    <Setter Property="Effect">
-                                                        <Setter.Value>
-                                                            <DropShadowEffect Color="#FF6B35" BlurRadius="15" ShadowDepth="0" Opacity="0.4"/>
-                                                        </Setter.Value>
-                                                    </Setter>
+                                                    <Setter Property="FontSize" Value="14"/>
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
                                                     <Setter Property="Template">
                                                         <Setter.Value>
                                                             <ControlTemplate TargetType="Button">
                                                                 <Border Background="{TemplateBinding Background}"
-                                                                       CornerRadius="12"
+                                                                       CornerRadius="8"
                                                                        BorderThickness="{TemplateBinding BorderThickness}"
                                                                        BorderBrush="{TemplateBinding BorderBrush}">
-                                                                    <Grid>
-                                                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                                            <TextBlock Text="🔄" 
-                                                                                      FontSize="28" 
-                                                                                      HorizontalAlignment="Center"
-                                                                                      Margin="0,0,0,5"/>
-                                                                            <TextBlock Text="一键初始化" 
-                                                                                      FontSize="16" 
-                                                                                      FontWeight="Bold"
-                                                                                      HorizontalAlignment="Center"
-                                                                                      Foreground="White"/>
-                                                                        </StackPanel>
-                                                                    </Grid>
+                                                                    <TextBlock Text="🔄 一键初始化" 
+                                                                              HorizontalAlignment="Center"
+                                                                              VerticalAlignment="Center"
+                                                                              FontSize="{TemplateBinding FontSize}"
+                                                                              FontWeight="{TemplateBinding FontWeight}"
+                                                                              Foreground="{TemplateBinding Foreground}"/>
                                                                 </Border>
                                                             </ControlTemplate>
                                                         </Setter.Value>
                                                     </Setter>
                                                     <Style.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="Background">
-                                                                <Setter.Value>
-                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                        <GradientStop Color="#E65100" Offset="0"/>
-                                                                        <GradientStop Color="#FF6B35" Offset="1"/>
-                                                                    </LinearGradientBrush>
-                                                                </Setter.Value>
-                                                            </Setter>
-                                                            <Setter Property="Effect">
-                                                                <Setter.Value>
-                                                                    <DropShadowEffect Color="#FF6B35" BlurRadius="20" ShadowDepth="0" Opacity="0.6"/>
-                                                                </Setter.Value>
-                                                            </Setter>
+                                                            <Setter Property="Background" Value="#E65100"/>
                                                         </Trigger>
                                                         <Trigger Property="IsPressed" Value="True">
-                                                            <Setter Property="Background">
-                                                                <Setter.Value>
-                                                                    <SolidColorBrush Color="#D84315"/>
-                                                                </Setter.Value>
-                                                            </Setter>
-                                                            <Setter Property="Effect">
-                                                                <Setter.Value>
-                                                                    <DropShadowEffect Color="#D84315" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/>
-                                                                </Setter.Value>
-                                                            </Setter>
+                                                            <Setter Property="Background" Value="#D84315"/>
                                                         </Trigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -1729,16 +1687,13 @@
                                     </Grid>
                                 </Border>
 
-                                <!-- 数据模块列表 -->
-                                <StackPanel Grid.Row="1">
-
-                                    <!-- ⭐ 一键导入导出模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                <!-- 一键备份还原 - 大卡片 -->
+                                <Border Background="{DynamicResource ContentBackgroundBrush}"
                                            BorderBrush="#FF6B6B"
                                            BorderThickness="2"
-                                           CornerRadius="12"
-                                           Padding="30"
-                                           Margin="0,0,0,25">
+                                           CornerRadius="10"
+                                           Padding="22"
+                                           Margin="0,0,0,16">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -1747,31 +1702,32 @@
                                             </Grid.RowDefinitions>
                                             
                                             <!-- 模块标题 -->
-                                            <Grid Grid.Row="0" Margin="0,0,0,15">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="📦" FontSize="28" Margin="0,0,15,0" VerticalAlignment="Center"/>
-                                                    <StackPanel>
-                                                        <TextBlock Text="一键备份还原" 
-                                                                  FontSize="20" 
-                                                                  FontWeight="Bold"
-                                                                  Foreground="{DynamicResource TextBrush}"/>
-                                                        <TextBlock Text="All-in-One Backup &amp; Restore" 
-                                                                  FontSize="11" 
-                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                  Opacity="0.7"
-                                                                  Margin="0,2,0,0"/>
-                                                    </StackPanel>
+                                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+                                                <TextBlock Text="📦" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="一键备份还原" 
+                                                              FontSize="16" 
+                                                              FontWeight="Bold"
+                                                              Foreground="{DynamicResource TextBrush}"/>
+                                                    <TextBlock Text="All-in-One Backup &amp; Restore" 
+                                                              FontSize="11" 
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              Opacity="0.7"
+                                                              Margin="0,2,0,0"/>
                                                 </StackPanel>
-                                            </Grid>
+                                            </StackPanel>
                                             
                                             <!-- 说明信息 -->
                                             <TextBlock Grid.Row="1" 
-                                                      Text="一键导出/导入所有数据，包括：API配置、全局配置（系统提示词、用户信息）、快捷短语、聊天记录、托盘设置（快捷键、主题、激活密钥）、界面布局（窗口大小位置、侧边栏宽度）、图片附件。自动打包为ZIP文件，含时间戳命名。" 
                                                       FontSize="13"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"
-                                                      LineHeight="20"
-                                                      Margin="0,0,0,20"/>
+                                                      LineHeight="18"
+                                                      Margin="0,0,0,16">
+                                                <Run Text="一键导出/导入"/>
+                                                <Run Text="所有数据" FontWeight="SemiBold"/>
+                                                <Run Text="，包括：API配置、全局配置、快捷短语、聊天记录、托盘设置、界面布局、图片附件。自动打包为ZIP文件。"/>
+                                            </TextBlock>
                                             
                                             <!-- 操作按钮 -->
                                             <UniformGrid Grid.Row="2" Rows="1" Columns="2">
@@ -1779,28 +1735,32 @@
                                                        Click="ExportAllData_Click"
                                                        ToolTip="导出所有数据到ZIP压缩包（含时间戳）"
                                                        Style="{StaticResource PrimaryButtonStyle}"
-                                                       Height="50"
-                                                       FontSize="15"
-                                                       FontWeight="Bold"
+                                                       Height="48"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
                                                        Margin="0,0,8,0"/>
                                                 <Button Content="📥 一键导入全部数据"
                                                        Click="ImportAllData_Click"
                                                        ToolTip="从ZIP压缩包导入所有数据"
                                                        Style="{StaticResource ModernButtonStyle}"
-                                                       Height="50"
-                                                       FontSize="15"
-                                                       FontWeight="Bold"/>
+                                                       Height="48"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       Margin="8,0,0,0"/>
                                             </UniformGrid>
                                         </Grid>
-                                    </Border>
+                                </Border>
 
+                                <!-- 数据模块网格 - 2列布局 -->
+                                <UniformGrid Columns="2">
+                                    
                                     <!-- 💬 聊天记录模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
-                                           BorderBrush="{DynamicResource BorderBrush}"
-                                           BorderThickness="1"
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="#2196F3"
+                                           BorderThickness="1.5"
                                            CornerRadius="10"
-                                           Padding="25"
-                                           Margin="0,0,0,20">
+                                           Padding="18"
+                                           Margin="0,0,8,16">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -1809,54 +1769,50 @@
                                             </Grid.RowDefinitions>
                                             
                                             <!-- 模块标题 -->
-                                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                    <TextBlock Text="💬" FontSize="24" Margin="0,0,15,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="💬" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                                     <StackPanel>
                                                         <TextBlock Text="聊天记录" 
-                                                                  FontSize="18" 
+                                                                  FontSize="15" 
                                                                   FontWeight="Bold"
                                                                   Foreground="{DynamicResource TextBrush}"/>
                                                         <TextBlock Text="Chat History" 
                                                                   FontSize="11" 
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   Opacity="0.7"
-                                                                  Margin="0,2,0,0"/>
+                                                                  Margin="0,1,0,0"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                                 
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <TextBlock Text="📊 " 
-                                                              FontSize="14"
-                                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                                              VerticalAlignment="Center"/>
                                                     <TextBlock x:Name="TxtConversationCount"
                                                               Text="0"
-                                                              FontSize="20"
+                                                              FontSize="24"
                                                               Foreground="#2196F3"
                                                               FontWeight="Bold"
                                                               VerticalAlignment="Center"/>
                                                     <TextBlock Text=" 个对话" 
-                                                              FontSize="14"
+                                                              FontSize="13"
                                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                               VerticalAlignment="Center"
-                                                              Margin="3,0,0,0"/>
+                                                              Margin="4,0,0,0"/>
                                                 </StackPanel>
                                             </Grid>
                                             
                                             <!-- 说明信息 -->
                                             <TextBlock Grid.Row="1" 
-                                                      Text="存储所有聊天对话记录和消息内容。导入时会追加到现有记录中，不会覆盖。" 
+                                                      Text="存储所有对话记录，导入时会追加到现有记录中" 
                                                       FontSize="12"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"
-                                                      LineHeight="18"
-                                                      Margin="0,0,0,20"/>
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
                                             
                                             <!-- 操作按钮 -->
                                             <UniformGrid Grid.Row="2" Rows="1" Columns="4">
@@ -1864,40 +1820,41 @@
                                                        Click="ExportConversations_Click"
                                                        ToolTip="导出聊天记录到JSON文件"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="0,0,6,0"/>
                                                 <Button Content="📥 导入"
                                                        Click="ImportConversations_Click"
                                                        ToolTip="从JSON文件导入聊天记录（追加模式）"
                                                        Style="{StaticResource PrimaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="🗑️ 清理"
                                                        Click="CleanConversations_Click"
                                                        ToolTip="删除所有聊天记录"
                                                        Style="{StaticResource DangerButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="📂 打开"
                                                        Click="OpenDataFolder_Click"
                                                        ToolTip="打开数据文件所在文件夹"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
-                                                       FontSize="13"/>
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
                                             </UniformGrid>
                                         </Grid>
                                     </Border>
 
                                     <!-- 🔌 API配置模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
-                                           BorderBrush="{DynamicResource BorderBrush}"
-                                           BorderThickness="1"
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="#4CAF50"
+                                           BorderThickness="1.5"
                                            CornerRadius="10"
-                                           Padding="25"
-                                           Margin="0,0,0,20">
+                                           Padding="18"
+                                           Margin="8,0,0,16">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -1906,54 +1863,50 @@
                                             </Grid.RowDefinitions>
                                             
                                             <!-- 模块标题 -->
-                                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                    <TextBlock Text="🔌" FontSize="24" Margin="0,0,15,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="🔌" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                                     <StackPanel>
                                                         <TextBlock Text="API 配置" 
-                                                                  FontSize="18" 
+                                                                  FontSize="15" 
                                                                   FontWeight="Bold"
                                                                   Foreground="{DynamicResource TextBrush}"/>
                                                         <TextBlock Text="API Configuration" 
                                                                   FontSize="11" 
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   Opacity="0.7"
-                                                                  Margin="0,2,0,0"/>
+                                                                  Margin="0,1,0,0"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                                 
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <TextBlock Text="📊 " 
-                                                              FontSize="14"
-                                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                                              VerticalAlignment="Center"/>
                                                     <TextBlock x:Name="TxtApiConfigCount"
                                                               Text="0"
-                                                              FontSize="20"
+                                                              FontSize="24"
                                                               Foreground="#4CAF50"
                                                               FontWeight="Bold"
                                                               VerticalAlignment="Center"/>
                                                     <TextBlock Text=" 个配置" 
-                                                              FontSize="14"
+                                                              FontSize="13"
                                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                               VerticalAlignment="Center"
-                                                              Margin="3,0,0,0"/>
+                                                              Margin="4,0,0,0"/>
                                                 </StackPanel>
                                             </Grid>
                                             
                                             <!-- 说明信息 -->
                                             <TextBlock Grid.Row="1" 
-                                                      Text="存储所有 API 配置和密钥信息。导入时可选择覆盖现有配置或叠加新配置。" 
+                                                      Text="存储所有 API 配置和密钥，可选择覆盖或叠加" 
                                                       FontSize="12"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"
-                                                      LineHeight="18"
-                                                      Margin="0,0,0,20"/>
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
                                             
                                             <!-- 操作按钮 -->
                                             <UniformGrid Grid.Row="2" Rows="1" Columns="4">
@@ -1961,40 +1914,41 @@
                                                        Click="ExportApiConfigs_Click"
                                                        ToolTip="导出API配置到JSON文件"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="0,0,6,0"/>
                                                 <Button Content="📥 导入"
                                                        Click="ImportApiConfigs_Click"
                                                        ToolTip="从JSON文件导入API配置（可选覆盖或叠加）"
                                                        Style="{StaticResource PrimaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="🗑️ 清理"
                                                        Click="CleanApiConfigs_Click"
                                                        ToolTip="删除所有API配置"
                                                        Style="{StaticResource DangerButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="📂 打开"
                                                        Click="OpenDataFolder_Click"
                                                        ToolTip="打开数据文件所在文件夹"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
-                                                       FontSize="13"/>
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
                                             </UniformGrid>
                                         </Grid>
                                     </Border>
 
                                     <!-- 🌐 全局配置模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
-                                           BorderBrush="{DynamicResource BorderBrush}"
-                                           BorderThickness="1"
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="#9C27B0"
+                                           BorderThickness="1.5"
                                            CornerRadius="10"
-                                           Padding="25"
-                                           Margin="0,0,0,20">
+                                           Padding="18"
+                                           Margin="0,0,8,16">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2003,48 +1957,29 @@
                                             </Grid.RowDefinitions>
                                             
                                             <!-- 模块标题 -->
-                                            <Grid Grid.Row="0" Margin="0,0,0,15">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                
-                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                    <TextBlock Text="🌐" FontSize="24" Margin="0,0,15,0" VerticalAlignment="Center"/>
-                                                    <StackPanel>
-                                                        <TextBlock Text="全局配置" 
-                                                                  FontSize="18" 
-                                                                  FontWeight="Bold"
-                                                                  Foreground="{DynamicResource TextBrush}"/>
-                                                        <TextBlock Text="Global Configuration" 
-                                                                  FontSize="11" 
-                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                  Opacity="0.7"
-                                                                  Margin="0,2,0,0"/>
-                                                    </StackPanel>
-                                                </StackPanel>
-                                                
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <TextBlock Text="⚙️ " 
-                                                              FontSize="18"
-                                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                                              VerticalAlignment="Center"/>
-                                                    <TextBlock Text="配置" 
-                                                              FontSize="16"
-                                                              Foreground="#9C27B0"
+                                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+                                                <TextBlock Text="🌐" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="全局配置" 
+                                                              FontSize="15" 
                                                               FontWeight="Bold"
-                                                              VerticalAlignment="Center"/>
+                                                              Foreground="{DynamicResource TextBrush}"/>
+                                                    <TextBlock Text="Global Configuration" 
+                                                              FontSize="11" 
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              Opacity="0.7"
+                                                              Margin="0,1,0,0"/>
                                                 </StackPanel>
-                                            </Grid>
+                                            </StackPanel>
                                             
                                             <!-- 说明信息 -->
                                             <TextBlock Grid.Row="1" 
-                                                      Text="包含系统提示词、用户个人信息等全局设置。导入时会完全覆盖现有配置，请谨慎操作。" 
+                                                      Text="系统提示词、用户信息等全局设置，导入时会覆盖现有配置" 
                                                       FontSize="12"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"
-                                                      LineHeight="18"
-                                                      Margin="0,0,0,20"/>
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
                                             
                                             <!-- 操作按钮 -->
                                             <UniformGrid Grid.Row="2" Rows="1" Columns="4">
@@ -2052,40 +1987,41 @@
                                                        Click="ExportUserProfile_Click"
                                                        ToolTip="导出全局配置到JSON文件"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="0,0,6,0"/>
                                                 <Button Content="📥 导入"
                                                        Click="ImportUserProfile_Click"
                                                        ToolTip="从JSON文件导入全局配置（覆盖模式）"
                                                        Style="{StaticResource PrimaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="🔄 重置"
                                                        Click="ResetUserProfile_Click"
                                                        ToolTip="重置为默认配置"
                                                        Style="{StaticResource DangerButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="📂 打开"
                                                        Click="OpenDataFolder_Click"
                                                        ToolTip="打开数据文件所在文件夹"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
-                                                       FontSize="13"/>
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
                                             </UniformGrid>
                                         </Grid>
                                     </Border>
 
                                     <!-- 💬 快捷短语模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
-                                           BorderBrush="{DynamicResource BorderBrush}"
-                                           BorderThickness="1"
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="#FF9800"
+                                           BorderThickness="1.5"
                                            CornerRadius="10"
-                                           Padding="25"
-                                           Margin="0,0,0,20">
+                                           Padding="18"
+                                           Margin="8,0,0,16">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2094,54 +2030,50 @@
                                             </Grid.RowDefinitions>
                                             
                                             <!-- 模块标题 -->
-                                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                    <TextBlock Text="💬" FontSize="24" Margin="0,0,15,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="💬" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                                     <StackPanel>
                                                         <TextBlock Text="快捷短语" 
-                                                                  FontSize="18" 
+                                                                  FontSize="15" 
                                                                   FontWeight="Bold"
                                                                   Foreground="{DynamicResource TextBrush}"/>
                                                         <TextBlock Text="Quick Phrases" 
                                                                   FontSize="11" 
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   Opacity="0.7"
-                                                                  Margin="0,2,0,0"/>
+                                                                  Margin="0,1,0,0"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                                 
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <TextBlock Text="📊 " 
-                                                              FontSize="14"
-                                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                                              VerticalAlignment="Center"/>
                                                     <TextBlock x:Name="TxtQuickPhraseCount"
                                                               Text="0"
-                                                              FontSize="20"
-                                                              Foreground="#E91E63"
+                                                              FontSize="24"
+                                                              Foreground="#FF9800"
                                                               FontWeight="Bold"
                                                               VerticalAlignment="Center"/>
                                                     <TextBlock Text=" 个短语" 
-                                                              FontSize="14"
+                                                              FontSize="13"
                                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                               VerticalAlignment="Center"
-                                                              Margin="3,0,0,0"/>
+                                                              Margin="4,0,0,0"/>
                                                 </StackPanel>
                                             </Grid>
                                             
                                             <!-- 说明信息 -->
                                             <TextBlock Grid.Row="1" 
-                                                      Text="存储所有快捷短语和分类标签。导入时可选择覆盖或追加模式，避免数据丢失。" 
+                                                      Text="存储常用快捷短语，导入时可选择覆盖或追加" 
                                                       FontSize="12"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       TextWrapping="Wrap"
-                                                      LineHeight="18"
-                                                      Margin="0,0,0,20"/>
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
                                             
                                             <!-- 操作按钮 -->
                                             <UniformGrid Grid.Row="2" Rows="1" Columns="4">
@@ -2149,40 +2081,45 @@
                                                        Click="ExportQuickPhrases_Click"
                                                        ToolTip="导出快捷短语到JSON文件"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="0,0,6,0"/>
                                                 <Button Content="📥 导入"
                                                        Click="ImportQuickPhrases_Click"
                                                        ToolTip="从JSON文件导入快捷短语（可选覆盖或追加）"
                                                        Style="{StaticResource PrimaryButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="🗑️ 清理"
                                                        Click="CleanQuickPhrases_Click"
                                                        ToolTip="删除所有快捷短语"
                                                        Style="{StaticResource DangerButtonStyle}"
-                                                       Height="40"
+                                                       Height="42"
                                                        FontSize="13"
-                                                       Margin="0,0,8,0"/>
+                                                       Margin="6,0,6,0"/>
                                                 <Button Content="📂 打开"
                                                        Click="OpenDataFolder_Click"
                                                        ToolTip="打开数据文件所在文件夹"
                                                        Style="{StaticResource SecondaryButtonStyle}"
-                                                       Height="40"
-                                                       FontSize="13"/>
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
                                             </UniformGrid>
                                         </Grid>
                                     </Border>
                                     
+                                </UniformGrid>
+                                
+                                <!-- 单列显示的其他模块 -->
+                                
                                     <!-- 🖼️ 图片附件模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
-                                           BorderBrush="{DynamicResource BorderBrush}"
-                                           BorderThickness="1"
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="#E91E63"
+                                           BorderThickness="1.5"
                                            CornerRadius="10"
-                                           Padding="25"
-                                           Margin="0,0,0,20">
+                                           Padding="18"
+                                           Margin="0,0,0,16">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2481,8 +2418,7 @@
                                         </Grid>
                                     </Border>
 
-                                </StackPanel>
-                            </Grid>
+                            </StackPanel>
                         </ScrollViewer>
                     </TabItem>
                 </TabControl>
