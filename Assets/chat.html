@@ -1022,6 +1022,20 @@
             51%, 100% { opacity: 0; }
         }
         
+        /* ⭐ 暂停标记样式 */
+        .paused-badge {
+            display: inline-block;
+            margin-top: 12px;
+            margin-left: 0;
+            padding: 4px 10px;
+            background: #dc3545;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+            user-select: none;
+        }
+        
         /* ============ MathJax 数学公式样式 ============ */
         /* 内联数学公式 */
         .msg-content mjx-container[jax="CHTML"][display="false"] {
@@ -1694,7 +1708,7 @@
             /**
              * 结束流式输出
              */
-            endStreaming() {
+            endStreaming(isPaused = false) {
                 // 🧹 清理节流定时器
                 if (streamUpdateTimer) {
                     clearTimeout(streamUpdateTimer);
@@ -1714,6 +1728,15 @@
                     const html = robustMarkdownParse(currentStreamingMsg.rawText, false);
                     currentStreamingMsg.element.innerHTML = html;
                     console.log(`✅ [WebView渲染] 最终HTML长度: ${html.length} 字符`);
+                    
+                    // ⭐ 如果是暂停状态，添加红色暂停标记
+                    if (isPaused) {
+                        const pausedBadge = document.createElement('div');
+                        pausedBadge.className = 'paused-badge';
+                        pausedBadge.innerHTML = '⏸ 已暂停';
+                        currentStreamingMsg.element.appendChild(pausedBadge);
+                        console.log('🛑 已添加暂停标记');
+                    }
                     
                     // 最终高亮所有代码块（如果还没有被渲染器处理）
                     const codeBlocks = currentStreamingMsg.element.querySelectorAll('pre code:not(.hljs)');
@@ -1743,6 +1766,23 @@
                     currentStreamingMsg.element.classList.remove('streaming');
                     currentStreamingMsg = null;
                 }
+                else if (isPaused) {
+                    // ⭐ 如果没有开始输出就被暂停，查找最后一个 assistant 消息（带 streaming 类的）
+                    console.log('⚠️ 暂停时没有 currentStreamingMsg，查找最后一个流式消息');
+                    const lastStreamingMsg = chatEl.querySelector('.msg.assistant .msg-content.streaming');
+                    if (lastStreamingMsg) {
+                        // 移除光标动画
+                        lastStreamingMsg.classList.remove('streaming');
+                        
+                        // 添加暂停标记
+                        const pausedBadge = document.createElement('div');
+                        pausedBadge.className = 'paused-badge';
+                        pausedBadge.innerHTML = '⏸ 已暂停';
+                        lastStreamingMsg.appendChild(pausedBadge);
+                        console.log('🛑 已添加暂停标记（补救逻辑）');
+                    }
+                }
+                
                 // 重置发送按钮状态
                 this.resetSendButton();
             },

@@ -76,6 +76,9 @@ namespace AiCallPlatform
             // 🔔 监听流式输出完成事件
             _viewModel.StreamingCompleted += OnStreamingCompleted;
             
+            // 🔔 监听流式输出暂停事件
+            _viewModel.StreamingPaused += OnStreamingPaused;
+            
             // ⭐ 先初始化托盘图标（在窗口显示前）
             InitializeTrayIcon();
             
@@ -5177,6 +5180,50 @@ namespace AiCallPlatform
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"⚠️ [MainWindow] OnStreamingCompleted 失败: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"⚠️ 堆栈跟踪: {ex.StackTrace}");
+            }
+        }
+
+        /// <summary>
+        /// 流式输出暂停事件处理 - 添加暂停标记或移除空消息
+        /// </summary>
+        private async void OnStreamingPaused(object sender, Message pausedMessage)
+        {
+            if (!_isWebViewInitialized || pausedMessage == null) return;
+
+            try
+            {
+                var finalLength = pausedMessage.Content?.Length ?? 0;
+                System.Diagnostics.Debug.WriteLine($"🔔 [MainWindow] 收到 StreamingPaused 事件，消息长度: {finalLength}");
+                
+                // ⭐ 步骤1：检查是否还有未发送的 chunk
+                var lastSentLength = _streamingMessageLastLength.ContainsKey(pausedMessage) 
+                    ? _streamingMessageLastLength[pausedMessage] : 0;
+                
+                if (finalLength > lastSentLength)
+                {
+                    // 发送最后的 chunk
+                    var finalChunk = pausedMessage.Content.Substring(lastSentLength);
+                    System.Diagnostics.Debug.WriteLine($"📤 [MainWindow] 发送最后的 chunk: {finalChunk.Length} 字符");
+                    
+                    var escapedChunk = System.Text.Json.JsonSerializer.Serialize(finalChunk);
+                    await ChatView.CoreWebView2.ExecuteScriptAsync(
+                        $"window.chatApi.appendStreamChunk({escapedChunk})");
+                    
+                    _streamingMessageLastLength[pausedMessage] = finalLength;
+                }
+                
+                // ⭐ 步骤2：调用 endStreaming(true) 添加暂停标记（无论是否有内容都显示）
+                System.Diagnostics.Debug.WriteLine($"🔄 [MainWindow] 调用 endStreaming(true) 添加暂停标记...");
+                await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.endStreaming(true)");
+                System.Diagnostics.Debug.WriteLine($"✅ [MainWindow] 流式输出暂停处理已完成（已添加暂停标记）");
+                
+                // 清理流式输出记录
+                _streamingMessageLastLength.Remove(pausedMessage);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ [MainWindow] OnStreamingPaused 失败: {ex.Message}");
                 System.Diagnostics.Debug.WriteLine($"⚠️ 堆栈跟踪: {ex.StackTrace}");
             }
         }

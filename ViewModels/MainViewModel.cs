@@ -22,6 +22,9 @@ namespace AiCallPlatform.ViewModels
         // 🔔 流式输出完成事件（通知MainWindow同步最后一条消息到WebView）
         public event EventHandler<Message> StreamingCompleted;
         
+        // 🔔 流式输出被暂停事件（通知MainWindow添加暂停标记）
+        public event EventHandler<Message> StreamingPaused;
+        
         private readonly DataService _dataService;
         private readonly ApiService _apiService;
         private AppData _appData;
@@ -765,36 +768,37 @@ namespace AiCallPlatform.ViewModels
                 {
                     assistantMessage.IsStreaming = false;
                     
-                    // 如果没有生成任何内容，移除消息；否则保留已生成的内容
-                    if (string.IsNullOrWhiteSpace(assistantMessage.Content))
+                    // 🔔 触发暂停事件，通知 MainWindow 添加暂停标记
+                    try
                     {
-                        CurrentConversation.Messages.Remove(assistantMessage);
-                        Messages.Remove(assistantMessage);
-                        System.Diagnostics.Debug.WriteLine("✓ 停止生成：未生成内容，已移除消息");
+                        StreamingPaused?.Invoke(this, assistantMessage);
+                        System.Diagnostics.Debug.WriteLine($"🔔 [ViewModel] 已触发 StreamingPaused 事件");
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        // 保留已生成的内容（不添加额外标记，内容本身已足够）
-                        // assistantMessage.Content += "\n\n_[已停止生成]_";
-                        
-                        // ⭐ 更新对话标题（如果是新对话）
-                        if (CurrentConversation.Title == "新对话" && CurrentConversation.Messages.Count > 0)
+                        System.Diagnostics.Debug.WriteLine($"❌ 触发暂停事件失败: {ex.Message}");
+                    }
+                    
+                    // ⭐ 保留消息（无论是否有内容，都显示暂停标记）
+                    // 如果没有内容，只显示暂停标记；如果有内容，显示内容+暂停标记
+                    
+                    // ⭐ 更新对话标题（如果是新对话）
+                    if (CurrentConversation.Title == "新对话" && CurrentConversation.Messages.Count > 0)
+                    {
+                        var firstUserMsg = CurrentConversation.Messages.FirstOrDefault(m => m.Role == MessageRole.User);
+                        if (firstUserMsg != null && !string.IsNullOrWhiteSpace(firstUserMsg.Content))
                         {
-                            var firstUserMsg = CurrentConversation.Messages.FirstOrDefault(m => m.Role == MessageRole.User);
-                            if (firstUserMsg != null && !string.IsNullOrWhiteSpace(firstUserMsg.Content))
-                            {
-                                CurrentConversation.Title = firstUserMsg.Content.Length > 30 
-                                    ? firstUserMsg.Content.Substring(0, 30) + "..." 
-                                    : firstUserMsg.Content;
-                            }
+                            CurrentConversation.Title = firstUserMsg.Content.Length > 30 
+                                ? firstUserMsg.Content.Substring(0, 30) + "..." 
+                                : firstUserMsg.Content;
                         }
-                        
-                        // 保存已生成的内容
-                        CurrentConversation.UpdatedAt = DateTime.Now;
-                        SaveData();
-                        
-                        System.Diagnostics.Debug.WriteLine($"✓ 停止生成：已保留内容（{assistantMessage.Content.Length} 字符）");
                     }
+                    
+                    // 保存消息（包括空消息，因为前端会显示暂停标记）
+                    CurrentConversation.UpdatedAt = DateTime.Now;
+                    SaveData();
+                    
+                    System.Diagnostics.Debug.WriteLine($"✓ 停止生成：已保留消息并添加暂停标记（内容长度: {assistantMessage.Content?.Length ?? 0} 字符）");
                 });
             }
             catch (Exception ex)
