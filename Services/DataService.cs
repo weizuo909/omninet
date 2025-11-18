@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 using AiCallPlatform.Models;
 
@@ -158,6 +159,20 @@ namespace AiCallPlatform.Services
                 if (data.QuickPhraseCategories == null || data.QuickPhraseCategories.Count == 0)
                 {
                     data.QuickPhraseCategories = new System.Collections.Generic.List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
+                }
+                else
+                {
+                    // 去除重复的分类标签
+                    data.QuickPhraseCategories = data.QuickPhraseCategories
+                        .Where(c => !string.IsNullOrWhiteSpace(c))
+                        .Distinct()
+                        .ToList();
+                    
+                    // 确保至少有"默认"分类
+                    if (!data.QuickPhraseCategories.Contains("默认"))
+                    {
+                        data.QuickPhraseCategories.Insert(0, "默认");
+                    }
                 }
                 
                 // ⭐ 如果没有API配置，添加默认配置（但不替换整个data对象）

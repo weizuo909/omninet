@@ -207,8 +207,21 @@ namespace AiCallPlatform.Views
                 // ⭐ 延迟一下再验证，让动画先播放
                 await System.Threading.Tasks.Task.Delay(800);
                 
-                // ⭐ 使用已保存的密钥进行验证
-                bool isValid = await ValidateApiKey(_appData.TraySettings.ActivationApiKey);
+                // ⭐⭐ 使用已保存的密钥进行验证（捕获所有异常）
+                bool isValid = false;
+                string errorMessage = "";
+                
+                try
+                {
+                    isValid = await ValidateApiKey(_appData.TraySettings.ActivationApiKey);
+                }
+                catch (Exception ex)
+                {
+                    // ⛔ 验证过程中出现异常（网络错误等）
+                    System.Diagnostics.Debug.WriteLine($"✗ 验证过程出现异常: {ex.Message}");
+                    isValid = false;
+                    errorMessage = ex.Message;
+                }
                 
                 if (isValid)
                 {
@@ -220,24 +233,36 @@ namespace AiCallPlatform.Views
                 }
                 else
                 {
-                    // ⭐ 验证失败：清除保存的密钥，显示激活面板
-                    System.Diagnostics.Debug.WriteLine("✗ 密钥验证失败，清除自动登录设置");
+                    // ⛔ 验证失败：保持在启动页面，显示错误信息
+                    System.Diagnostics.Debug.WriteLine("✗ 密钥验证失败，显示激活面板");
                     LoadingPanel.Visibility = Visibility.Collapsed;
                     ActivationPanel.Visibility = Visibility.Visible;
                     
                     // 预填充原密钥
                     TxtApiKey.Text = _appData.TraySettings.ActivationApiKey;
-                    TxtActivationStatus.Text = "⚠️ 密钥验证失败，请重新输入有效的API Key";
-                    TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
                     
-                    // 清除自动登录设置
+                    // ⭐ 根据错误类型显示不同的提示信息
+                    if (!string.IsNullOrWhiteSpace(errorMessage))
+                    {
+                        // 网络错误或其他异常
+                        if (errorMessage.Contains("网络") || errorMessage.Contains("请求失败") || errorMessage.Contains("超时") || errorMessage.Contains("连接"))
+                        {
+                            TxtActivationStatus.Text = $"❌ 网络连接失败\n\n{errorMessage}\n\n请检查您的网络连接后重试。";
+                        }
+                        else
+                        {
+                            TxtActivationStatus.Text = $"❌ 验证失败\n\n{errorMessage}";
+                        }
+                    }
+                    else
+                    {
+                        // API密钥无效
+                        TxtActivationStatus.Text = "❌ 密钥验证失败\n\nAPI Key无效或已过期，请输入有效的API Key。";
+                    }
+                    TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
+                    
+                    // ⛔ 清除自动登录设置（但不立即保存，等用户重新输入后再决定）
                     _isActivated = false;
-                    _appData.TraySettings.IsActivated = false;
-                    _appData.TraySettings.ActivationApiKey = "";
-                    _dataService.SaveData(_appData);
-                    
-                    // 默认不勾选自动登录（因为之前的密钥验证失败了）
-                    ChkAutoLogin.IsChecked = false;
                     
                     // 聚焦到输入框
                     TxtApiKey.SelectAll();
@@ -369,11 +394,25 @@ namespace AiCallPlatform.Views
             TxtActivationStatus.Text = "正在验证API Key，请稍候...";
             TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
 
+            // ⭐⭐ 验证API Key（捕获所有异常）
+            bool isValid = false;
+            string errorMessage = "";
+            
             try
             {
                 // ⭐ 调用API进行实际验证
-                bool isValid = await ValidateApiKey(apiKey);
-
+                isValid = await ValidateApiKey(apiKey);
+            }
+            catch (Exception validateEx)
+            {
+                // ⛔ 验证过程中出现异常（网络错误等）
+                System.Diagnostics.Debug.WriteLine($"✗ 验证过程出现异常: {validateEx.Message}");
+                isValid = false;
+                errorMessage = validateEx.Message;
+            }
+            
+            try
+            {
                 if (isValid)
                 {
                     // 验证成功
@@ -410,6 +449,28 @@ namespace AiCallPlatform.Views
                     System.Diagnostics.Debug.WriteLine($"📝 设置后 IsActivated = {_appData.TraySettings.IsActivated}");
                     System.Diagnostics.Debug.WriteLine($"📝 设置后 ActivationApiKey = {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? $"已保存({_appData.TraySettings.ActivationApiKey.Length}字符)" : "空字符串")}");
                     System.Diagnostics.Debug.WriteLine($"📝 设置后 ActivationDate = {_appData.TraySettings.ActivationDate}");
+                    
+                    // ⭐⭐ 更新所有使用官网默认配置的API密钥
+                    int updatedCount = 0;
+                    foreach (var config in _appData.ApiConfigs)
+                    {
+                        // 判断是否是官网默认配置（通过Provider或BaseUrl）
+                        bool isOfficialConfig = config.Provider == "官网默认配置" || 
+                                               config.BaseUrl == "https://api.gptsapi.net/v1" ||
+                                               string.IsNullOrWhiteSpace(config.BaseUrl);
+                        
+                        if (isOfficialConfig)
+                        {
+                            config.ApiKey = apiKey;
+                            updatedCount++;
+                            System.Diagnostics.Debug.WriteLine($"✅ 更新配置【{config.Name}】的密钥");
+                        }
+                    }
+                    
+                    if (updatedCount > 0)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✅ 共更新了 {updatedCount} 个官网默认配置的密钥");
+                    }
                     
                     // ⭐ 创建默认API配置（如果没有）
                     if (_appData.ApiConfigs.Count == 0)
@@ -494,9 +555,28 @@ namespace AiCallPlatform.Views
                 }
                 else
                 {
-                    // 验证失败
+                    // ⛔ 验证失败：显示详细错误信息
                     System.Diagnostics.Debug.WriteLine("✗ API Key验证失败");
-                    TxtActivationStatus.Text = "❌ 验证失败！请检查API Key是否正确，或购买有效的API Key后重试。";
+                    
+                    // ⭐ 根据错误类型显示不同的提示信息
+                    if (!string.IsNullOrWhiteSpace(errorMessage))
+                    {
+                        // 网络错误或其他异常
+                        if (errorMessage.Contains("网络") || errorMessage.Contains("请求失败") || errorMessage.Contains("超时") || errorMessage.Contains("连接"))
+                        {
+                            TxtActivationStatus.Text = $"❌ 网络连接失败\n\n{errorMessage}\n\n请检查您的网络连接后重试。";
+                        }
+                        else
+                        {
+                            TxtActivationStatus.Text = $"❌ 验证失败\n\n{errorMessage}\n\n请联系技术支持或重试。";
+                        }
+                    }
+                    else
+                    {
+                        // API密钥无效
+                        TxtActivationStatus.Text = "❌ API Key验证失败\n\n密钥无效或已过期，请检查API Key是否正确，或购买有效的API Key后重试。";
+                    }
+                    
                     TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
                     BtnActivate.Content = "🔐 激活程序";
                     
@@ -509,8 +589,9 @@ namespace AiCallPlatform.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"✗ 验证过程出错: {ex.Message}");
-                TxtActivationStatus.Text = $"❌ 验证失败：{ex.Message}";
+                // ⛔ 保存数据过程中出错（不应该发生，但需要处理）
+                System.Diagnostics.Debug.WriteLine($"✗ 保存激活信息时出错: {ex.Message}");
+                TxtActivationStatus.Text = $"❌ 保存激活信息失败\n\n{ex.Message}\n\n请检查程序目录是否有写入权限。";
                 TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(244, 67, 54));
                 BtnActivate.Content = "🔐 激活程序";
                 
@@ -707,18 +788,50 @@ namespace AiCallPlatform.Views
                     TxtActivationStatus.Text = "🔑 正在验证 API Key...";
                     await System.Threading.Tasks.Task.Delay(300);
                     
-                    // 验证 API Key
-                    bool isValid = await ValidateApiKey(apiKey);
+                    // ⭐⭐ 验证 API Key（捕获所有异常）
+                    bool isValid = false;
+                    string validateErrorMsg = "";
+                    
+                    try
+                    {
+                        isValid = await ValidateApiKey(apiKey);
+                    }
+                    catch (Exception validateEx)
+                    {
+                        // ⛔ 验证过程中出现异常（网络错误等）
+                        System.Diagnostics.Debug.WriteLine($"✗ 验证过程出现异常: {validateEx.Message}");
+                        isValid = false;
+                        validateErrorMsg = validateEx.Message;
+                    }
                     
                     if (!isValid)
                     {
-                        // ⭐ API Key 验证失败，询问用户是否继续导入其他数据
+                        // ⛔ API Key 验证失败，询问用户是否继续导入其他数据
                         System.Diagnostics.Debug.WriteLine("⚠️ API Key 验证失败，询问用户是否继续导入");
-                        TxtActivationStatus.Text = "⚠️ API Key 验证失败";
+                        
+                        // ⭐ 根据错误类型显示不同的提示信息
+                        string errorDetail = "";
+                        if (!string.IsNullOrWhiteSpace(validateErrorMsg))
+                        {
+                            if (validateErrorMsg.Contains("网络") || validateErrorMsg.Contains("请求失败") || validateErrorMsg.Contains("超时") || validateErrorMsg.Contains("连接"))
+                            {
+                                errorDetail = $"（网络连接失败：{validateErrorMsg}）";
+                            }
+                            else
+                            {
+                                errorDetail = $"（{validateErrorMsg}）";
+                            }
+                        }
+                        else
+                        {
+                            errorDetail = "（密钥无效或已过期）";
+                        }
+                        
+                        TxtActivationStatus.Text = $"⚠️ API Key 验证失败 {errorDetail}";
                         TxtActivationStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 171, 0));
                         
                         var result = MessageBox.Show(
-                            "备份文件中的 API Key 验证失败（可能已过期或无效）。\n\n" +
+                            $"备份文件中的 API Key 验证失败 {errorDetail}\n\n" +
                             "是否继续导入其他数据（聊天记录、配置、快捷短语等）？\n\n" +
                             "选择【是】：导入除 API Key 外的所有数据，稍后您需要重新输入有效的 API Key\n" +
                             "选择【否】：取消本次导入",
@@ -840,6 +953,8 @@ namespace AiCallPlatform.Views
                     if (apiConfigs != null)
                     {
                         _appData.ApiConfigs.Clear();
+                        int updatedCount = 0;
+                        
                         foreach (var config in apiConfigs)
                         {
                             // ⭐ 如果API Key无效（为null），清除所有配置中的API Key
@@ -848,7 +963,26 @@ namespace AiCallPlatform.Views
                                 config.ApiKey = "";
                                 System.Diagnostics.Debug.WriteLine($"⚠️ 清除配置【{config.Name}】中的 API Key（原Key已失效）");
                             }
+                            else
+                            {
+                                // ⭐⭐ API Key有效，更新所有使用官网默认配置的密钥
+                                bool isOfficialConfig = config.Provider == "官网默认配置" || 
+                                                       config.BaseUrl == "https://api.gptsapi.net/v1" ||
+                                                       string.IsNullOrWhiteSpace(config.BaseUrl);
+                                
+                                if (isOfficialConfig)
+                                {
+                                    config.ApiKey = apiKey;
+                                    updatedCount++;
+                                    System.Diagnostics.Debug.WriteLine($"✅ 更新配置【{config.Name}】的密钥为新验证的密钥");
+                                }
+                            }
                             _appData.ApiConfigs.Add(config);
+                        }
+                        
+                        if (updatedCount > 0)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"✅ 共更新了 {updatedCount} 个官网默认配置的密钥");
                         }
                         System.Diagnostics.Debug.WriteLine($"✓ 导入 {apiConfigs.Count} 个 API 配置");
                     }

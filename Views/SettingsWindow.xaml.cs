@@ -249,34 +249,25 @@ namespace AiCallPlatform.Views
             bool isDefaultUrl = config.BaseUrl == "https://api.gptsapi.net/v1" || string.IsNullOrWhiteSpace(config.BaseUrl);
             
             // 获取启动验证密钥
-            string activationKey = _appData?.TraySettings?.ActivationApiKey;
+            string activationKey = _appData?.TraySettings?.ActivationApiKey ?? "";
             string apiKeyToUse = config.ApiKey;
             _isApiKeyAutoFilled = false; // 先重置标志
             
             if (isDefaultUrl)
             {
-                if (string.IsNullOrWhiteSpace(apiKeyToUse))
+                // ⭐⭐ 官网默认配置：强制使用启动验证密钥（实时同步，不可修改）
+                if (!string.IsNullOrWhiteSpace(activationKey))
                 {
-                    // ⭐ 情况1：密钥为空，自动填充启动验证密钥
-                    if (!string.IsNullOrWhiteSpace(activationKey))
-                    {
-                        apiKeyToUse = activationKey;
-                        config.ApiKey = activationKey; // 同步到配置对象
-                        _isApiKeyAutoFilled = true; // ⭐ 标记为自动填充
-                        System.Diagnostics.Debug.WriteLine("✅ 官网默认配置（密钥为空），自动填充启动验证密钥（已标记）");
-                    }
-                }
-                else if (apiKeyToUse == activationKey)
-                {
-                    // ⭐ 情况2：密钥不为空，但等于启动验证密钥（说明是自动填充的）
+                    apiKeyToUse = activationKey;
+                    config.ApiKey = activationKey; // 同步到配置对象
                     _isApiKeyAutoFilled = true; // ⭐ 标记为自动填充
-                    System.Diagnostics.Debug.WriteLine("✅ 官网默认配置（密钥=启动验证密钥），标记为自动填充");
+                    System.Diagnostics.Debug.WriteLine($"✅ 加载官网配置【{config.Name}】时，强制同步启动验证密钥");
                 }
                 else
                 {
-                    // ⭐ 情况3：密钥不为空，且不等于启动验证密钥（用户手动输入的）
+                    // 如果没有启动验证密钥，使用配置中保存的密钥
                     _isApiKeyAutoFilled = false;
-                    System.Diagnostics.Debug.WriteLine("ℹ️ 官网默认配置（密钥≠启动验证密钥），标记为用户输入");
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 加载官网配置【{config.Name}】时，没有启动验证密钥");
                 }
             }
             
@@ -286,6 +277,20 @@ namespace AiCallPlatform.Views
             
             PwdApiKey.Password = apiKeyToUse;
             TxtApiKey.Text = apiKeyToUse;
+            
+            // ⭐⭐ 官网配置的密钥输入框设为只读（不可修改，实时同步）
+            if (isDefaultUrl)
+            {
+                PwdApiKey.IsEnabled = false;
+                TxtApiKey.IsEnabled = false;
+                BtnTogglePassword.IsEnabled = true; // 仍然允许显示/隐藏密钥
+            }
+            else
+            {
+                PwdApiKey.IsEnabled = true;
+                TxtApiKey.IsEnabled = true;
+                BtnTogglePassword.IsEnabled = true;
+            }
             
             // 重新添加事件
             PwdApiKey.PasswordChanged += ApiKey_Changed;
@@ -300,15 +305,27 @@ namespace AiCallPlatform.Views
             // ⭐ 根据配置设置URL输入框的可见性和内容
             if (isDefaultUrl)
             {
-                // 使用默认配置：隐藏输入框
+                // 使用默认配置：隐藏输入框，显示密钥同步提示
                 TxtBaseUrl.Visibility = Visibility.Collapsed;
                 TxtBaseUrl.Text = "";
+                
+                // ⭐⭐ 显示官网配置密钥同步提示
+                if (TxtApiKeySyncHint != null)
+                {
+                    TxtApiKeySyncHint.Visibility = Visibility.Visible;
+                }
             }
             else
             {
-                // 自定义配置：显示输入框并填充URL
+                // 自定义配置：显示输入框并填充URL，隐藏提示
                 TxtBaseUrl.Visibility = Visibility.Visible;
                 TxtBaseUrl.Text = config.BaseUrl;
+                
+                // ⭐⭐ 隐藏官网配置密钥同步提示
+                if (TxtApiKeySyncHint != null)
+                {
+                    TxtApiKeySyncHint.Visibility = Visibility.Collapsed;
+                }
             }
             
             // 根据是否使用默认配置设置服务提供商
@@ -341,18 +358,33 @@ namespace AiCallPlatform.Views
         {
             config.Name = TxtName.Text;
             config.Provider = TxtProvider.Text?.Trim() ?? "";
-            config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
             
             // ⭐ 根据复选框状态决定使用官网配置还是自定义URL
             if (ChkUseDefaultUrl.IsChecked == true)
             {
-                // 使用官网默认配置
+                // ⭐⭐ 使用官网默认配置：强制使用启动验证密钥
                 config.BaseUrl = "https://api.gptsapi.net/v1";
+                
+                // 获取启动验证密钥
+                string activationKey = _appData?.TraySettings?.ActivationApiKey ?? "";
+                if (!string.IsNullOrWhiteSpace(activationKey))
+                {
+                    config.ApiKey = activationKey;
+                    System.Diagnostics.Debug.WriteLine($"✅ 保存官网配置【{config.Name}】时，强制同步启动验证密钥");
+                }
+                else
+                {
+                    // 如果没有启动验证密钥，使用用户输入的密钥
+                    config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 没有启动验证密钥，使用用户输入的密钥");
+                }
             }
             else
             {
                 // 使用自定义URL（已在SaveConfig_Click中验证非空）
                 config.BaseUrl = TxtBaseUrl.Text.Trim();
+                // 自定义配置使用用户输入的密钥
+                config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
             }
             
             var displayText = CmbModel.Text;
@@ -593,42 +625,58 @@ namespace AiCallPlatform.Views
             
             if (ChkUseDefaultUrl.IsChecked == true)
             {
-                // ⭐ 使用官网默认配置：隐藏URL输入框
+                // ⭐ 使用官网默认配置：隐藏URL输入框，显示密钥同步提示
                 TxtBaseUrl.Visibility = Visibility.Collapsed;
                 TxtBaseUrl.Text = "";
                 
-                // ⭐⭐ 如果当前API Key为空，自动填充启动验证密钥
-                string currentKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
-                if (string.IsNullOrWhiteSpace(currentKey))
+                // ⭐⭐ 显示官网配置密钥同步提示
+                if (TxtApiKeySyncHint != null)
                 {
-                    string activationKey = _appData?.TraySettings?.ActivationApiKey;
-                    if (!string.IsNullOrWhiteSpace(activationKey))
-                    {
-                        // 临时移除事件
-                        PwdApiKey.PasswordChanged -= ApiKey_Changed;
-                        TxtApiKey.TextChanged -= ApiKey_Changed;
-                        
-                        PwdApiKey.Password = activationKey;
-                        TxtApiKey.Text = activationKey;
-                        _isApiKeyAutoFilled = true; // ⭐ 标记为自动填充
-                        
-                        // 重新添加事件
-                        PwdApiKey.PasswordChanged += ApiKey_Changed;
-                        TxtApiKey.TextChanged += ApiKey_Changed;
-                        
-                        System.Diagnostics.Debug.WriteLine("✅ 切换到官网默认配置，自动填充启动验证密钥（已标记）");
-                    }
+                    TxtApiKeySyncHint.Visibility = Visibility.Visible;
+                }
+                
+                // ⭐⭐ 强制使用启动验证密钥（实时同步，不可修改）
+                string activationKey = _appData?.TraySettings?.ActivationApiKey ?? "";
+                if (!string.IsNullOrWhiteSpace(activationKey))
+                {
+                    // 临时移除事件
+                    PwdApiKey.PasswordChanged -= ApiKey_Changed;
+                    TxtApiKey.TextChanged -= ApiKey_Changed;
+                    
+                    PwdApiKey.Password = activationKey;
+                    TxtApiKey.Text = activationKey;
+                    _isApiKeyAutoFilled = true; // ⭐ 标记为自动填充
+                    
+                    // ⭐⭐ 禁用密钥输入（只读状态）
+                    PwdApiKey.IsEnabled = false;
+                    TxtApiKey.IsEnabled = false;
+                    
+                    // 重新添加事件
+                    PwdApiKey.PasswordChanged += ApiKey_Changed;
+                    TxtApiKey.TextChanged += ApiKey_Changed;
+                    
+                    System.Diagnostics.Debug.WriteLine("✅ 切换到官网默认配置，强制同步启动验证密钥并禁用修改");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("ℹ️ 切换到官网默认配置，但API Key已有值，保持不变");
+                    System.Diagnostics.Debug.WriteLine("⚠️ 切换到官网默认配置，但没有启动验证密钥");
                 }
             }
             else
             {
-                // ⭐ 取消使用官网默认配置：显示自定义URL输入框
+                // ⭐ 取消使用官网默认配置：显示自定义URL输入框，隐藏密钥同步提示
                 TxtBaseUrl.Visibility = Visibility.Visible;
                 TxtBaseUrl.Text = "";
+                
+                // ⭐⭐ 隐藏官网配置密钥同步提示
+                if (TxtApiKeySyncHint != null)
+                {
+                    TxtApiKeySyncHint.Visibility = Visibility.Collapsed;
+                }
+                
+                // ⭐⭐ 启用密钥输入（恢复为可编辑状态）
+                PwdApiKey.IsEnabled = true;
+                TxtApiKey.IsEnabled = true;
                 
                 // ⭐⭐ 如果API Key是自动填充的，则清空；如果是用户手动输入的，则保留
                 if (_isApiKeyAutoFilled)
@@ -645,11 +693,11 @@ namespace AiCallPlatform.Views
                     PwdApiKey.PasswordChanged += ApiKey_Changed;
                     TxtApiKey.TextChanged += ApiKey_Changed;
                     
-                    System.Diagnostics.Debug.WriteLine("✅ 取消官网默认配置，清空自动填充的密钥");
+                    System.Diagnostics.Debug.WriteLine("✅ 取消官网默认配置，清空自动填充的密钥并启用修改");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("ℹ️ 取消官网默认配置，保留用户手动输入的密钥");
+                    System.Diagnostics.Debug.WriteLine("ℹ️ 取消官网默认配置，保留用户手动输入的密钥并启用修改");
                 }
                 
                 TxtBaseUrl.Focus();
@@ -1220,8 +1268,17 @@ namespace AiCallPlatform.Views
             }
 
             _currentPhrase.Title = TxtPhraseTitle.Text;
-            _currentPhrase.Category = CmbPhraseCategory.Text;
+            var selectedCategory = CmbPhraseCategory.Text.Trim();
+            _currentPhrase.Category = selectedCategory;
             _currentPhrase.Content = TxtPhraseContent.Text;
+            
+            // 如果输入的分类不存在，自动添加到分类列表
+            if (!string.IsNullOrWhiteSpace(selectedCategory) && 
+                !_appData.QuickPhraseCategories.Contains(selectedCategory))
+            {
+                _appData.QuickPhraseCategories.Add(selectedCategory);
+                LoadCategories(); // 刷新分类下拉框
+            }
             
             QuickPhraseListBox.Items.Refresh();
             
@@ -1297,7 +1354,8 @@ namespace AiCallPlatform.Views
                 Background = (System.Windows.Media.Brush)FindResource("InputBackgroundBrush"),
                 Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
                 Padding = new Thickness(10),
-                FontSize = 14
+                FontSize = 14,
+                SelectionMode = SelectionMode.Multiple  // 支持多选
             };
             
             // 设置ListBox项的样式
@@ -1384,46 +1442,70 @@ namespace AiCallPlatform.Views
             
             deleteButton.Click += (s, args) =>
             {
-                if (listBox.SelectedItem is string category)
+                // 支持批量删除
+                if (listBox.SelectedItems.Count == 0)
                 {
-                    // 检查是否有快捷短语使用该分类
-                    var usedCount = _appData.QuickPhrases.Count(p => p.Category == category);
-                    
-                    if (usedCount > 0)
+                    MessageBox.Show("请先选择要删除的分类！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                
+                var selectedCategories = listBox.SelectedItems.Cast<string>().ToList();
+                var totalUsedCount = 0;
+                
+                // 统计使用这些分类的快捷短语数量
+                foreach (var category in selectedCategories)
+                {
+                    totalUsedCount += _appData.QuickPhrases.Count(p => p.Category == category);
+                }
+                
+                // 确认删除
+                var confirmMessage = selectedCategories.Count == 1
+                    ? $"确定要删除分类\"{selectedCategories[0]}\"吗？"
+                    : $"确定要删除选中的 {selectedCategories.Count} 个分类吗？";
+                
+                if (totalUsedCount > 0)
+                {
+                    confirmMessage += $"\n\n有 {totalUsedCount} 个快捷短语使用了这些分类，删除后这些短语的分类将变为\"默认\"。";
+                }
+                
+                var result = MessageBox.Show(
+                    confirmMessage,
+                    "确认删除",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                
+                if (result == MessageBoxResult.No)
+                    return;
+                
+                // 批量删除分类
+                foreach (var category in selectedCategories)
+                {
+                    // 将使用该分类的快捷短语改为"默认"
+                    foreach (var phrase in _appData.QuickPhrases.Where(p => p.Category == category))
                     {
-                        var result = MessageBox.Show(
-                            $"有 {usedCount} 个快捷短语使用了该分类，删除后这些短语的分类将变为\"默认\"。\n\n确定要删除吗？",
-                            "确认删除",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question);
-                        
-                        if (result == MessageBoxResult.No)
-                            return;
-                        
-                        // 将使用该分类的快捷短语改为"默认"
-                        foreach (var phrase in _appData.QuickPhrases.Where(p => p.Category == category))
-                        {
-                            phrase.Category = "默认";
-                        }
+                        phrase.Category = "默认";
                     }
                     
                     _appData.QuickPhraseCategories.Remove(category);
-                    listBox.Items.Refresh();
-                    LoadCategories();
-                    
-                    var dataService = new Services.DataService();
-                    dataService.SaveData(_appData);
-                    
-                    // 通知主窗口更新聊天界面的快捷短语分类
-                    if (Owner is MainWindow mainWindow)
-                    {
-                        mainWindow.RefreshQuickPhrasesInChat();
-                    }
                 }
-                else
+                
+                listBox.Items.Refresh();
+                LoadCategories();
+                
+                var dataService = new Services.DataService();
+                dataService.SaveData(_appData);
+                
+                // 通知主窗口更新聊天界面的快捷短语分类
+                if (Owner is MainWindow mainWindow)
                 {
-                    MessageBox.Show("请先选择要删除的分类！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    mainWindow.RefreshQuickPhrasesInChat();
                 }
+                
+                MessageBox.Show(
+                    $"已成功删除 {selectedCategories.Count} 个分类。",
+                    "删除成功",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
             };
             
             var closeButton = new Button

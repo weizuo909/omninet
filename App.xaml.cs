@@ -66,13 +66,18 @@ namespace AiCallPlatform
                 }
                 catch (Exception ex)
                 {
-                    // 如果欢迎界面加载失败，记录错误但继续显示主窗口
+                    // ⛔ 如果欢迎界面加载失败，记录错误并退出应用（不允许绕过启动验证）
                     System.Diagnostics.Debug.WriteLine($"✗ 欢迎界面加载失败: {ex.Message}\n{ex.StackTrace}");
-                    MessageBox.Show($"欢迎界面加载失败，将直接启动主界面。\n\n错误：{ex.Message}", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show($"启动页面加载失败，程序无法启动。\n\n错误详情：{ex.Message}\n\n请检查网络连接或联系技术支持。", 
+                        "启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    
+                    // ⛔ 退出应用，不允许绕过启动验证
+                    this.Shutdown();
+                    return;
                 }
             }
             
-            // ⭐ 显示主窗口（无论欢迎界面是否显示）
+            // ⭐ 显示主窗口（只有通过验证才能到达这里）
             System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
             mainWindow.Show();
             mainWindow.Activate(); // ✅ 激活窗口，确保它获得焦点

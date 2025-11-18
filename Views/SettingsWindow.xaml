@@ -700,6 +700,16 @@
                                                Cursor="Hand"
                                                ToolTip="显示/隐藏密钥"/>
                                     </Grid>
+                                    
+                                    <!-- ⭐ 官网配置密钥同步提示 -->
+                                    <TextBlock x:Name="TxtApiKeySyncHint"
+                                              Text="🔒 官网默认配置的密钥实时与启动验证密钥保持同步（只读，不可修改）"
+                                              FontSize="11"
+                                              Foreground="#FF4CAF50"
+                                              FontWeight="SemiBold"
+                                              Margin="0,-12,0,12"
+                                              TextWrapping="Wrap"
+                                              Visibility="Collapsed"/>
 
                                     <!-- 模型 -->
                                     <TextBlock Text="模型选择" 
