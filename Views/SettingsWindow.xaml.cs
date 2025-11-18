@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using AiCallPlatform.Models;
 using AiCallPlatform.Helpers;
+using AiCallPlatform.Services;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -47,19 +48,21 @@ namespace AiCallPlatform.Views
                 
                 _appData = appData;
                 
-                // ✅ 添加 ESC 键关闭功能
-                KeyDown += SettingsWindow_KeyDown;
-                
-                try
-                {
-                    _allModels = ModelLibrary.GetAllModels();
-                    LoadAllModels();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"加载模型库失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-                    _allModels = new List<ModelInfo>();
-                }
+            // ✅ 添加 ESC 键关闭功能
+            KeyDown += SettingsWindow_KeyDown;
+            
+            try
+            {
+                // ⭐⭐ 从ModelLibrary加载模型（支持自定义持久化）
+                _allModels = ModelLibrary.GetAllModels();
+                System.Diagnostics.Debug.WriteLine($"✅ 初始化时加载了 {_allModels.Count} 个模型");
+                LoadAllModels();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"加载模型库失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                _allModels = new List<ModelInfo>();
+            }
                 
                 try
                 {
@@ -141,6 +144,16 @@ namespace AiCallPlatform.Views
                 {
                     System.Diagnostics.Debug.WriteLine($"加载数据管理统计失败：{ex.Message}\n{ex.StackTrace}");
                 }
+                
+                try
+                {
+                    // ⭐ 恢复API配置列表宽度
+                    RestoreApiConfigListWidth();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"恢复API配置列表宽度失败：{ex.Message}\n{ex.StackTrace}");
+                }
             }
             catch (Exception ex)
             {
@@ -151,6 +164,52 @@ namespace AiCallPlatform.Views
                     MessageBoxImage.Error
                 );
                 throw;
+            }
+        }
+        
+        /// <summary>
+        /// 恢复API配置列表宽度
+        /// </summary>
+        private void RestoreApiConfigListWidth()
+        {
+            if (_appData?.UiLayout != null && _appData.UiLayout.ApiConfigListWidth > 0)
+            {
+                double savedWidth = _appData.UiLayout.ApiConfigListWidth;
+                
+                // 确保宽度在有效范围内（150-400）
+                if (savedWidth >= 150 && savedWidth <= 400)
+                {
+                    ApiConfigListColumn.Width = new GridLength(savedWidth);
+                    System.Diagnostics.Debug.WriteLine($"✅ 恢复API配置列表宽度：{savedWidth}px");
+                }
+            }
+        }
+        
+        /// <summary>
+        /// GridSplitter拖动完成事件 - 保存列表宽度
+        /// </summary>
+        private void ApiConfigSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            try
+            {
+                // 获取当前列表宽度
+                double currentWidth = ApiConfigListColumn.ActualWidth;
+                
+                // 保存到AppData
+                if (_appData?.UiLayout != null)
+                {
+                    _appData.UiLayout.ApiConfigListWidth = currentWidth;
+                    
+                    // 持久化保存
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ 保存API配置列表宽度：{currentWidth}px");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 保存API配置列表宽度失败：{ex.Message}");
             }
         }
         
@@ -218,6 +277,9 @@ namespace AiCallPlatform.Views
             var modelInfo = _allModels.FirstOrDefault(m => m.DisplayName == selectedText);
             if (modelInfo != null)
             {
+                // ⭐⭐ 智能联动：自动更新分类选择
+                SyncCategorySelection(modelInfo.Category);
+                
                 TxtInputPrice.Text = $"${modelInfo.InputPrice:F2}/M tokens";
                 TxtOutputPrice.Text = $"${modelInfo.OutputPrice:F2}/M tokens";
                 PricePanel.Visibility = Visibility.Visible;
@@ -225,6 +287,55 @@ namespace AiCallPlatform.Views
             else
             {
                 PricePanel.Visibility = Visibility.Collapsed;
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 智能联动：根据模型分类自动选择对应的分类下拉框
+        /// </summary>
+        private void SyncCategorySelection(string category)
+        {
+            if (CmbCategory == null || string.IsNullOrEmpty(category))
+                return;
+            
+            // 临时移除事件，避免触发CmbCategory_SelectionChanged
+            CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
+            
+            try
+            {
+                // 查找对应的分类项
+                foreach (ComboBoxItem item in CmbCategory.Items)
+                {
+                    var itemContent = item.Content.ToString();
+                    
+                    // 精确匹配分类
+                    if (itemContent == category)
+                    {
+                        CmbCategory.SelectedItem = item;
+                        System.Diagnostics.Debug.WriteLine($"✅ 智能联动：模型分类 [{category}] 已同步到分类下拉框");
+                        return;
+                    }
+                }
+                
+                // 如果不在已知分类中，选择"其他"
+                var knownCategories = new[] { "Claude", "GPT", "o1", "Gemini", "DeepSeek", "Grok" };
+                if (!knownCategories.Contains(category))
+                {
+                    foreach (ComboBoxItem item in CmbCategory.Items)
+                    {
+                        if (item.Content.ToString() == "其他")
+                        {
+                            CmbCategory.SelectedItem = item;
+                            System.Diagnostics.Debug.WriteLine($"✅ 智能联动：模型分类 [{category}] 归类到\"其他\"");
+                            return;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                // 重新添加事件
+                CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
             }
         }
 
@@ -236,6 +347,95 @@ namespace AiCallPlatform.Views
                 LoadConfigToForm(config);
                 ConfigPanel.IsEnabled = true;
             }
+        }
+        
+        /// <summary>
+        /// ⭐ 打开模型管理窗口
+        /// </summary>
+        private void BtnManageModels_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var modelManagementWindow = new ModelManagementWindow(_appData)
+                {
+                    Owner = this,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner
+                };
+                
+                if (modelManagementWindow.ShowDialog() == true)
+                {
+                    // ⭐⭐ 清除缓存，强制重新加载
+                    Models.ModelLibrary.ReloadModels();
+                    
+                    // 重新加载模型列表（从文件）
+                    _allModels = ModelConfigRepository.GetAllModels();
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ 重新加载了 {_allModels.Count} 个模型");
+                    
+                    // 刷新分类下拉框
+                    RefreshCategoryComboBox();
+                    
+                    // 刷新模型下拉框（当前选中的配置）
+                    if (_currentConfig != null)
+                    {
+                        CmbCategory_SelectionChanged(CmbCategory, null);
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine("✅ 模型配置已更新并全局同步");
+                    MessageBox.Show("模型配置已更新！\n\n所有API配置都将使用最新的模型列表。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 打开模型管理窗口失败: {ex.Message}");
+                MessageBox.Show($"打开模型管理窗口失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 刷新分类下拉框
+        /// </summary>
+        private void RefreshCategoryComboBox()
+        {
+            // 获取所有唯一的分类
+            var categories = _allModels.Select(m => m.Category).Distinct().OrderBy(c => c).ToList();
+            
+            // 保存当前选择
+            var currentSelection = (CmbCategory.SelectedItem as ComboBoxItem)?.Content.ToString();
+            
+            // 临时移除事件
+            CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
+            
+            // 清空并重新填充
+            CmbCategory.Items.Clear();
+            CmbCategory.Items.Add(new ComboBoxItem { Content = "全部", IsSelected = true });
+            
+            foreach (var category in categories)
+            {
+                CmbCategory.Items.Add(new ComboBoxItem { Content = category });
+            }
+            
+            // 恢复之前的选择
+            if (!string.IsNullOrEmpty(currentSelection))
+            {
+                foreach (ComboBoxItem item in CmbCategory.Items)
+                {
+                    if (item.Content.ToString() == currentSelection)
+                    {
+                        CmbCategory.SelectedItem = item;
+                        break;
+                    }
+                }
+            }
+            
+            // 如果没有恢复成功，选择"全部"
+            if (CmbCategory.SelectedItem == null)
+            {
+                CmbCategory.SelectedIndex = 0;
+            }
+            
+            // 重新添加事件
+            CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
         }
 
         private void LoadConfigToForm(ApiConfig config)

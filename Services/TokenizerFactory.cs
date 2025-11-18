@@ -22,15 +22,33 @@ namespace AiCallPlatform.Services
             if (_cachedTokenizers.ContainsKey(tokenizerType))
                 return _cachedTokenizers[tokenizerType];
 
-            ITokenizer tokenizer = tokenizerType.ToLower() switch
+            var lowerType = tokenizerType.ToLower();
+            ITokenizer tokenizer;
+            
+            if (lowerType == "anthropic-cl" || lowerType == "anthropic-cl-4")
             {
-                "openai-gpt" => new OpenAITokenizer(),
-                "anthropic-cl" or "anthropic-cl-4" => new AnthropicTokenizer(),
-                "gemini" => new GeminiTokenizer(),
-                "deepseek" => new DeepSeekTokenizer(),
-                "grok" => new GrokTokenizer(),
-                _ => new OpenAITokenizer() // 默认使用OpenAI tokenizer
-            };
+                tokenizer = new AnthropicTokenizer();
+            }
+            else if (lowerType == "openai-gpt")
+            {
+                tokenizer = new OpenAITokenizer();
+            }
+            else if (lowerType == "gemini")
+            {
+                tokenizer = new GeminiTokenizer();
+            }
+            else if (lowerType == "deepseek")
+            {
+                tokenizer = new DeepSeekTokenizer();
+            }
+            else if (lowerType == "grok")
+            {
+                tokenizer = new GrokTokenizer();
+            }
+            else
+            {
+                tokenizer = new OpenAITokenizer(); // 默认使用OpenAI tokenizer
+            }
 
             _cachedTokenizers[tokenizerType] = tokenizer;
             return tokenizer;

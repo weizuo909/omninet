@@ -446,9 +446,10 @@
                                 <TextBlock Text="API配置" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                             </StackPanel>
                         </TabItem.Header>
-                        <Grid Margin="20">
+                        <Grid x:Name="ApiConfigGrid" Margin="20">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="200"/>
+                <ColumnDefinition x:Name="ApiConfigListColumn" Width="200" MinWidth="150" MaxWidth="400"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -458,8 +459,7 @@
                    BorderBrush="{DynamicResource BorderBrush}" 
                    BorderThickness="1"
                    CornerRadius="6"
-                   Padding="10"
-                   Margin="0,0,10,0">
+                   Padding="10">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -562,6 +562,8 @@
                                 ItemsSource="{Binding}"
                                 BorderThickness="0"
                                 Background="Transparent"
+                                HorizontalContentAlignment="Stretch"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                 SelectionChanged="ConfigListBox_SelectionChanged"
                                 AllowDrop="True"
                                 PreviewMouseLeftButtonDown="ConfigListBox_PreviewMouseLeftButtonDown"
@@ -570,16 +572,26 @@
                                 Drop="ConfigListBox_Drop">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="0,4" Background="Transparent">
-                                        <TextBlock Text="{Binding Name}" 
+                                    <Grid Margin="0,4" Background="Transparent">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0"
+                                                  Text="{Binding Name}" 
                                                   FontWeight="SemiBold"
                                                   FontSize="14"
-                                                  Foreground="{DynamicResource TextBrush}"/>
-                                        <TextBlock Text="{Binding Provider}" 
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  TextWrapping="Wrap"
+                                                  HorizontalAlignment="Stretch"/>
+                                        <TextBlock Grid.Row="1"
+                                                  Text="{Binding Provider}" 
                                                   FontSize="12" 
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                  Margin="0,3,0,0"/>
-                                    </StackPanel>
+                                                  Margin="0,3,0,0"
+                                                  TextWrapping="Wrap"
+                                                  HorizontalAlignment="Stretch"/>
+                                    </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -605,8 +617,48 @@
                 </Grid>
             </Border>
 
+            <!-- 可拖动的分隔条 -->
+            <GridSplitter x:Name="ApiConfigSplitter"
+                         Grid.Column="1"
+                         Width="6"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Stretch"
+                         Background="Transparent"
+                         ShowsPreview="False"
+                         Cursor="SizeWE"
+                         DragCompleted="ApiConfigSplitter_DragCompleted">
+                <GridSplitter.Style>
+                    <Style TargetType="GridSplitter">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="GridSplitter">
+                                    <Border Background="Transparent" Width="6">
+                                        <Border Width="2"
+                                               Background="{DynamicResource BorderBrush}"
+                                               CornerRadius="1"
+                                               Opacity="0.3"
+                                               HorizontalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Opacity" Value="0.7"/>
+                                                            <Setter Property="Background" Value="#667eea"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </GridSplitter.Style>
+            </GridSplitter>
+
             <!-- 右侧配置详情 -->
-            <Border Grid.Column="1" 
+            <Border Grid.Column="2" 
                    Background="{DynamicResource ContentBackgroundBrush}" 
                    BorderBrush="{DynamicResource BorderBrush}" 
                    BorderThickness="1"
@@ -618,7 +670,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- 可滚动的配置区域 -->
-                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="20">
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="15">
                         <Grid x:Name="ConfigPanel" IsEnabled="False">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -626,33 +678,33 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="520" MinWidth="520"/>
-                                <ColumnDefinition Width="15"/>
+                                <ColumnDefinition Width="1.2*" MinWidth="420"/>
+                                <ColumnDefinition Width="12"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
                             <!-- 标题 -->
                             <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3"
                                       Text="配置详情" 
-                                      FontSize="15" 
+                                      FontSize="14" 
                                       FontWeight="SemiBold"
                                       Foreground="{DynamicResource TextBrush}"
                                       Opacity="0.8"
-                                      Margin="0,0,0,16"/>
+                                      Margin="0,0,0,12"/>
 
                             <!-- ========== 左上：核心配置 🔑 ========== -->
                             <Border Grid.Row="1" Grid.Column="0" Grid.RowSpan="2"
                                    Background="{DynamicResource ContentBackgroundBrush}"
                                    BorderBrush="#667eea"
                                    BorderThickness="2"
-                                   CornerRadius="12"
-                                   Padding="20"
+                                   CornerRadius="10"
+                                   Padding="16"
                                    Margin="0">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
-                                        <TextBlock Text="🔑" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="🔑" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="核心配置" 
-                                                  FontSize="16" 
+                                                  FontSize="15" 
                                                   FontWeight="SemiBold"
                                                   Foreground="{DynamicResource TextBrush}"
                                                   VerticalAlignment="Center"/>
@@ -661,10 +713,10 @@
                                     <!-- API密钥 -->
                                     <TextBlock Text="API 密钥" 
                                               FontWeight="SemiBold" 
-                                              FontSize="14"
+                                              FontSize="13"
                                               Foreground="{DynamicResource TextBrush}" 
-                                              Margin="0,0,0,8"/>
-                                    <Grid Margin="0,0,0,18">
+                                              Margin="0,0,0,6"/>
+                                    <Grid Margin="0,0,0,12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -672,16 +724,16 @@
                                         <PasswordBox x:Name="PwdApiKey" 
                                                     Grid.Column="0"
                                                     PasswordChar="●"
-                                                    Height="46"
-                                                    FontSize="14"
-                                                    Padding="12,0"
+                                                    Height="40"
+                                                    FontSize="13"
+                                                    Padding="10,0"
                                                     VerticalContentAlignment="Center"
                                                     PasswordChanged="ApiKey_Changed"/>
                                         <TextBox x:Name="TxtApiKey" 
                                                 Grid.Column="0"
-                                                Height="46"
-                                                FontSize="14"
-                                                Padding="12,0"
+                                                Height="40"
+                                                FontSize="13"
+                                                Padding="10,0"
                                                 VerticalContentAlignment="Center"
                                                 Visibility="Collapsed"
                                                 TextChanged="ApiKey_Changed"/>
@@ -689,10 +741,10 @@
                                                x:Name="BtnTogglePassword"
                                                Content="👁"
                                                Click="TogglePasswordVisibility_Click"
-                                               Width="46"
-                                               Height="46"
-                                               Margin="8,0,0,0"
-                                               FontSize="18"
+                                               Width="40"
+                                               Height="40"
+                                               Margin="6,0,0,0"
+                                               FontSize="16"
                                                Background="{DynamicResource InputBackgroundBrush}"
                                                BorderBrush="{DynamicResource ComboBoxBorderBrush}"
                                                Foreground="{DynamicResource TextBrush}"
@@ -711,19 +763,73 @@
                                               TextWrapping="Wrap"
                                               Visibility="Collapsed"/>
 
-                                    <!-- 模型 -->
-                                    <TextBlock Text="模型选择" 
-                                              FontWeight="SemiBold" 
-                                              FontSize="14"
-                                              Foreground="{DynamicResource TextBrush}" 
-                                              Margin="0,0,0,8"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <!-- 模型选择标题栏 -->
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <TextBlock Grid.Column="0"
+                                                  Text="模型选择" 
+                                                  FontWeight="SemiBold" 
+                                                  FontSize="13"
+                                                  Foreground="{DynamicResource TextBrush}" 
+                                                  VerticalAlignment="Center"/>
+                                        
+                                        <!-- ⭐ 自定义模型管理按钮 -->
+                                        <Button Grid.Column="1"
+                                               x:Name="BtnManageModels"
+                                               Click="BtnManageModels_Click"
+                                               Height="28"
+                                               Padding="10,0"
+                                               FontSize="11"
+                                               Background="{DynamicResource AccentBrush}"
+                                               Foreground="White"
+                                               BorderThickness="0"
+                                               Cursor="Hand"
+                                               ToolTip="自定义模型和分类">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="⚙" FontSize="14" Margin="0,0,6,0"/>
+                                                <TextBlock Text="模型管理"/>
+                                            </StackPanel>
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}"
+                                                                       BorderBrush="{TemplateBinding BorderBrush}"
+                                                                       BorderThickness="{TemplateBinding BorderThickness}"
+                                                                       CornerRadius="6"
+                                                                       Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter HorizontalAlignment="Center" 
+                                                                                    VerticalAlignment="Center"/>
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter Property="Background" Value="#FF5DB761"/>
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsPressed" Value="True">
+                                                                        <Setter Property="Background" Value="#FF45A049"/>
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                    
+                                    <!-- 模型选择下拉框 -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                         <ComboBox x:Name="CmbCategory"
-                                                 Width="110"
-                                                 Height="46"
-                                                 FontSize="14"
+                                                 Width="100"
+                                                 Height="40"
+                                                 FontSize="13"
                                                  MaxDropDownHeight="400"
-                                                 Margin="0,0,12,0"
+                                                 Margin="0,0,10,0"
                                                  SelectionChanged="CmbCategory_SelectionChanged">
                                             <ComboBoxItem Content="全部" IsSelected="True"/>
                                             <ComboBoxItem Content="Claude"/>
@@ -737,9 +843,9 @@
                                         
                                         <ComboBox x:Name="CmbModel" 
                                                  IsEditable="True"
-                                                 Height="46"
-                                                 Width="320"
-                                                 FontSize="14"
+                                                 Height="40"
+                                                 Width="260"
+                                                 FontSize="13"
                                                  MaxDropDownHeight="400"
                                                  SelectionChanged="CmbModel_SelectionChanged"/>
                                     </StackPanel>
@@ -749,9 +855,9 @@
                                            Background="{DynamicResource ListItemHoverBrush}"
                                            BorderBrush="#4CAF50"
                                            BorderThickness="1.5"
-                                           CornerRadius="6"
-                                           Padding="14,10"
-                                           Margin="0,0,0,14"
+                                           CornerRadius="5"
+                                           Padding="12,8"
+                                           Margin="0,0,0,10"
                                            Visibility="Collapsed">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -760,10 +866,10 @@
                                                 <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="💰 输入：" FontSize="13" FontWeight="SemiBold" Foreground="#4CAF50"/>
-                                            <TextBlock Grid.Column="1" x:Name="TxtInputPrice" Text="$0.00" FontSize="13" FontWeight="Bold" Foreground="#4CAF50"/>
-                                            <TextBlock Grid.Column="2" Text="输出：" FontSize="13" FontWeight="SemiBold" Foreground="#4CAF50" Margin="18,0,0,0"/>
-                                            <TextBlock Grid.Column="3" x:Name="TxtOutputPrice" Text="$0.00" FontSize="13" FontWeight="Bold" Foreground="#4CAF50"/>
+                                            <TextBlock Grid.Column="0" Text="💰 输入：" FontSize="12" FontWeight="SemiBold" Foreground="#4CAF50"/>
+                                            <TextBlock Grid.Column="1" x:Name="TxtInputPrice" Text="$0.00" FontSize="12" FontWeight="Bold" Foreground="#4CAF50"/>
+                                            <TextBlock Grid.Column="2" Text="输出：" FontSize="12" FontWeight="SemiBold" Foreground="#4CAF50" Margin="15,0,0,0"/>
+                                            <TextBlock Grid.Column="3" x:Name="TxtOutputPrice" Text="$0.00" FontSize="12" FontWeight="Bold" Foreground="#4CAF50"/>
                                         </Grid>
                                     </Border>
 
@@ -771,9 +877,9 @@
                                     <Button Content="🔧 测试此配置"
                                             Click="TestCurrentConfig_Click"
                                             Style="{StaticResource ModernButtonStyle}"
-                                            Padding="12,10"
-                                            FontSize="14"
-                                            Height="46"
+                                            Padding="10,8"
+                                            FontSize="13"
+                                            Height="40"
                                             HorizontalAlignment="Stretch"
                                             FontWeight="SemiBold"/>
                                 </StackPanel>
@@ -784,14 +890,14 @@
                                    Background="{DynamicResource ContentBackgroundBrush}"
                                    BorderBrush="#FF9800"
                                    BorderThickness="2"
-                                   CornerRadius="12"
-                                   Padding="20"
-                                   Margin="0,0,0,15">
+                                   CornerRadius="10"
+                                   Padding="16"
+                                   Margin="0,0,0,12">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
-                                        <TextBlock Text="📝" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="📝" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="基本信息" 
-                                                  FontSize="16" 
+                                                  FontSize="15" 
                                                   FontWeight="SemiBold"
                                                   Foreground="{DynamicResource TextBrush}"
                                                   VerticalAlignment="Center"/>
@@ -800,28 +906,28 @@
                                     <!-- 配置名称 -->
                                     <TextBlock Text="配置名称" 
                                               FontWeight="SemiBold" 
-                                              FontSize="14"
+                                              FontSize="13"
                                               Foreground="{DynamicResource TextBrush}" 
-                                              Margin="0,0,0,8"/>
+                                              Margin="0,0,0,6"/>
                                     <TextBox x:Name="TxtName" 
-                                            Height="46"
-                                            FontSize="14"
-                                            Padding="12,0"
+                                            Height="40"
+                                            FontSize="13"
+                                            Padding="10,0"
                                             VerticalContentAlignment="Center"
-                                            Margin="0,0,0,18"/>
+                                            Margin="0,0,0,12"/>
 
                                     <!-- 服务提供商 -->
                                     <TextBlock Text="服务提供商（可选）" 
                                               FontWeight="SemiBold" 
-                                              FontSize="14"
+                                              FontSize="13"
                                               Foreground="{DynamicResource TextBrush}" 
-                                              Margin="0,0,0,8"/>
+                                              Margin="0,0,0,6"/>
                                     <TextBox x:Name="TxtProvider" 
-                                            Height="46"
+                                            Height="40"
                                             VerticalContentAlignment="Center"
                                             BorderThickness="1"
-                                            Padding="12,0"
-                                            FontSize="14"
+                                            Padding="10,0"
+                                            FontSize="13"
                                             TextChanged="TxtProvider_TextChanged">
                                         <TextBox.Style>
                                             <Style TargetType="TextBox">
@@ -837,10 +943,10 @@
                                         </TextBox.Style>
                                     </TextBox>
                                     <TextBlock Text="例如：OpenAI、Claude、GPTSApi 等" 
-                                              FontSize="12" 
+                                              FontSize="11" 
                                               Foreground="{DynamicResource TextSecondaryBrush}" 
                                               Opacity="0.75"
-                                              Margin="0,6,0,0"/>
+                                              Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Border>
 
@@ -849,14 +955,14 @@
                                    Background="{DynamicResource ContentBackgroundBrush}"
                                    BorderBrush="#2196F3"
                                    BorderThickness="2"
-                                   CornerRadius="12"
-                                   Padding="20"
+                                   CornerRadius="10"
+                                   Padding="16"
                                    Margin="0">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
-                                        <TextBlock Text="🌐" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="🌐" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                         <TextBlock Text="连接设置" 
-                                                  FontSize="16" 
+                                                  FontSize="15" 
                                                   FontWeight="SemiBold"
                                                   Foreground="{DynamicResource TextBrush}"
                                                   VerticalAlignment="Center"/>
@@ -866,20 +972,20 @@
                                     <CheckBox x:Name="ChkUseDefaultUrl" 
                                              Content="使用官网默认配置（推荐）"
                                              IsChecked="True"
-                                             Margin="0,0,0,14"
-                                             FontSize="14"
+                                             Margin="0,0,0,10"
+                                             FontSize="13"
                                              Checked="ChkUseDefaultUrl_Changed"
                                              Unchecked="ChkUseDefaultUrl_Changed"/>
                                     
                                     <TextBlock Text="自定义 API 地址" 
                                               FontWeight="SemiBold" 
-                                              FontSize="14"
+                                              FontSize="13"
                                               Foreground="{DynamicResource TextBrush}" 
-                                              Margin="0,0,0,8"/>
+                                              Margin="0,0,0,6"/>
                                     <TextBox x:Name="TxtBaseUrl" 
-                                            Height="46"
-                                            FontSize="14"
-                                            Padding="12,0"
+                                            Height="40"
+                                            FontSize="13"
+                                            Padding="10,0"
                                             VerticalContentAlignment="Center"
                                             Visibility="Collapsed"
                                             ToolTip="例如：https://api.openai.com/v1"/>
@@ -894,7 +1000,7 @@
                             Background="{DynamicResource ContentBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="0,1,0,0"
-                            Padding="20,15">
+                            Padding="15,12">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -906,50 +1012,50 @@
                                 <!-- Temperature -->
                                 <TextBlock Text="Temperature:" 
                                           FontWeight="SemiBold" 
-                                          FontSize="14"
+                                          FontSize="13"
                                           Foreground="{DynamicResource TextBrush}" 
                                           VerticalAlignment="Center"
-                                          Margin="0,0,10,0"/>
+                                          Margin="0,0,8,0"/>
                                 <Slider x:Name="SliderTemperature" 
-                                       Width="130"
+                                       Width="110"
                                        Minimum="0" 
                                        Maximum="2" 
                                        Value="0.7"
                                        TickFrequency="0.1"
                                        VerticalAlignment="Center"
-                                       Margin="0,0,10,0"/>
+                                       Margin="0,0,8,0"/>
                                 <TextBlock Text="{Binding Value, ElementName=SliderTemperature, StringFormat='{}{0:F1}'}"
                                           Foreground="{DynamicResource TextBrush}"
-                                          FontSize="14"
+                                          FontSize="13"
                                           FontWeight="Bold"
-                                          Width="32"
+                                          Width="30"
                                           VerticalAlignment="Center"
-                                          Margin="0,0,24,0"/>
+                                          Margin="0,0,20,0"/>
                                 
                                 <!-- Max Tokens -->
                                 <TextBlock Text="MaxTokens:" 
                                           FontWeight="SemiBold" 
-                                          FontSize="14"
+                                          FontSize="13"
                                           Foreground="{DynamicResource TextBrush}" 
                                           VerticalAlignment="Center"
-                                          Margin="0,0,10,0"/>
+                                          Margin="0,0,8,0"/>
                                 <TextBox x:Name="TxtMaxTokens" 
                                         Text="0"
-                                        Width="90"
-                                        Height="38"
-                                        FontSize="14"
+                                        Width="80"
+                                        Height="34"
+                                        FontSize="13"
                                         VerticalContentAlignment="Center"
-                                        Padding="10,0"
-                                        Margin="0,0,24,0"/>
+                                        Padding="8,0"
+                                        Margin="0,0,20,0"/>
                                 
                                 <!-- 设为默认 -->
                                 <CheckBox x:Name="ChkIsDefault" 
-                                         FontSize="14"
+                                         FontSize="13"
                                          VerticalAlignment="Center"
                                          Foreground="{DynamicResource TextBrush}">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="⭐" FontSize="15" Margin="0,0,6,0"/>
-                                        <TextBlock Text="设为默认" FontSize="14"/>
+                                        <TextBlock Text="⭐" FontSize="14" Margin="0,0,5,0"/>
+                                        <TextBlock Text="设为默认" FontSize="13"/>
                                     </StackPanel>
                                 </CheckBox>
                             </StackPanel>
@@ -960,18 +1066,18 @@
                                        Content="💾 保存配置" 
                                        Click="SaveConfig_Click"
                                        Style="{StaticResource ModernButtonStyle}"
-                                       Width="140"
-                                       Height="46"
-                                       FontSize="14"
+                                       Width="120"
+                                       Height="40"
+                                       FontSize="13"
                                        FontWeight="SemiBold"
-                                       Margin="0,0,12,0"/>
+                                       Margin="0,0,10,0"/>
                                 <Button x:Name="BtnDeleteConfig"
                                        Content="🗑️ 删除配置" 
                                        Click="DeleteConfig_Click"
                                        Style="{StaticResource DangerButtonStyle}"
-                                       Width="140"
-                                       Height="46"
-                                       FontSize="14"
+                                       Width="120"
+                                       Height="40"
+                                       FontSize="13"
                                        FontWeight="SemiBold"/>
                             </StackPanel>
                         </Grid>

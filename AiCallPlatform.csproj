@@ -155,6 +155,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Views\ModelManagementWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -192,6 +196,15 @@
     <Compile Include="Services\PowerPointExportService.cs" />
     <Compile Include="Services\PdfExportService.cs" />
     <Compile Include="Services\LocalImageServer.cs" />
+    <Compile Include="Services\ModelConfigRepository.cs" />
+    <Compile Include="Services\CostCalculator.cs" />
+    <Compile Include="Services\ITokenizer.cs" />
+    <Compile Include="Services\TokenizerFactory.cs" />
+    <Compile Include="Services\Tokenizers\OpenAITokenizer.cs" />
+    <Compile Include="Services\Tokenizers\AnthropicTokenizer.cs" />
+    <Compile Include="Services\Tokenizers\GeminiTokenizer.cs" />
+    <Compile Include="Services\Tokenizers\DeepSeekTokenizer.cs" />
+    <Compile Include="Services\Tokenizers\GrokTokenizer.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="Views\InputDialog.xaml.cs">
       <DependentUpon>InputDialog.xaml</DependentUpon>
@@ -207,6 +220,9 @@
     </Compile>
     <Compile Include="Views\WelcomeScreen.xaml.cs">
       <DependentUpon>WelcomeScreen.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\ModelManagementWindow.xaml.cs">
+      <DependentUpon>ModelManagementWindow.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
   <ItemGroup>

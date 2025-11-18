@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -26,11 +27,109 @@ namespace AiCallPlatform.Models
     }
 
     /// <summary>
-    /// 模型库
+    /// 模型库 - 支持动态加载和保存
     /// </summary>
     public static class ModelLibrary
     {
+        private static List<ModelInfo> _cachedModels = null;
+        private static readonly string _modelFilePath = System.IO.Path.Combine(
+            System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location),
+            "AppData", "models.json"
+        );
+
+        /// <summary>
+        /// ⭐ 获取所有模型（支持自定义持久化）
+        /// </summary>
         public static List<ModelInfo> GetAllModels()
+        {
+            // 如果已缓存，直接返回
+            if (_cachedModels != null)
+            {
+                return new List<ModelInfo>(_cachedModels);
+            }
+
+            // 尝试从文件加载
+            _cachedModels = LoadFromFile();
+            
+            // 如果文件不存在或为空，使用默认列表
+            if (_cachedModels == null || _cachedModels.Count == 0)
+            {
+                _cachedModels = GetDefaultModels();
+                SaveToFile(_cachedModels); // 保存默认列表到文件
+            }
+
+            return new List<ModelInfo>(_cachedModels);
+        }
+
+        /// <summary>
+        /// ⭐ 保存模型列表（持久化到文件）
+        /// </summary>
+        public static void SaveModels(List<ModelInfo> models)
+        {
+            _cachedModels = new List<ModelInfo>(models);
+            SaveToFile(models);
+            System.Diagnostics.Debug.WriteLine($"✅ 已保存 {models.Count} 个模型到文件");
+        }
+
+        /// <summary>
+        /// ⭐ 从文件加载模型
+        /// </summary>
+        private static List<ModelInfo> LoadFromFile()
+        {
+            try
+            {
+                if (System.IO.File.Exists(_modelFilePath))
+                {
+                    var json = System.IO.File.ReadAllText(_modelFilePath);
+                    var models = Newtonsoft.Json.JsonConvert.DeserializeObject<List<ModelInfo>>(json);
+                    System.Diagnostics.Debug.WriteLine($"✅ 从文件加载了 {models?.Count ?? 0} 个模型");
+                    return models;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 加载模型文件失败: {ex.Message}");
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// ⭐ 保存模型到文件
+        /// </summary>
+        private static void SaveToFile(List<ModelInfo> models)
+        {
+            try
+            {
+                var directory = System.IO.Path.GetDirectoryName(_modelFilePath);
+                if (!System.IO.Directory.Exists(directory))
+                {
+                    System.IO.Directory.CreateDirectory(directory);
+                }
+
+                var json = Newtonsoft.Json.JsonConvert.SerializeObject(models, Newtonsoft.Json.Formatting.Indented);
+                System.IO.File.WriteAllText(_modelFilePath, json);
+                System.Diagnostics.Debug.WriteLine($"✅ 已保存模型到: {_modelFilePath}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 保存模型文件失败: {ex.Message}");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 重新加载模型（清除缓存）
+        /// </summary>
+        public static void ReloadModels()
+        {
+            _cachedModels = null;
+            System.Diagnostics.Debug.WriteLine("✅ 已清除模型缓存，下次获取将重新加载");
+        }
+
+        /// <summary>
+        /// 获取默认模型列表
+        /// </summary>
+        private static List<ModelInfo> GetDefaultModels()
         {
             return new List<ModelInfo>
             {

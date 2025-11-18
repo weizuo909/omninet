@@ -146,6 +146,11 @@ namespace AiCallPlatform.Models
         /// </summary>
         public int ThemeMode { get; set; }
         
+        /// <summary>
+        /// API配置窗口 - 左侧列表宽度
+        /// </summary>
+        public double ApiConfigListWidth { get; set; }
+        
         public UiLayoutSettings()
         {
             // 默认值（首次启动时使用）
@@ -158,6 +163,7 @@ namespace AiCallPlatform.Models
             ScreenDeviceName = "";  // 空表示使用主显示器
             LayoutTemplate = "自定义";  // 默认为自定义
             ThemeMode = 2;  // 默认跟随系统
+            ApiConfigListWidth = 200;  // 默认API配置列表宽度
         }
     }
 }

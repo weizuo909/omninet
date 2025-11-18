@@ -339,6 +339,23 @@ namespace AiCallPlatform.Services
         {
             return _allConfigs.Where(c => c.SupportsImage).ToList();
         }
+        
+        /// <summary>
+        /// ⭐ 获取所有模型（用于UI显示）- 从ModelLibrary获取
+        /// </summary>
+        public static List<ModelInfo> GetAllModels()
+        {
+            return ModelLibrary.GetAllModels();
+        }
+        
+        /// <summary>
+        /// ⭐ 保存模型列表（持久化到文件）
+        /// </summary>
+        public static void SaveModels(List<ModelInfo> models)
+        {
+            ModelLibrary.SaveModels(models);
+            System.Diagnostics.Debug.WriteLine($"✅ 已保存 {models.Count} 个模型（通过ModelLibrary持久化）");
+        }
     }
 }
 
