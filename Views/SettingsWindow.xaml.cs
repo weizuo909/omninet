@@ -51,6 +51,10 @@ namespace AiCallPlatform.Views
             // ✅ 添加 ESC 键关闭功能
             KeyDown += SettingsWindow_KeyDown;
             
+            // ⭐ 订阅模型库更新事件
+            ModelManagementWindow.ModelLibraryUpdated += OnModelLibraryUpdated;
+            Closed += (s, e) => ModelManagementWindow.ModelLibraryUpdated -= OnModelLibraryUpdated;
+            
             try
             {
                 // ⭐⭐ 从ModelLibrary加载模型（支持自定义持久化）
@@ -154,6 +158,16 @@ namespace AiCallPlatform.Views
                 {
                     System.Diagnostics.Debug.WriteLine($"恢复API配置列表宽度失败：{ex.Message}\n{ex.StackTrace}");
                 }
+                
+                try
+                {
+                    // ⭐ 更新模型库统计信息
+                    UpdateModelLibraryStats();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"更新模型库统计失败：{ex.Message}\n{ex.StackTrace}");
+                }
             }
             catch (Exception ex)
             {
@@ -164,6 +178,74 @@ namespace AiCallPlatform.Views
                     MessageBoxImage.Error
                 );
                 throw;
+            }
+        }
+        
+        /// <summary>
+        /// 更新模型库统计信息
+        /// </summary>
+        private void UpdateModelLibraryStats()
+        {
+            try
+            {
+                var allModels = ModelLibrary.GetAllModels();
+                var categories = allModels.Select(m => m.Category).Distinct().ToList();
+                
+                TxtTotalModels.Text = allModels.Count.ToString();
+                TxtTotalCategories.Text = categories.Count.ToString();
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 模型库统计：{allModels.Count} 个模型，{categories.Count} 个分类");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 更新模型库统计失败：{ex.Message}");
+                TxtTotalModels.Text = "0";
+                TxtTotalCategories.Text = "0";
+            }
+        }
+        
+        /// <summary>
+        /// 打开模型管理器按钮点击事件
+        /// </summary>
+        private void BtnOpenModelManager_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var modelManagementWindow = new ModelManagementWindow(_appData) 
+                { 
+                    Owner = this, 
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner 
+                };
+                
+                if (modelManagementWindow.ShowDialog() == true)
+                {
+                    // ⭐⭐ 清除缓存，强制重新加载
+                    Models.ModelLibrary.ReloadModels();
+                    
+                    // 重新加载模型列表（从文件）
+                    _allModels = Services.ModelConfigRepository.GetAllModels();
+                    System.Diagnostics.Debug.WriteLine($"✅ 重新加载了 {_allModels.Count} 个模型");
+                    
+                    // 刷新分类下拉框
+                    RefreshCategoryComboBox();
+                    
+                    // 刷新模型下拉框（当前选中的配置）
+                    if (_currentConfig != null)
+                    {
+                        CmbCategory_SelectionChanged(CmbCategory, null);
+                    }
+                    
+                    // ⭐ 更新模型库统计信息
+                    UpdateModelLibraryStats();
+                    
+                    System.Diagnostics.Debug.WriteLine("✅ 模型配置已更新并全局同步");
+                    MessageBox.Show("模型配置已更新！\n\n所有API配置都将使用最新的模型列表。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 打开模型管理器失败：{ex.Message}\n{ex.StackTrace}");
+                MessageBox.Show($"打开模型管理器失败：\n\n{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         
@@ -229,9 +311,65 @@ namespace AiCallPlatform.Views
         private void LoadAllModels()
         {
             CmbModel.Items.Clear();
-            foreach (var model in _allModels)
+            CmbModel.DisplayMemberPath = "DisplayName";
+            CmbModel.SelectedValuePath = "Name";
+            
+            // ⭐ 按分类和SortOrder排序（保持模型库的顺序）
+            var sortedModels = _allModels
+                .OrderBy(m => m.Category)
+                .ThenBy(m => m.SortOrder)
+                .ToList();
+            
+            foreach (var model in sortedModels)
             {
-                CmbModel.Items.Add(model.DisplayName);
+                CmbModel.Items.Add(model);
+            }
+            
+            System.Diagnostics.Debug.WriteLine($"✅ 已加载 {sortedModels.Count} 个模型到下拉框（按分类和SortOrder排序）");
+        }
+
+        /// <summary>
+        /// 模型库更新事件处理 - 实时刷新模型下拉框
+        /// </summary>
+        private void OnModelLibraryUpdated()
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("⚡ 检测到模型库更新，开始刷新模型列表...");
+                
+                // 保存当前选中的模型ID
+                string currentSelectedModelId = _currentConfig?.Model;
+                
+                // 重新加载模型列表
+                _allModels = ModelLibrary.GetAllModels();
+                System.Diagnostics.Debug.WriteLine($"✅ 重新加载了 {_allModels.Count} 个模型");
+                
+                // 刷新下拉框
+                LoadAllModels();
+                
+                // 如果当前有配置在编辑，尝试恢复选中的模型
+                if (!string.IsNullOrEmpty(currentSelectedModelId))
+                {
+                    var modelInfo = _allModels.FirstOrDefault(m => m.Name == currentSelectedModelId);
+                    if (modelInfo != null)
+                    {
+                        CmbModel.SelectedItem = modelInfo;
+                        System.Diagnostics.Debug.WriteLine($"✅ 已恢复选中模型: {modelInfo.DisplayName} (ID: {modelInfo.Name})");
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ 模型 {currentSelectedModelId} 已被删除或不存在");
+                    }
+                }
+                
+                // 更新模型库统计信息
+                UpdateModelLibraryStats();
+                
+                System.Diagnostics.Debug.WriteLine("✅ 模型列表刷新完成");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 刷新模型列表失败: {ex.Message}");
             }
         }
 
@@ -244,21 +382,29 @@ namespace AiCallPlatform.Views
             {
                 var category = item.Content.ToString();
                 CmbModel.Items.Clear();
+                CmbModel.DisplayMemberPath = "DisplayName";
+                CmbModel.SelectedValuePath = "Name";
 
+                // ⭐ 筛选并按SortOrder排序
                 var filteredModels = category == "全部" 
-                    ? _allModels 
+                    ? _allModels.OrderBy(m => m.Category).ThenBy(m => m.SortOrder).ToList()
                     : _allModels.Where(m => m.Category == category ||
-                                           (category == "其他" && !new[] { "Claude", "GPT", "o1", "Gemini", "DeepSeek", "Grok" }.Contains(m.Category))).ToList();
+                                           (category == "其他" && !new[] { "Claude", "GPT", "o1", "Gemini", "DeepSeek", "Grok" }.Contains(m.Category)))
+                                .OrderBy(m => m.SortOrder)
+                                .ToList();
 
                 foreach (var model in filteredModels)
                 {
-                    CmbModel.Items.Add(model.DisplayName);
+                    CmbModel.Items.Add(model);
                 }
 
-                if (CmbModel.Items.Count > 0 && string.IsNullOrEmpty(CmbModel.Text))
+                // 只在没有选中项时才自动选择第一项
+                if (CmbModel.Items.Count > 0 && CmbModel.SelectedItem == null)
                 {
                     CmbModel.SelectedIndex = 0;
                 }
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 分类切换到 [{category}]，显示 {filteredModels.Count} 个模型（按SortOrder排序）");
             }
         }
 
@@ -267,27 +413,27 @@ namespace AiCallPlatform.Views
             if (_allModels == null || _allModels.Count == 0)
                 return;
 
-            var selectedText = CmbModel.Text;
-            if (string.IsNullOrEmpty(selectedText))
+            // ⭐ 从选中项获取ModelInfo对象
+            var modelInfo = CmbModel.SelectedItem as ModelInfo;
+            if (modelInfo == null)
             {
                 PricePanel.Visibility = Visibility.Collapsed;
                 return;
             }
 
-            var modelInfo = _allModels.FirstOrDefault(m => m.DisplayName == selectedText);
-            if (modelInfo != null)
+            // ⭐⭐ 智能联动：自动更新分类选择（只在分类不匹配时才更新，避免循环触发）
+            var currentCategory = (CmbCategory.SelectedItem as ComboBoxItem)?.Content.ToString();
+            if (currentCategory != modelInfo.Category && currentCategory != "全部")
             {
-                // ⭐⭐ 智能联动：自动更新分类选择
                 SyncCategorySelection(modelInfo.Category);
-                
-                TxtInputPrice.Text = $"${modelInfo.InputPrice:F2}/M tokens";
-                TxtOutputPrice.Text = $"${modelInfo.OutputPrice:F2}/M tokens";
-                PricePanel.Visibility = Visibility.Visible;
             }
-            else
-            {
-                PricePanel.Visibility = Visibility.Collapsed;
-            }
+            
+            // 显示价格信息
+            TxtInputPrice.Text = $"${modelInfo.InputPrice:F2}/M tokens";
+            TxtOutputPrice.Text = $"${modelInfo.OutputPrice:F2}/M tokens";
+            PricePanel.Visibility = Visibility.Visible;
+            
+            System.Diagnostics.Debug.WriteLine($"✅ 选择模型: {modelInfo.DisplayName} (ID: {modelInfo.Name}, 分类: {modelInfo.Category})");
         }
         
         /// <summary>
@@ -298,7 +444,7 @@ namespace AiCallPlatform.Views
             if (CmbCategory == null || string.IsNullOrEmpty(category))
                 return;
             
-            // 临时移除事件，避免触发CmbCategory_SelectionChanged
+            // 临时移除事件，避免重复触发
             CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
             
             try
@@ -313,6 +459,10 @@ namespace AiCallPlatform.Views
                     {
                         CmbCategory.SelectedItem = item;
                         System.Diagnostics.Debug.WriteLine($"✅ 智能联动：模型分类 [{category}] 已同步到分类下拉框");
+                        
+                        // ⭐⭐ 手动触发过滤逻辑，确保模型列表只显示该分类的模型
+                        CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
+                        CmbCategory_SelectionChanged(CmbCategory, null);
                         return;
                     }
                 }
@@ -327,6 +477,10 @@ namespace AiCallPlatform.Views
                         {
                             CmbCategory.SelectedItem = item;
                             System.Diagnostics.Debug.WriteLine($"✅ 智能联动：模型分类 [{category}] 归类到\"其他\"");
+                            
+                            // ⭐⭐ 手动触发过滤逻辑
+                            CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
+                            CmbCategory_SelectionChanged(CmbCategory, null);
                             return;
                         }
                     }
@@ -334,7 +488,8 @@ namespace AiCallPlatform.Views
             }
             finally
             {
-                // 重新添加事件
+                // 确保事件已重新添加
+                CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
                 CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
             }
         }
@@ -380,6 +535,9 @@ namespace AiCallPlatform.Views
                     {
                         CmbCategory_SelectionChanged(CmbCategory, null);
                     }
+                    
+                    // ⭐ 更新模型库统计信息
+                    UpdateModelLibraryStats();
                     
                     System.Diagnostics.Debug.WriteLine("✅ 模型配置已更新并全局同步");
                     MessageBox.Show("模型配置已更新！\n\n所有API配置都将使用最新的模型列表。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -535,18 +693,29 @@ namespace AiCallPlatform.Views
             ChkUseDefaultUrl.Checked += ChkUseDefaultUrl_Changed;
             ChkUseDefaultUrl.Unchecked += ChkUseDefaultUrl_Changed;
             
+            // ⭐ 从模型ID加载模型信息并设置选中项
             var modelInfo = _allModels?.FirstOrDefault(m => m.Name == config.Model);
-            CmbModel.Text = modelInfo != null ? modelInfo.DisplayName : config.Model;
-            
             if (modelInfo != null)
             {
+                // ⭐⭐ 先根据模型的分类设置分类下拉框，触发过滤
+                SyncCategorySelection(modelInfo.Category);
+                
+                // ⭐⭐ 然后设置选中项为模型对象（此时CmbModel已经过滤为该分类的模型）
+                CmbModel.SelectedItem = modelInfo;
+                
+                // 显示价格信息
                 TxtInputPrice.Text = $"${modelInfo.InputPrice:F2}/M tokens";
                 TxtOutputPrice.Text = $"${modelInfo.OutputPrice:F2}/M tokens";
                 PricePanel.Visibility = Visibility.Visible;
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 加载配置 [{config.Name}] 的模型: {modelInfo.DisplayName} (ID: {config.Model}, 分类: {modelInfo.Category})");
             }
             else
             {
+                // 如果模型不存在，清除选择并隐藏价格面板
+                CmbModel.SelectedItem = null;
                 PricePanel.Visibility = Visibility.Collapsed;
+                System.Diagnostics.Debug.WriteLine($"⚠️ 模型 ID [{config.Model}] 在模型库中不存在");
             }
             
             SliderTemperature.Value = config.Temperature;
@@ -587,9 +756,19 @@ namespace AiCallPlatform.Views
                 config.ApiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
             }
             
-            var displayText = CmbModel.Text;
-            var modelInfo = _allModels?.FirstOrDefault(m => m.DisplayName == displayText);
-            config.Model = modelInfo != null ? modelInfo.Name : displayText;
+            // ⭐ 从选中的模型对象获取模型ID（Name字段）
+            var selectedModel = CmbModel.SelectedItem as ModelInfo;
+            if (selectedModel != null)
+            {
+                config.Model = selectedModel.Name;  // 保存模型ID
+                System.Diagnostics.Debug.WriteLine($"✅ 保存配置 [{config.Name}] 的模型ID: {config.Model} (显示名: {selectedModel.DisplayName})");
+            }
+            else
+            {
+                // 如果没有选中，使用空字符串（不应该发生，因为已验证）
+                config.Model = "";
+                System.Diagnostics.Debug.WriteLine($"⚠️ 保存配置时未选择模型");
+            }
             
             config.Temperature = SliderTemperature.Value;
             config.MaxTokens = int.TryParse(TxtMaxTokens.Text, out int maxTokens) ? maxTokens : 0;  // ⭐ 默认不限制（0 表示无限制）
@@ -632,9 +811,10 @@ namespace AiCallPlatform.Views
             if (_currentConfig == null)
                 return;
 
+            // ⭐ 验证必填字段（模型必须选择）
             if (string.IsNullOrWhiteSpace(TxtName.Text) ||
                 string.IsNullOrWhiteSpace((_isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password)) ||
-                string.IsNullOrWhiteSpace(CmbModel.Text))
+                CmbModel.SelectedItem == null)
             {
                 MessageBox.Show("请填写所有必填字段！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -693,8 +873,9 @@ namespace AiCallPlatform.Views
                 ? "https://api.gptsapi.net/v1" 
                 : TxtBaseUrl.Text;
             
+            // ⭐ 验证必填字段（模型必须选择）
             if (string.IsNullOrWhiteSpace(apiKey) ||
-                string.IsNullOrWhiteSpace(CmbModel.Text))
+                CmbModel.SelectedItem == null)
             {
                 MessageBox.Show("请先填写 API Key 和模型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -715,10 +896,17 @@ namespace AiCallPlatform.Views
 
             try
             {
-                // ⭐ baseUrl已在前面定义，这里不需要重复定义
-                var displayText = CmbModel.Text.Trim();
-                var modelInfo = _allModels?.FirstOrDefault(m => m.DisplayName == displayText);
-                var model = modelInfo != null ? modelInfo.Name : displayText;
+                // ⭐ 从选中项获取模型ID
+                var selectedModel = CmbModel.SelectedItem as ModelInfo;
+                var model = selectedModel?.Name ?? "";
+                
+                if (string.IsNullOrEmpty(model))
+                {
+                    MessageBox.Show("请先选择模型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    button.Content = originalContent;
+                    button.IsEnabled = true;
+                    return;
+                }
 
                 using (var httpClient = new HttpClient())
                 {

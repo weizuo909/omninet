@@ -14,6 +14,7 @@ namespace AiCallPlatform.Models
         public decimal InputPrice { get; set; }  // 输入价格（每百万tokens）
         public decimal OutputPrice { get; set; } // 输出价格（每百万tokens）
         public string Category { get; set; }     // 分类：Claude, GPT, o1, Gemini等
+        public int SortOrder { get; set; }       // ⭐ 排序顺序（同一分类内）
 
         public string GetPriceDisplay()
         {

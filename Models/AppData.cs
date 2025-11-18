@@ -151,6 +151,11 @@ namespace AiCallPlatform.Models
         /// </summary>
         public double ApiConfigListWidth { get; set; }
         
+        /// <summary>
+        /// 模型管理窗口 - 分类列表宽度
+        /// </summary>
+        public double ModelManagementCategoryListWidth { get; set; }
+        
         public UiLayoutSettings()
         {
             // 默认值（首次启动时使用）
@@ -164,6 +169,7 @@ namespace AiCallPlatform.Models
             LayoutTemplate = "自定义";  // 默认为自定义
             ThemeMode = 2;  // 默认跟随系统
             ApiConfigListWidth = 200;  // 默认API配置列表宽度
+            ModelManagementCategoryListWidth = 200;  // 默认模型管理分类列表宽度
         }
     }
 }
