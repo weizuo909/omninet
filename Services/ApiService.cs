@@ -350,9 +350,14 @@ namespace AiCallPlatform.Services
             {
                 { "model", config.Model },
                 { "messages", messagesArray },
-                { "temperature", config.Temperature },
                 { "stream", true }
             };
+
+            // ⭐ 只有在启用时才发送 Temperature 参数（某些模型如 GPT-5.1 不支持自定义 temperature）
+            if (config.SendTemperature)
+            {
+                requestDict["temperature"] = config.Temperature;
+            }
 
             // ⭐ MaxTokens 处理：0 表示不限制，传一个超大值；否则用用户设置的值
             if (config.MaxTokens > 0)

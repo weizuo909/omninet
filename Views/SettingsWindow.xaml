@@ -832,14 +832,7 @@
                                                  MaxDropDownHeight="400"
                                                  Margin="0,0,10,0"
                                                  SelectionChanged="CmbCategory_SelectionChanged">
-                                            <ComboBoxItem Content="全部" IsSelected="True"/>
-                                            <ComboBoxItem Content="Claude"/>
-                                            <ComboBoxItem Content="GPT"/>
-                                            <ComboBoxItem Content="o1"/>
-                                            <ComboBoxItem Content="Gemini"/>
-                                            <ComboBoxItem Content="DeepSeek"/>
-                                            <ComboBoxItem Content="Grok"/>
-                                            <ComboBoxItem Content="其他"/>
+                                            <!-- ⭐ 分类项将从代码动态加载，与模型库管理完全同步 -->
                                         </ComboBox>
                                         
                                         <ComboBox x:Name="CmbModel" 
@@ -1124,6 +1117,11 @@
                             <!-- 左侧：高级参数快捷设置 -->
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                 <!-- Temperature -->
+                                <CheckBox x:Name="ChkSendTemperature"
+                                         IsChecked="True"
+                                         VerticalAlignment="Center"
+                                         Margin="0,0,6,0"
+                                         ToolTip="某些模型（如 GPT-5.1）不支持自定义 temperature，取消勾选可避免错误"/>
                                 <TextBlock Text="Temperature:" 
                                           FontWeight="SemiBold" 
                                           FontSize="13"
@@ -1137,14 +1135,25 @@
                                        Value="0.7"
                                        TickFrequency="0.1"
                                        VerticalAlignment="Center"
-                                       Margin="0,0,8,0"/>
+                                       Margin="0,0,8,0"
+                                       IsEnabled="{Binding IsChecked, ElementName=ChkSendTemperature}"/>
                                 <TextBlock Text="{Binding Value, ElementName=SliderTemperature, StringFormat='{}{0:F1}'}"
                                           Foreground="{DynamicResource TextBrush}"
                                           FontSize="13"
                                           FontWeight="Bold"
                                           Width="30"
                                           VerticalAlignment="Center"
-                                          Margin="0,0,20,0"/>
+                                          Margin="0,0,20,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ChkSendTemperature}" Value="False">
+                                                    <Setter Property="Opacity" Value="0.3"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 
                                 <!-- Max Tokens -->
                                 <TextBlock Text="MaxTokens:" 

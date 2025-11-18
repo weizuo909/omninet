@@ -29,6 +29,7 @@ namespace AiCallPlatform.Views
         private List<ModelInfo> _allModels;
         private bool _isPasswordVisible = false;
         private bool _isApiKeyAutoFilled = false; // ⭐ 标记API密钥是否是自动填充的
+        private bool _isSyncingCategory = false; // ⭐ 防止分类同步时的递归调用
         
         // ⭐ 拖放相关
         private Point _dragStartPoint;
@@ -60,6 +61,11 @@ namespace AiCallPlatform.Views
                 // ⭐⭐ 从ModelLibrary加载模型（支持自定义持久化）
                 _allModels = ModelLibrary.GetAllModels();
                 System.Diagnostics.Debug.WriteLine($"✅ 初始化时加载了 {_allModels.Count} 个模型");
+                
+                // ⭐ 加载分类下拉框（与模型库管理完全同步）
+                LoadCategoryComboBox();
+                
+                // 加载模型下拉框
                 LoadAllModels();
             }
             catch (Exception ex)
@@ -237,8 +243,8 @@ namespace AiCallPlatform.Views
                     _allModels = Services.ModelConfigRepository.GetAllModels();
                     System.Diagnostics.Debug.WriteLine($"✅ 重新加载了 {_allModels.Count} 个模型");
                     
-                    // 刷新分类下拉框
-                    RefreshCategoryComboBox();
+                    // ⭐ 刷新分类下拉框（与模型库管理完全同步）
+                    LoadCategoryComboBox();
                     
                     // 刷新模型下拉框（当前选中的配置）
                     if (_currentConfig != null)
@@ -319,6 +325,69 @@ namespace AiCallPlatform.Views
 
         #region API配置管理
 
+        /// <summary>
+        /// ⭐ 动态加载分类下拉框（与模型库管理完全同步）
+        /// </summary>
+        private void LoadCategoryComboBox()
+        {
+            if (CmbCategory == null || _allModels == null)
+                return;
+
+            // 临时移除事件
+            CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
+
+            try
+            {
+                // 保存当前选中的分类
+                var currentCategory = (CmbCategory.SelectedItem as ComboBoxItem)?.Content.ToString();
+
+                // 清空并重新加载
+                CmbCategory.Items.Clear();
+
+                // 添加"全部"选项
+                CmbCategory.Items.Add(new ComboBoxItem { Content = "全部" });
+
+                // ⭐ 从实际模型中提取所有分类（与模型库管理逻辑一致）
+                var categories = _allModels
+                    .Select(m => m.Category)
+                    .Distinct()
+                    .OrderBy(c => c)
+                    .ToList();
+
+                // 添加分类项
+                foreach (var category in categories)
+                {
+                    CmbCategory.Items.Add(new ComboBoxItem { Content = category });
+                }
+
+                // 恢复选中项，如果之前有选中的话
+                if (!string.IsNullOrEmpty(currentCategory))
+                {
+                    foreach (ComboBoxItem item in CmbCategory.Items)
+                    {
+                        if (item.Content.ToString() == currentCategory)
+                        {
+                            CmbCategory.SelectedItem = item;
+                            break;
+                        }
+                    }
+                }
+
+                // 如果没有选中项，默认选择"全部"
+                if (CmbCategory.SelectedItem == null && CmbCategory.Items.Count > 0)
+                {
+                    CmbCategory.SelectedIndex = 0;
+                }
+
+                System.Diagnostics.Debug.WriteLine($"✅ 已动态加载 {categories.Count} 个分类（与模型库同步）");
+            }
+            finally
+            {
+                // 重新添加事件
+                CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
+            }
+        }
+
         private void LoadAllModels()
         {
             CmbModel.Items.Clear();
@@ -355,8 +424,8 @@ namespace AiCallPlatform.Views
                 _allModels = ModelLibrary.GetAllModels();
                 System.Diagnostics.Debug.WriteLine($"✅ 重新加载了 {_allModels.Count} 个模型");
                 
-                // ⭐ 刷新分类下拉框（必须先刷新分类，再刷新模型）
-                RefreshCategoryComboBox();
+                // ⭐ 刷新分类下拉框（必须先刷新分类，再刷新模型，与模型库管理完全同步）
+                LoadCategoryComboBox();
                 
                 // 刷新模型下拉框
                 LoadAllModels();
@@ -389,6 +458,13 @@ namespace AiCallPlatform.Views
 
         private void CmbCategory_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // ⭐ 防止递归调用
+            if (_isSyncingCategory)
+            {
+                System.Diagnostics.Debug.WriteLine("⚠️ 正在同步分类中，跳过事件处理");
+                return;
+            }
+
             if (_allModels == null || _allModels.Count == 0)
                 return;
 
@@ -399,11 +475,10 @@ namespace AiCallPlatform.Views
                 CmbModel.DisplayMemberPath = "DisplayName";
                 CmbModel.SelectedValuePath = "Name";
 
-                // ⭐ 筛选并按SortOrder排序
+                // ⭐ 筛选并按SortOrder排序（完全动态，无硬编码）
                 var filteredModels = category == "全部" 
                     ? _allModels.OrderBy(m => m.Category).ThenBy(m => m.SortOrder).ToList()
-                    : _allModels.Where(m => m.Category == category ||
-                                           (category == "其他" && !new[] { "Claude", "GPT", "o1", "Gemini", "DeepSeek", "Grok" }.Contains(m.Category)))
+                    : _allModels.Where(m => m.Category == category)
                                 .OrderBy(m => m.SortOrder)
                                 .ToList();
 
@@ -458,6 +533,9 @@ namespace AiCallPlatform.Views
             if (CmbCategory == null || string.IsNullOrEmpty(category))
                 return;
             
+            // ⭐ 设置同步标志，防止递归
+            _isSyncingCategory = true;
+            
             // 临时移除事件，避免重复触发
             CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
             
@@ -475,36 +553,30 @@ namespace AiCallPlatform.Views
                         System.Diagnostics.Debug.WriteLine($"✅ 智能联动：模型分类 [{category}] 已同步到分类下拉框");
                         
                         // ⭐⭐ 手动触发过滤逻辑，确保模型列表只显示该分类的模型
-                        CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
+                        // ⚠️ 不要在这里重新添加事件！finally 块会统一处理
                         CmbCategory_SelectionChanged(CmbCategory, null);
                         return;
                     }
                 }
                 
-                // 如果不在已知分类中，选择"其他"
-                var knownCategories = new[] { "Claude", "GPT", "o1", "Gemini", "DeepSeek", "Grok" };
-                if (!knownCategories.Contains(category))
+                // ⭐ 如果不在分类列表中，选择"全部"（因为分类已动态同步，理论上不会到这里）
+                if (CmbCategory.Items.Count > 0)
                 {
-                    foreach (ComboBoxItem item in CmbCategory.Items)
-                    {
-                        if (item.Content.ToString() == "其他")
-                        {
-                            CmbCategory.SelectedItem = item;
-                            System.Diagnostics.Debug.WriteLine($"✅ 智能联动：模型分类 [{category}] 归类到\"其他\"");
-                            
-                            // ⭐⭐ 手动触发过滤逻辑
-                            CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
-                            CmbCategory_SelectionChanged(CmbCategory, null);
-                            return;
-                        }
-                    }
+                    CmbCategory.SelectedIndex = 0; // 选择"全部"
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 模型分类 [{category}] 不在分类列表中，默认选择\"全部\"");
+                    
+                    // ⭐⭐ 手动触发过滤逻辑
+                    // ⚠️ 不要在这里重新添加事件！finally 块会统一处理
+                    CmbCategory_SelectionChanged(CmbCategory, null);
                 }
             }
             finally
             {
-                // 确保事件已重新添加
-                CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
+                // 确保事件已重新添加（只添加一次）
                 CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
+                
+                // ⭐ 清除同步标志
+                _isSyncingCategory = false;
             }
         }
 
@@ -541,8 +613,8 @@ namespace AiCallPlatform.Views
                     
                     System.Diagnostics.Debug.WriteLine($"✅ 重新加载了 {_allModels.Count} 个模型");
                     
-                    // 刷新分类下拉框
-                    RefreshCategoryComboBox();
+                    // ⭐ 刷新分类下拉框（与模型库管理完全同步）
+                    LoadCategoryComboBox();
                     
                     // 刷新模型下拉框（当前选中的配置）
                     if (_currentConfig != null)
@@ -564,51 +636,6 @@ namespace AiCallPlatform.Views
             }
         }
         
-        /// <summary>
-        /// ⭐ 刷新分类下拉框
-        /// </summary>
-        private void RefreshCategoryComboBox()
-        {
-            // 获取所有唯一的分类
-            var categories = _allModels.Select(m => m.Category).Distinct().OrderBy(c => c).ToList();
-            
-            // 保存当前选择
-            var currentSelection = (CmbCategory.SelectedItem as ComboBoxItem)?.Content.ToString();
-            
-            // 临时移除事件
-            CmbCategory.SelectionChanged -= CmbCategory_SelectionChanged;
-            
-            // 清空并重新填充
-            CmbCategory.Items.Clear();
-            CmbCategory.Items.Add(new ComboBoxItem { Content = "全部", IsSelected = true });
-            
-            foreach (var category in categories)
-            {
-                CmbCategory.Items.Add(new ComboBoxItem { Content = category });
-            }
-            
-            // 恢复之前的选择
-            if (!string.IsNullOrEmpty(currentSelection))
-            {
-                foreach (ComboBoxItem item in CmbCategory.Items)
-                {
-                    if (item.Content.ToString() == currentSelection)
-                    {
-                        CmbCategory.SelectedItem = item;
-                        break;
-                    }
-                }
-            }
-            
-            // 如果没有恢复成功，选择"全部"
-            if (CmbCategory.SelectedItem == null)
-            {
-                CmbCategory.SelectedIndex = 0;
-            }
-            
-            // 重新添加事件
-            CmbCategory.SelectionChanged += CmbCategory_SelectionChanged;
-        }
 
         private void LoadConfigToForm(ApiConfig config)
         {
@@ -733,6 +760,7 @@ namespace AiCallPlatform.Views
             }
             
             SliderTemperature.Value = config.Temperature;
+            ChkSendTemperature.IsChecked = config.SendTemperature; // ⭐ 加载是否发送 Temperature 的设置
             TxtMaxTokens.Text = config.MaxTokens.ToString();
             ChkIsDefault.IsChecked = config.IsDefault;
         }
@@ -785,6 +813,7 @@ namespace AiCallPlatform.Views
             }
             
             config.Temperature = SliderTemperature.Value;
+            config.SendTemperature = ChkSendTemperature.IsChecked == true; // ⭐ 保存是否发送 Temperature 的设置
             config.MaxTokens = int.TryParse(TxtMaxTokens.Text, out int maxTokens) ? maxTokens : 0;  // ⭐ 默认不限制（0 表示无限制）
 
             if (ChkIsDefault.IsChecked == true)
