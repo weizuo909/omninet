@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Markdig.Extensions.Mathematics;
 
 namespace AiCallPlatform.Helpers
 {
@@ -26,6 +27,7 @@ namespace AiCallPlatform.Helpers
     {
         private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
+            .UseMathematics()  // ⭐ 显式启用数学扩展
             .Build();
 
         /// <summary>
@@ -110,6 +112,10 @@ namespace AiCallPlatform.Helpers
             else if (block is QuoteBlock)
             {
                 AddQuote(doc, (QuoteBlock)block, isDarkMode);
+            }
+            else if (block is MathBlock)
+            {
+                AddMathBlock(doc, (MathBlock)block, isDarkMode);
             }
             else if (block is LeafBlock)
             {
@@ -534,6 +540,31 @@ namespace AiCallPlatform.Helpers
             doc.Blocks.Add(section);
         }
 
+        private static void AddMathBlock(FlowDocument doc, MathBlock mathBlock, bool isDarkMode)
+        {
+            // 获取数学公式内容
+            var mathContent = mathBlock.Lines.ToString();
+            
+            var para = new Paragraph
+            {
+                Margin = new Thickness(0, 8, 0, 8),
+                TextAlignment = TextAlignment.Center,  // 块级公式居中显示
+                Foreground = isDarkMode 
+                    ? new SolidColorBrush(Color.FromRgb(100, 200, 255))  // ⭐ 暗夜：浅蓝色
+                    : new SolidColorBrush(Color.FromRgb(0, 100, 200))    // ⭐ 明亮：深蓝色
+            };
+
+            var mathRun = new Run(mathContent)
+            {
+                FontFamily = new FontFamily("Cambria Math, Microsoft YaHei"),
+                FontSize = 16,  // 块级公式稍大一些
+                FontStyle = FontStyles.Italic
+            };
+
+            para.Inlines.Add(mathRun);
+            doc.Blocks.Add(para);
+        }
+
         private static void ProcessInlines(Paragraph para, Markdig.Syntax.Inlines.ContainerInline inline, bool isDarkMode)
         {
             foreach (var child in inline)
@@ -607,6 +638,20 @@ namespace AiCallPlatform.Helpers
                         : new SolidColorBrush(Color.FromRgb(200, 0, 0))      // ⭐ 明亮：深红色
                 };
                 para.Inlines.Add(codeRun);
+            }
+            else if (inline is MathInline)
+            {
+                var math = (MathInline)inline;
+                // 渲染数学公式为纯文本（保留原始内容但不显示$符号）
+                var mathRun = new Run(math.Content.ToString())
+                {
+                    FontFamily = new FontFamily("Cambria Math, Microsoft YaHei"),
+                    FontStyle = FontStyles.Italic,
+                    Foreground = isDarkMode 
+                        ? new SolidColorBrush(Color.FromRgb(100, 200, 255))  // ⭐ 暗夜：浅蓝色
+                        : new SolidColorBrush(Color.FromRgb(0, 100, 200))    // ⭐ 明亮：深蓝色
+                };
+                para.Inlines.Add(mathRun);
             }
             else if (inline is LineBreakInline)
             {
@@ -704,6 +749,20 @@ namespace AiCallPlatform.Helpers
                         : new SolidColorBrush(Color.FromRgb(200, 0, 0))
                 };
                 parentSpan.Inlines.Add(codeRun);
+            }
+            else if (inline is MathInline)
+            {
+                var math = (MathInline)inline;
+                // 渲染数学公式为纯文本（保留原始内容但不显示$符号）
+                var mathRun = new Run(math.Content.ToString())
+                {
+                    FontFamily = new FontFamily("Cambria Math, Microsoft YaHei"),
+                    FontStyle = FontStyles.Italic,
+                    Foreground = isDarkMode 
+                        ? new SolidColorBrush(Color.FromRgb(100, 200, 255))  // ⭐ 暗夜：浅蓝色
+                        : new SolidColorBrush(Color.FromRgb(0, 100, 200))    // ⭐ 明亮：深蓝色
+                };
+                parentSpan.Inlines.Add(mathRun);
             }
             else if (inline is LineBreakInline)
             {

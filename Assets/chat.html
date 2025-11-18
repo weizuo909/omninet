@@ -23,6 +23,29 @@
     <!-- 引入 Marked.js (Markdown 渲染) -->
     <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
     
+    <!-- 引入 MathJax (数学公式渲染) -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            options: {
+                skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+            },
+            startup: {
+                pageReady: () => {
+                    return MathJax.startup.defaultPageReady().then(() => {
+                        console.log('✅ MathJax 已加载并初始化');
+                    });
+                }
+            }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+    
     <!-- 引入 Highlight.js (代码高亮) -->
     <!-- 明亮模式使用 github 主题，暗黑模式使用 vs2015 主题 -->
     <link rel="stylesheet" id="hljs-light" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
@@ -998,6 +1021,29 @@
             0%, 50% { opacity: 1; }
             51%, 100% { opacity: 0; }
         }
+        
+        /* ============ MathJax 数学公式样式 ============ */
+        /* 内联数学公式 */
+        .msg-content mjx-container[jax="CHTML"][display="false"] {
+            margin: 0 2px;
+        }
+        
+        /* 块级数学公式 */
+        .msg-content mjx-container[jax="CHTML"][display="true"] {
+            margin: 16px 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+        
+        /* 暗色模式下的数学公式颜色 */
+        body.dark .msg-content mjx-container {
+            color: var(--text-primary);
+        }
+        
+        /* 用户消息中的数学公式使用白色 */
+        .msg.user .msg-content mjx-container {
+            color: white;
+        }
     </style>
 </head>
 <body>
@@ -1535,6 +1581,15 @@
             
             chatEl.appendChild(msgDiv);
             
+            // ⭐ 渲染数学公式（MathJax）
+            if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+                MathJax.typesetPromise([msgDiv]).then(() => {
+                    console.log('✅ 数学公式渲染完成');
+                }).catch((err) => {
+                    console.warn('⚠️ 数学公式渲染失败:', err);
+                });
+            }
+            
             // 滚动到底部
             this.scrollToBottom();
         },
@@ -1674,6 +1729,16 @@
                     
                     const finalTime = performance.now() - startTime;
                     console.log(`✅ 最终渲染完成，耗时: ${finalTime.toFixed(2)}ms`);
+                    
+                    // ⭐ 渲染数学公式（MathJax）
+                    if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+                        const msgElement = currentStreamingMsg.element.closest('.msg');
+                        MathJax.typesetPromise([msgElement]).then(() => {
+                            console.log('✅ 流式输出的数学公式渲染完成');
+                        }).catch((err) => {
+                            console.warn('⚠️ 流式输出的数学公式渲染失败:', err);
+                        });
+                    }
                     
                     currentStreamingMsg.element.classList.remove('streaming');
                     currentStreamingMsg = null;
