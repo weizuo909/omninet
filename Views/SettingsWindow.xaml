@@ -2024,13 +2024,16 @@
                                     </Grid>
                                 </Border>
 
-                                <!-- 一键备份还原 - 大卡片 -->
+                                <!-- 📦 一键备份还原模块 - 独占一行 -->
                                 <Border Background="{DynamicResource ContentBackgroundBrush}"
-                                           BorderBrush="#FF6B6B"
-                                           BorderThickness="2"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
                                            CornerRadius="10"
-                                           Padding="22"
+                                           Padding="20"
                                            Margin="0,0,0,16">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                    </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2063,7 +2066,7 @@
                                                       Margin="0,0,0,16">
                                                 <Run Text="一键导出/导入"/>
                                                 <Run Text="所有数据" FontWeight="SemiBold"/>
-                                                <Run Text="，包括：API配置、全局配置、快捷短语、聊天记录、托盘设置、界面布局、图片附件。自动打包为ZIP文件。"/>
+                                                <Run Text="，包括：API配置、全局配置、快捷短语、聊天记录、托盘设置、界面布局、模型库配置、图片附件。自动打包为ZIP文件。"/>
                                             </TextBlock>
                                             
                                             <!-- 操作按钮 -->
@@ -2088,16 +2091,19 @@
                                         </Grid>
                                 </Border>
 
-                                <!-- 数据模块网格 - 2列布局 -->
+                                <!-- ⭐ 其他模块 - 2列均分布局 -->
                                 <UniformGrid Columns="2">
                                     
                                     <!-- 💬 聊天记录模块 -->
                                     <Border Background="{DynamicResource ContentBackgroundBrush}"
-                                           BorderBrush="#2196F3"
-                                           BorderThickness="1.5"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
                                            CornerRadius="10"
                                            Padding="18"
                                            Margin="0,0,8,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2187,11 +2193,14 @@
 
                                     <!-- 🔌 API配置模块 -->
                                     <Border Background="{DynamicResource ContentBackgroundBrush}"
-                                           BorderBrush="#4CAF50"
-                                           BorderThickness="1.5"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
                                            CornerRadius="10"
                                            Padding="18"
                                            Margin="8,0,0,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2281,11 +2290,14 @@
 
                                     <!-- 🌐 全局配置模块 -->
                                     <Border Background="{DynamicResource ContentBackgroundBrush}"
-                                           BorderBrush="#9C27B0"
-                                           BorderThickness="1.5"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
                                            CornerRadius="10"
                                            Padding="18"
                                            Margin="0,0,8,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2354,11 +2366,14 @@
 
                                     <!-- 💬 快捷短语模块 -->
                                     <Border Background="{DynamicResource ContentBackgroundBrush}"
-                                           BorderBrush="#FF9800"
-                                           BorderThickness="1.5"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
                                            CornerRadius="10"
                                            Padding="18"
                                            Margin="8,0,0,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2445,18 +2460,114 @@
                                             </UniformGrid>
                                         </Grid>
                                     </Border>
-                                    
-                                </UniformGrid>
-                                
-                                <!-- 单列显示的其他模块 -->
-                                
-                                    <!-- 🖼️ 图片附件模块 -->
+
+                                    <!-- ⚙️ 模型库配置模块 -->
                                     <Border Background="{DynamicResource ContentBackgroundBrush}"
-                                           BorderBrush="#E91E63"
-                                           BorderThickness="1.5"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
                                            CornerRadius="10"
                                            Padding="18"
-                                           Margin="0,0,0,16">
+                                           Margin="0,0,8,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <!-- 模块标题 -->
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="⚙️" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="模型库配置" 
+                                                                  FontSize="15" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="Model Library" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,1,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="TxtModelLibraryCount"
+                                                              Text="0"
+                                                              FontSize="24"
+                                                              Foreground="#9C27B0"
+                                                              FontWeight="Bold"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock Text=" 个模型" 
+                                                              FontSize="13"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <!-- 说明信息 -->
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="包含所有模型配置、分类、价格和排序信息，导出导入时保持完整数据" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
+                                            
+                                            <!-- 操作按钮 -->
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="4">
+                                                <Button Content="📤 导出"
+                                                       Click="ExportModelLibrary_Click"
+                                                       ToolTip="导出模型库配置到JSON文件"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="0,0,6,0"/>
+                                                <Button Content="📥 导入"
+                                                       Click="ImportModelLibrary_Click"
+                                                       ToolTip="从JSON文件导入模型库配置（覆盖模式）"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,6,0"/>
+                                                <Button Content="🗑️ 清空"
+                                                       Click="ClearModelLibrary_Click"
+                                                       ToolTip="删除所有模型（慎用！）"
+                                                       Style="{StaticResource DangerButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,6,0"/>
+                                                <Button Content="⚙️ 管理"
+                                                       Click="BtnOpenModelManager_Click"
+                                                       ToolTip="打开模型管理器"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
+                                    
+                                    <!-- 🖼️ 图片附件模块 -->
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="10"
+                                           Padding="18"
+                                           Margin="8,0,0,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2556,12 +2667,15 @@
                                     </Border>
                                     
                                     <!-- 🔑 登录激活模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
                                            BorderBrush="{DynamicResource BorderBrush}"
                                            BorderThickness="1"
                                            CornerRadius="10"
-                                           Padding="25"
-                                           Margin="0,0,0,0">
+                                           Padding="18"
+                                           Margin="0,0,8,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2642,12 +2756,15 @@
                                     </Border>
 
                                     <!-- 🖥️ 界面布局模块 -->
-                                    <Border Background="{DynamicResource SidebarBackgroundBrush}"
-                                           BorderBrush="#3F51B5"
-                                           BorderThickness="2"
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
                                            CornerRadius="10"
-                                           Padding="25"
-                                           Margin="0,0,0,20">
+                                           Padding="18"
+                                           Margin="8,0,0,0">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
@@ -2754,6 +2871,9 @@
                                             </StackPanel>
                                         </Grid>
                                     </Border>
+                                    
+                                </UniformGrid>
+                                <!-- ⭐ 数据管理模块网格结束 -->
 
                             </StackPanel>
                         </ScrollViewer>

@@ -4,7 +4,9 @@
         Title="模型管理"
         Width="1100" Height="750"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource WindowBackgroundBrush}"
+        Background="Transparent"
+        WindowStyle="None"
+        AllowsTransparency="True"
         ResizeMode="CanResize"
         MinWidth="900" MinHeight="600"
         KeyDown="Window_KeyDown"
@@ -214,66 +216,103 @@
         
     </Window.Resources>
     
-    <Grid Margin="24">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <!-- ⭐ 窗口主容器（带阴影和圆角） -->
+    <Border Background="{DynamicResource WindowBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Margin="10">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" Direction="270" ShadowDepth="0" Opacity="0.3" BlurRadius="15"/>
+        </Border.Effect>
         
-        <!-- 标题栏 -->
-        <Border Grid.Row="0" 
-                Background="{DynamicResource SidebarBackgroundBrush}"
-                BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="20,16"
-                Margin="0,0,0,16">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            
+            <!-- ⭐ 自定义标题栏（可拖动） -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource ContentBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    CornerRadius="12,12,0,0"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Height="50" Margin="20,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- 标题 -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="⚙️" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="模型库管理" 
+                                  FontSize="16" 
+                                  FontWeight="Bold" 
+                                  Foreground="{DynamicResource TextBrush}"
+                                  VerticalAlignment="Center"/>
+                        <Border Background="{DynamicResource WindowBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,4"
+                                Margin="16,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="分类: " FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock x:Name="TxtCategoryCountTop" Text="0" FontSize="11" FontWeight="Bold" Foreground="#2196F3"/>
+                                <TextBlock Text="  模型: " FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0"/>
+                                <TextBlock x:Name="TxtModelCountTop" Text="0" FontSize="11" FontWeight="Bold" Foreground="#4CAF50"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    
+                    <!-- 关闭按钮 -->
+                    <Button Grid.Column="1"
+                            Content="✕"
+                            Click="BtnClose_Click"
+                            Width="40"
+                            Height="40"
+                            FontSize="18"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Foreground="{DynamicResource TextSecondaryBrush}"
+                            Cursor="Hand"
+                            VerticalAlignment="Center">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    CornerRadius="6">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="#FFEBEE"/>
+                                        <Setter Property="Foreground" Value="#D32F2F"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+            </Border>
+            
+            <!-- 内容区域 -->
+            <Grid Grid.Row="1" Margin="24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="⚙️ 模型库管理"
-                              FontSize="22"
-                              FontWeight="Bold"
-                              Foreground="{DynamicResource TextBrush}"/>
-                    <TextBlock Text="管理模型分类和模型配置，支持拖动排序和跨分类移动"
-                              FontSize="12"
-                              Foreground="{DynamicResource TextSecondaryBrush}"
-                              Margin="0,6,0,0"/>
-                </StackPanel>
-                
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource ContentBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6"
-                            Padding="12,8"
-                            Margin="0,0,8,0">
-                        <TextBlock Foreground="{DynamicResource TextBrush}" FontSize="12">
-                            <Run Text="分类数: " FontWeight="SemiBold"/>
-                            <Run x:Name="TxtCategoryCount" Text="0" FontWeight="Bold" Foreground="#2196F3"/>
-                        </TextBlock>
-                    </Border>
-                    <Border Background="{DynamicResource ContentBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6"
-                            Padding="12,8">
-                        <TextBlock Foreground="{DynamicResource TextBrush}" FontSize="12">
-                            <Run Text="模型数: " FontWeight="SemiBold"/>
-                            <Run x:Name="TxtModelCount" Text="0" FontWeight="Bold" Foreground="#4CAF50"/>
-                        </TextBlock>
-                    </Border>
-                </StackPanel>
-            </Grid>
-        </Border>
-        
-        <!-- 主内容区 -->
-        <Grid Grid.Row="1">
+                <!-- 主内容区 -->
+        <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="CategoryListColumn" Width="240" MinWidth="180" MaxWidth="500"/>
                 <ColumnDefinition Width="Auto"/>
@@ -289,16 +328,49 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     
+                    <!-- ⭐ 标题区域（包含标题和统计信息） -->
                     <Border Grid.Row="0"
                             Background="{DynamicResource ContentBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="0,0,0,2"
-                            Padding="12,10"
+                            Padding="12,12"
                             Margin="0,0,0,12">
-                        <TextBlock Text="📁 模型分类"
-                                  FontSize="15"
-                                  FontWeight="Bold"
-                                  Foreground="{DynamicResource TextBrush}"/>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            
+                            <TextBlock Grid.Row="0"
+                                      Text="⚙️ 模型库管理"
+                                      FontSize="16"
+                                      FontWeight="Bold"
+                                      Foreground="{DynamicResource TextBrush}"/>
+                            
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                                <Border Background="{DynamicResource WindowBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="8,4"
+                                        Margin="0,0,6,0">
+                                    <TextBlock Foreground="{DynamicResource TextBrush}" FontSize="11">
+                                        <Run Text="分类: " FontWeight="SemiBold"/>
+                                        <Run x:Name="TxtCategoryCount" Text="0" FontWeight="Bold" Foreground="#2196F3"/>
+                                    </TextBlock>
+                                </Border>
+                                <Border Background="{DynamicResource WindowBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="8,4">
+                                    <TextBlock Foreground="{DynamicResource TextBrush}" FontSize="11">
+                                        <Run Text="模型: " FontWeight="SemiBold"/>
+                                        <Run x:Name="TxtModelCount" Text="0" FontWeight="Bold" Foreground="#4CAF50"/>
+                                    </TextBlock>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                     
                     <ListBox Grid.Row="1"
@@ -578,8 +650,8 @@
         </Grid>
         
         <!-- 底部按钮栏 -->
-        <Border Grid.Row="2" 
-                Background="{DynamicResource SidebarBackgroundBrush}"
+        <Border Grid.Row="1" 
+                Background="{DynamicResource ContentBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="10"
@@ -615,5 +687,7 @@
                 </StackPanel>
             </Grid>
         </Border>
-    </Grid>
+            </Grid>
+        </Grid>
+    </Border>
 </Window>

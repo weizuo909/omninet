@@ -52,8 +52,8 @@ namespace AiCallPlatform.Models
             // 尝试从文件加载
             _cachedModels = LoadFromFile();
             
-            // 如果文件不存在或为空，使用默认列表
-            if (_cachedModels == null || _cachedModels.Count == 0)
+            // ⭐ 只在文件不存在时使用默认列表（如果文件存在但为空，说明用户主动清空，应保持空状态）
+            if (_cachedModels == null)
             {
                 _cachedModels = GetDefaultModels();
                 SaveToFile(_cachedModels); // 保存默认列表到文件
@@ -82,8 +82,24 @@ namespace AiCallPlatform.Models
                 if (System.IO.File.Exists(_modelFilePath))
                 {
                     var json = System.IO.File.ReadAllText(_modelFilePath);
+                    
+                    // ⭐ 如果文件为空或只有空白字符，返回空列表（用户可能清空了）
+                    if (string.IsNullOrWhiteSpace(json))
+                    {
+                        System.Diagnostics.Debug.WriteLine("✅ 模型文件为空，返回空列表");
+                        return new List<ModelInfo>();
+                    }
+                    
                     var models = Newtonsoft.Json.JsonConvert.DeserializeObject<List<ModelInfo>>(json);
-                    System.Diagnostics.Debug.WriteLine($"✅ 从文件加载了 {models?.Count ?? 0} 个模型");
+                    
+                    // ⭐ 如果反序列化失败返回null，则返回空列表
+                    if (models == null)
+                    {
+                        System.Diagnostics.Debug.WriteLine("⚠️ 反序列化失败，返回空列表");
+                        return new List<ModelInfo>();
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ 从文件加载了 {models.Count} 个模型");
                     return models;
                 }
             }
@@ -91,6 +107,8 @@ namespace AiCallPlatform.Models
             {
                 System.Diagnostics.Debug.WriteLine($"✗ 加载模型文件失败: {ex.Message}");
             }
+            
+            // ⭐ 文件不存在时返回 null（触发生成默认模型）
             return null;
         }
 

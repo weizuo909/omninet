@@ -191,16 +191,27 @@ namespace AiCallPlatform.Views
                 var allModels = ModelLibrary.GetAllModels();
                 var categories = allModels.Select(m => m.Category).Distinct().ToList();
                 
-                TxtTotalModels.Text = allModels.Count.ToString();
-                TxtTotalCategories.Text = categories.Count.ToString();
+                // 更新API配置页的模型库统计
+                if (TxtTotalModels != null)
+                    TxtTotalModels.Text = allModels.Count.ToString();
+                if (TxtTotalCategories != null)
+                    TxtTotalCategories.Text = categories.Count.ToString();
+                
+                // 更新数据管理页的模型库统计
+                if (TxtModelLibraryCount != null)
+                    TxtModelLibraryCount.Text = allModels.Count.ToString();
                 
                 System.Diagnostics.Debug.WriteLine($"✅ 模型库统计：{allModels.Count} 个模型，{categories.Count} 个分类");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 更新模型库统计失败：{ex.Message}");
-                TxtTotalModels.Text = "0";
-                TxtTotalCategories.Text = "0";
+                if (TxtTotalModels != null)
+                    TxtTotalModels.Text = "0";
+                if (TxtTotalCategories != null)
+                    TxtTotalCategories.Text = "0";
+                if (TxtModelLibraryCount != null)
+                    TxtModelLibraryCount.Text = "0";
             }
         }
         
@@ -344,7 +355,10 @@ namespace AiCallPlatform.Views
                 _allModels = ModelLibrary.GetAllModels();
                 System.Diagnostics.Debug.WriteLine($"✅ 重新加载了 {_allModels.Count} 个模型");
                 
-                // 刷新下拉框
+                // ⭐ 刷新分类下拉框（必须先刷新分类，再刷新模型）
+                RefreshCategoryComboBox();
+                
+                // 刷新模型下拉框
                 LoadAllModels();
                 
                 // 如果当前有配置在编辑，尝试恢复选中的模型
@@ -2921,7 +2935,28 @@ namespace AiCallPlatform.Views
                             exportedCount++;
                         }
 
-                        // 7. 导出图片附件
+                        // 7. ⭐⭐ 导出模型库数据（包含分类、模型、排序信息）
+                        try
+                        {
+                            var allModels = Models.ModelLibrary.GetAllModels();
+                            if (allModels != null && allModels.Count > 0)
+                            {
+                                var modelsJson = JsonConvert.SerializeObject(allModels, Formatting.Indented);
+                                File.WriteAllText(Path.Combine(tempDir, "models.json"), modelsJson);
+                                
+                                var categories = allModels.Select(m => m.Category).Distinct().Count();
+                                exportSummary.AppendLine($"✓ 模型库：{allModels.Count} 个模型, {categories} 个分类（含排序信息）");
+                                exportedCount++;
+                                System.Diagnostics.Debug.WriteLine($"✅ 已导出 {allModels.Count} 个模型配置");
+                            }
+                        }
+                        catch (Exception modelEx)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"⚠️ 导出模型库失败: {modelEx.Message}");
+                            // 不中断导出流程
+                        }
+
+                        // 8. 导出图片附件
                         var dataService = new Services.DataService();
                         var attachmentFolder = dataService.GetAttachmentFolder();
                         if (Directory.Exists(attachmentFolder))
@@ -2950,7 +2985,7 @@ namespace AiCallPlatform.Views
                             }
                         }
 
-                        // 8. 创建说明文件
+                        // 9. 创建说明文件
                         var readmeContent = "AIPT 完整数据备份\n" +
                             "====================\n\n" +
                             $"备份时间：{DateTime.Now:yyyy年MM月dd日 HH:mm:ss}\n\n" +
@@ -2968,8 +3003,10 @@ namespace AiCallPlatform.Views
                             "5. tray_settings.json - 托盘设置\n" +
                             "   包含快捷键、主题、激活密钥\n\n" +
                             "6. ui_layout.json - 界面布局\n" +
-                            "   包含窗口大小、位置、侧边栏宽度\n\n" +
-                            "7. Attachments/ - 图片附件文件夹\n" +
+                            "   包含窗口大小、位置、侧边栏宽度、分割线位置\n\n" +
+                            "7. models.json - 模型库配置 ⭐新增\n" +
+                            "   包含所有模型信息、分类、价格、排序\n\n" +
+                            "8. Attachments/ - 图片附件文件夹\n" +
                             "   包含所有聊天中上传的图片\n\n" +
                             "📥 导入方法：\n" +
                             "━━━━━━━━━━━━━━━━━━━━\n" +
@@ -3048,7 +3085,8 @@ namespace AiCallPlatform.Views
                     "• 快捷短语和分类\n" +
                     "• 聊天记录和分组\n" +
                     "• 托盘设置（快捷键、主题、激活密钥）\n" +
-                    "• 界面布局（窗口大小位置、侧边栏宽度）\n" +
+                    "• 界面布局（窗口大小位置、侧边栏宽度、分割线位置）\n" +
+                    "• 模型库配置（所有模型、分类、价格、排序）⭐新增\n" +
                     "• 图片附件\n\n" +
                     "⚠️ 强烈建议在导入前先导出当前数据作为备份！\n\n" +
                     "确定要继续吗？",
@@ -3220,7 +3258,36 @@ namespace AiCallPlatform.Views
                             }
                         }
 
-                        // 7. 导入图片附件
+                        // 7. ⭐⭐ 导入模型库数据
+                        var modelsFile = Path.Combine(tempDir, "models.json");
+                        if (File.Exists(modelsFile))
+                        {
+                            try
+                            {
+                                var json = File.ReadAllText(modelsFile);
+                                var models = JsonConvert.DeserializeObject<List<ModelInfo>>(json);
+                                if (models != null && models.Count > 0)
+                                {
+                                    // ⭐⭐ 保存到ModelLibrary
+                                    Models.ModelLibrary.SaveModels(models);
+                                    
+                                    // ⭐⭐ 触发模型库更新事件，实时刷新设置窗口
+                                    ModelManagementWindow.OnModelLibraryUpdatedStatic();
+                                    
+                                    var categories = models.Select(m => m.Category).Distinct().Count();
+                                    importSummary.AppendLine($"✓ 模型库：{models.Count} 个模型, {categories} 个分类（含排序信息）");
+                                    importedCount++;
+                                    System.Diagnostics.Debug.WriteLine($"✅ 已导入 {models.Count} 个模型配置");
+                                }
+                            }
+                            catch (Exception modelEx)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"⚠️ 导入模型库失败: {modelEx.Message}");
+                                // 不中断导入流程
+                            }
+                        }
+
+                        // 8. 导入图片附件
                         var dataService = new Services.DataService();
                         var attachmentSourceDir = Path.Combine(tempDir, "Attachments");
                         if (Directory.Exists(attachmentSourceDir))
@@ -4122,6 +4189,234 @@ namespace AiCallPlatform.Views
             }
         }
 
+        #endregion
+        
+        #region 模型库管理
+        
+        /// <summary>
+        /// 导出模型库配置
+        /// </summary>
+        private void ExportModelLibrary_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var allModels = ModelLibrary.GetAllModels();
+                if (allModels == null || allModels.Count == 0)
+                {
+                    MessageBox.Show(
+                        "没有可导出的模型配置",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"ModelLibrary_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var modelsJson = JsonConvert.SerializeObject(allModels, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, modelsJson);
+
+                    var categories = allModels.Select(m => m.Category).Distinct().Count();
+                    MessageBox.Show(
+                        $"✅ 成功导出模型库配置\n\n" +
+                        $"📊 导出内容：\n" +
+                        $"• 模型数量：{allModels.Count} 个\n" +
+                        $"• 分类数量：{categories} 个\n" +
+                        $"• 包含信息：模型ID、显示名称、价格、分类、排序\n\n" +
+                        $"💾 文件位置：\n{dialog.FileName}",
+                        "导出成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ 已导出 {allModels.Count} 个模型配置到 {dialog.FileName}");
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导出失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 导入模型库配置
+        /// </summary>
+        private void ImportModelLibrary_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show(
+                    "⚠️ 警告：导入模型库配置会完全覆盖当前所有模型！\n\n" +
+                    "包括：\n" +
+                    "• 所有模型的配置信息\n" +
+                    "• 模型分类\n" +
+                    "• 价格设置\n" +
+                    "• 排序顺序\n\n" +
+                    "建议在导入前先导出当前配置作为备份。\n\n" +
+                    "确定要继续吗？",
+                    "确认导入",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var models = JsonConvert.DeserializeObject<List<ModelInfo>>(json);
+
+                    if (models == null || models.Count == 0)
+                    {
+                        MessageBox.Show(
+                            "文件中没有找到有效的模型配置",
+                            "导入失败",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning
+                        );
+                        return;
+                    }
+
+                    // 保存到ModelLibrary
+                    ModelLibrary.SaveModels(models);
+
+                    // 触发模型库更新事件，实时刷新
+                    ModelManagementWindow.OnModelLibraryUpdatedStatic();
+
+                    // 更新统计
+                    LoadDataManagementStats();
+                    UpdateModelLibraryStats();
+
+                    var categories = models.Select(m => m.Category).Distinct().Count();
+                    MessageBox.Show(
+                        $"✅ 成功导入模型库配置\n\n" +
+                        $"📊 导入内容：\n" +
+                        $"• 模型数量：{models.Count} 个\n" +
+                        $"• 分类数量：{categories} 个\n\n" +
+                        $"✅ 模型库已实时更新！\n" +
+                        $"API配置中的模型选择已同步刷新。",
+                        "导入成功",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information
+                    );
+
+                    System.Diagnostics.Debug.WriteLine($"✅ 已导入 {models.Count} 个模型配置");
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"导入失败：\n{ex.Message}\n\n" +
+                    $"请确保文件格式正确。",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        /// <summary>
+        /// 清空模型库 - 删除所有模型
+        /// </summary>
+        private void ClearModelLibrary_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var currentModels = ModelLibrary.GetAllModels();
+                var currentCategories = currentModels.Select(m => m.Category).Distinct().Count();
+                
+                var result = MessageBox.Show(
+                    $"⚠️ 危险操作警告！\n\n" +
+                    $"确定要清空整个模型库吗？\n\n" +
+                    $"📊 当前模型库：\n" +
+                    $"• 模型数量：{currentModels.Count} 个\n" +
+                    $"• 分类数量：{currentCategories} 个\n\n" +
+                    $"此操作将：\n" +
+                    $"• 🗑️ 删除所有模型配置\n" +
+                    $"• 🗑️ 删除所有分类信息\n" +
+                    $"• ⚠️ 导致所有API配置无法选择模型\n\n" +
+                    $"💡 建议：如需恢复默认模型，请使用导入功能。\n" +
+                    $"💡 建议：在清空前先导出当前配置作为备份。\n\n" +
+                    $"⚠️ 此操作不可撤销，确定继续吗？",
+                    "确认清空模型库",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning
+                );
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+                // 二次确认
+                var confirmResult = MessageBox.Show(
+                    $"⚠️ 最终确认！\n\n" +
+                    $"即将删除 {currentModels.Count} 个模型和 {currentCategories} 个分类。\n\n" +
+                    $"确定要继续吗？",
+                    "最终确认",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Stop
+                );
+
+                if (confirmResult != MessageBoxResult.Yes)
+                    return;
+
+                // 清空模型库 - 保存空列表
+                var emptyModels = new List<Models.ModelInfo>();
+                ModelLibrary.SaveModels(emptyModels);
+
+                // 触发模型库更新事件
+                ModelManagementWindow.OnModelLibraryUpdatedStatic();
+
+                // 更新统计
+                LoadDataManagementStats();
+                UpdateModelLibraryStats();
+
+                MessageBox.Show(
+                    $"✅ 模型库已清空\n\n" +
+                    $"📊 清空结果：\n" +
+                    $"• 已删除模型：{currentModels.Count} 个\n" +
+                    $"• 已删除分类：{currentCategories} 个\n" +
+                    $"• 当前模型数：0 个\n\n" +
+                    $"💡 提示：您可以通过「导入」功能恢复模型库。",
+                    "清空成功",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+
+                System.Diagnostics.Debug.WriteLine($"✅ 模型库已清空");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清空失败：\n{ex.Message}",
+                    "错误",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+        }
+
+        #endregion
+
         /// <summary>
         /// 导出图片附件
         /// </summary>
@@ -4444,8 +4739,6 @@ namespace AiCallPlatform.Views
                 );
             }
         }
-
-        #endregion
 
         /// <summary>
         /// 清理聊天记录（包括分组）
@@ -4845,6 +5138,7 @@ namespace AiCallPlatform.Views
                     "• 全局配置（系统提示词、用户信息）\n" +
                     "• 所有快捷短语和分类\n" +
                     "• 所有图片附件\n" +
+                    "• 模型库配置（将恢复默认50+模型）\n" +
                     "• 托盘设置（快捷键、主题、激活密钥）\n" +
                     "• 界面布局（窗口大小位置、侧边栏宽度）\n\n" +
                     "恢复为：\n" +
@@ -4954,6 +5248,13 @@ namespace AiCallPlatform.Views
                 }
                 summary.AppendLine($"• 清除图片附件：{imageCount} 张");
 
+                // 8. 清空模型库（恢复到默认模型）
+                var currentModels = ModelLibrary.GetAllModels();
+                int modelCount = currentModels.Count;
+                ModelLibrary.SaveModels(new List<ModelInfo>()); // 清空模型库
+                ModelLibrary.ReloadModels(); // 清除缓存，下次获取时会生成默认模型
+                summary.AppendLine($"• 清空模型库：{modelCount} 个模型（将恢复默认）");
+
                 // 保存数据
                 var dataService = new Services.DataService();
                 dataService.SaveData(_appData);
@@ -5003,6 +5304,10 @@ namespace AiCallPlatform.Views
                 
                 // ⭐⭐ 刷新图片库（清空显示）
                 LoadImageGallery();
+                
+                // ⭐⭐ 刷新模型库（触发更新事件）
+                ModelManagementWindow.OnModelLibraryUpdatedStatic();
+                UpdateModelLibraryStats();
 
                 summary.AppendLine($"\n✅ 共处理 {totalItems + imageCount} 项数据");
                 summary.AppendLine($"\n✅ 所有设置已实时生效，无需重启应用！");

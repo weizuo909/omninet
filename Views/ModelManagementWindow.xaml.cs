@@ -131,8 +131,18 @@ namespace AiCallPlatform.Views
 
         private void UpdateStatistics()
         {
-            TxtCategoryCount.Text = _categories?.Count.ToString() ?? "0";
-            TxtModelCount.Text = _allModels?.Count.ToString() ?? "0";
+            var categoryCount = _categories?.Count.ToString() ?? "0";
+            var modelCount = _allModels?.Count.ToString() ?? "0";
+            
+            // 更新左侧面板的统计
+            TxtCategoryCount.Text = categoryCount;
+            TxtModelCount.Text = modelCount;
+            
+            // 更新顶部标题栏的统计
+            if (TxtCategoryCountTop != null)
+                TxtCategoryCountTop.Text = categoryCount;
+            if (TxtModelCountTop != null)
+                TxtModelCountTop.Text = modelCount;
         }
 
         private void UpdateCategoryCount(string category)
@@ -253,6 +263,9 @@ namespace AiCallPlatform.Views
             CategoryListBox.SelectedItem = null;
             UpdateStatistics();
             
+            // ⭐ 触发模型库更新事件，实时同步统计数据
+            OnModelLibraryUpdated();
+            
             System.Diagnostics.Debug.WriteLine($"✅ 删除分类: {_selectedCategory}");
         }
 
@@ -310,6 +323,9 @@ namespace AiCallPlatform.Views
                 UpdateCategoryCount(_selectedCategory);
                 UpdateStatistics();
                 
+                // ⭐ 触发模型库更新事件，实时同步统计数据
+                OnModelLibraryUpdated();
+                
                 System.Diagnostics.Debug.WriteLine($"✅ 添加模型: {newModel.Name} ({newModel.DisplayName}), SortOrder: {newModel.SortOrder}");
             }
         }
@@ -338,6 +354,9 @@ namespace AiCallPlatform.Views
                 // 刷新显示
                 ModelsListBox.Items.Refresh();
                 
+                // ⭐ 触发模型库更新事件，实时同步统计数据
+                OnModelLibraryUpdated();
+                
                 System.Diagnostics.Debug.WriteLine($"✅ 编辑模型: {selectedModel.Name}");
             }
         }
@@ -363,6 +382,9 @@ namespace AiCallPlatform.Views
                 
                 UpdateCategoryCount(_selectedCategory);
                 UpdateStatistics();
+                
+                // ⭐ 触发模型库更新事件，实时同步统计数据
+                OnModelLibraryUpdated();
                 
                 System.Diagnostics.Debug.WriteLine($"✅ 删除模型: {selectedModel.Name}");
             }
@@ -906,9 +928,17 @@ namespace AiCallPlatform.Views
         public static event Action ModelLibraryUpdated;
 
         /// <summary>
-        /// 触发模型库更新事件
+        /// 触发模型库更新事件（实例方法）
         /// </summary>
         private void OnModelLibraryUpdated()
+        {
+            ModelLibraryUpdated?.Invoke();
+        }
+        
+        /// <summary>
+        /// 触发模型库更新事件（静态方法，用于外部调用）
+        /// </summary>
+        public static void OnModelLibraryUpdatedStatic()
         {
             ModelLibraryUpdated?.Invoke();
         }
@@ -925,6 +955,25 @@ namespace AiCallPlatform.Views
             {
                 BtnCancel_Click(sender, e);
             }
+        }
+        
+        /// <summary>
+        /// 标题栏拖动窗口
+        /// </summary>
+        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ButtonState == MouseButtonState.Pressed)
+            {
+                this.DragMove();
+            }
+        }
+        
+        /// <summary>
+        /// 关闭按钮
+        /// </summary>
+        private void BtnClose_Click(object sender, RoutedEventArgs e)
+        {
+            this.Close();
         }
 
         #endregion
