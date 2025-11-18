@@ -56,9 +56,13 @@ namespace AiCallPlatform.Views
                 {
                     System.Diagnostics.Debug.WriteLine($"IsActivated: {_appData.TraySettings.IsActivated}");
                     System.Diagnostics.Debug.WriteLine($"ActivationApiKey: {(_appData.TraySettings.ActivationApiKey?.Length > 0 ? $"有({_appData.TraySettings.ActivationApiKey.Length}字符)" : "空或null")}");
+                    System.Diagnostics.Debug.WriteLine($"ThemeMode: {_appData.TraySettings.ThemeMode}");
                 }
             }
             System.Diagnostics.Debug.WriteLine("==============================");
+            
+            // ⭐ 应用主题（在加载之前就设置好主题）
+            ApplyTheme();
             
             // ⭐ 添加ESC键关闭功能
             KeyDown += WelcomeScreen_KeyDown;
@@ -1157,6 +1161,281 @@ namespace AiCallPlatform.Views
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 导入数据时出错: {ex.Message}");
                 throw new Exception($"导入数据失败：{ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 应用主题（明亮/暗夜模式）
+        /// </summary>
+        private void ApplyTheme()
+        {
+            try
+            {
+                // 获取主题模式 (0=明亮, 1=暗夜, 2=跟随系统)
+                int themeMode = _appData?.TraySettings?.ThemeMode ?? 2;
+                
+                // 如果是跟随系统，检测系统主题
+                if (themeMode == 2)
+                {
+                    themeMode = Helpers.ThemeManager.IsSystemDarkMode() ? 1 : 0;
+                }
+                
+                bool isDarkMode = themeMode == 1;
+                System.Diagnostics.Debug.WriteLine($"🎨 启动页面应用主题: {(isDarkMode ? "暗夜模式" : "明亮模式")}");
+                
+                if (isDarkMode)
+                {
+                    ApplyDarkTheme();
+                }
+                else
+                {
+                    ApplyLightTheme();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 应用主题失败: {ex.Message}，使用默认暗夜主题");
+                ApplyDarkTheme();
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 应用暗夜主题
+        /// </summary>
+        private void ApplyDarkTheme()
+        {
+            // 背景渐变（深色）
+            var bgBorder = RootGrid.Children[0] as System.Windows.Controls.Border;
+            if (bgBorder != null)
+            {
+                var gradient = new LinearGradientBrush
+                {
+                    StartPoint = new Point(0, 0),
+                    EndPoint = new Point(1, 1)
+                };
+                gradient.GradientStops.Add(new GradientStop(Color.FromRgb(10, 13, 28), 0));
+                gradient.GradientStops.Add(new GradientStop(Color.FromRgb(20, 24, 36), 0.5));
+                gradient.GradientStops.Add(new GradientStop(Color.FromRgb(26, 31, 46), 1));
+                bgBorder.Background = gradient;
+            }
+            
+            System.Diagnostics.Debug.WriteLine("✅ 暗夜主题已应用");
+        }
+        
+        /// <summary>
+        /// ⭐ 应用明亮主题
+        /// </summary>
+        private void ApplyLightTheme()
+        {
+            // 背景渐变（明亮）
+            var bgBorder = RootGrid.Children[0] as System.Windows.Controls.Border;
+            if (bgBorder != null)
+            {
+                var gradient = new LinearGradientBrush
+                {
+                    StartPoint = new Point(0, 0),
+                    EndPoint = new Point(1, 1)
+                };
+                gradient.GradientStops.Add(new GradientStop(Color.FromRgb(240, 242, 245), 0));
+                gradient.GradientStops.Add(new GradientStop(Color.FromRgb(250, 251, 252), 0.5));
+                gradient.GradientStops.Add(new GradientStop(Color.FromRgb(245, 247, 250), 1));
+                bgBorder.Background = gradient;
+            }
+            
+            // 网格装饰（浅色）
+            if (RootGrid.Children.Count > 1 && RootGrid.Children[1] is System.Windows.Controls.Canvas gridCanvas)
+            {
+                gridCanvas.Opacity = 0.08;
+                var gridPath = gridCanvas.Children[0] as System.Windows.Shapes.Path;
+                if (gridPath != null)
+                {
+                    gridPath.Stroke = new SolidColorBrush(Color.FromRgb(33, 33, 33));
+                }
+            }
+            
+            // 主品牌文字（深色）
+            UpdateTextBlockColor("OMNINET", Colors.Black, 0.95);
+            UpdateTextBlockColor("万智天网", Color.FromRgb(50, 100, 180), 0.8);
+            UpdateTextBlockColor("只为你能走的更远", Color.FromRgb(33, 33, 33), 0.85);
+            UpdateTextBlockColor("v3.9.1", Color.FromRgb(90, 140, 200), 0.7);
+            
+            // Slogan 边框（明亮模式）
+            var sloganBorder = FindSloganBorder();
+            if (sloganBorder != null)
+            {
+                sloganBorder.Background = new SolidColorBrush(Color.FromArgb(20, 66, 165, 245));
+                sloganBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(40, 66, 165, 245));
+            }
+            
+            // 右侧面板背景（浅色半透明）
+            var rightPanel = ContentPanel.Children.OfType<System.Windows.Controls.Border>().FirstOrDefault();
+            if (rightPanel != null)
+            {
+                rightPanel.Background = new SolidColorBrush(Color.FromArgb(25, 255, 255, 255));
+                rightPanel.BorderBrush = new SolidColorBrush(Color.FromArgb(30, 66, 165, 246));
+            }
+            
+            // 更新加载面板和激活面板的文字颜色
+            UpdateLoadingPanelColors();
+            UpdateActivationPanelColors();
+            
+            System.Diagnostics.Debug.WriteLine("✅ 明亮主题已应用");
+        }
+        
+        /// <summary>
+        /// 更新 TextBlock 颜色
+        /// </summary>
+        private void UpdateTextBlockColor(string text, Color color, double opacity)
+        {
+            var textBlock = FindTextBlock(text);
+            if (textBlock != null)
+            {
+                textBlock.Foreground = new SolidColorBrush(color);
+                textBlock.Opacity = opacity;
+            }
+        }
+        
+        /// <summary>
+        /// 查找指定文本的 TextBlock
+        /// </summary>
+        private System.Windows.Controls.TextBlock FindTextBlock(string text)
+        {
+            return FindVisualChildren<System.Windows.Controls.TextBlock>(RootGrid)
+                .FirstOrDefault(tb => tb.Text == text);
+        }
+        
+        /// <summary>
+        /// 查找 Slogan 边框
+        /// </summary>
+        private System.Windows.Controls.Border FindSloganBorder()
+        {
+            return FindVisualChildren<System.Windows.Controls.Border>(RootGrid)
+                .FirstOrDefault(b => b.CornerRadius.TopLeft == 20 && b.Padding.Left == 24);
+        }
+        
+        /// <summary>
+        /// 更新加载面板颜色（明亮模式）
+        /// </summary>
+        private void UpdateLoadingPanelColors()
+        {
+            // "正在启动" 标题
+            var loadingTitle = FindVisualChildren<System.Windows.Controls.TextBlock>(LoadingPanel)
+                .FirstOrDefault(tb => tb.FontSize == 24);
+            if (loadingTitle != null)
+            {
+                loadingTitle.Foreground = new SolidColorBrush(Color.FromRgb(33, 33, 33));
+            }
+            
+            // 加载文字
+            if (LoadingText != null)
+            {
+                LoadingText.Foreground = new SolidColorBrush(Color.FromRgb(90, 140, 200));
+            }
+            
+            // "快速访问" 标题
+            var quickAccessTitle = FindVisualChildren<System.Windows.Controls.TextBlock>(LoadingPanel)
+                .FirstOrDefault(tb => tb.Text == "快速访问");
+            if (quickAccessTitle != null)
+            {
+                quickAccessTitle.Foreground = new SolidColorBrush(Color.FromRgb(33, 33, 33));
+            }
+            
+            // 功能卡片
+            var featureCards = FindVisualChildren<System.Windows.Controls.Border>(LoadingPanel)
+                .Where(b => b.CornerRadius.TopLeft == 8 && b.Padding.Left == 16);
+            foreach (var card in featureCards)
+            {
+                card.Background = new SolidColorBrush(Color.FromArgb(15, 66, 165, 245));
+                card.BorderBrush = new SolidColorBrush(Color.FromArgb(25, 66, 165, 246));
+                
+                // 更新卡片内的文字
+                var cardTexts = FindVisualChildren<System.Windows.Controls.TextBlock>(card);
+                foreach (var txt in cardTexts)
+                {
+                    if (txt.FontWeight == System.Windows.FontWeights.SemiBold)
+                    {
+                        txt.Foreground = new SolidColorBrush(Color.FromRgb(33, 33, 33));
+                    }
+                    else
+                    {
+                        txt.Foreground = new SolidColorBrush(Color.FromRgb(100, 100, 100));
+                    }
+                }
+            }
+        }
+        
+        /// <summary>
+        /// 更新激活面板颜色（明亮模式）
+        /// </summary>
+        private void UpdateActivationPanelColors()
+        {
+            // "激活程序" 标题
+            var activationTitle = FindVisualChildren<System.Windows.Controls.TextBlock>(ActivationPanel)
+                .FirstOrDefault(tb => tb.FontSize == 24);
+            if (activationTitle != null)
+            {
+                activationTitle.Foreground = new SolidColorBrush(Color.FromRgb(33, 33, 33));
+            }
+            
+            // 副标题
+            var subtitle = FindVisualChildren<System.Windows.Controls.TextBlock>(ActivationPanel)
+                .FirstOrDefault(tb => tb.Text == "请输入您的 API Key");
+            if (subtitle != null)
+            {
+                subtitle.Foreground = new SolidColorBrush(Color.FromRgb(90, 140, 200));
+            }
+            
+            // 输入框边框
+            var inputBorder = FindVisualChildren<System.Windows.Controls.Border>(ActivationPanel)
+                .FirstOrDefault(b => b.Padding.Left == 16 && b.Padding.Top == 12);
+            if (inputBorder != null)
+            {
+                inputBorder.Background = new SolidColorBrush(Color.FromArgb(20, 66, 165, 245));
+                inputBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(50, 66, 165, 246));
+            }
+            
+            // 输入框文字
+            if (TxtApiKey != null)
+            {
+                TxtApiKey.Foreground = new SolidColorBrush(Color.FromRgb(33, 33, 33));
+                TxtApiKey.CaretBrush = new SolidColorBrush(Color.FromRgb(66, 165, 245));
+            }
+            
+            // CheckBox 文字
+            if (ChkAutoLogin != null)
+            {
+                ChkAutoLogin.Foreground = new SolidColorBrush(Color.FromRgb(50, 50, 50));
+            }
+            
+            // 帮助文字
+            var helpText = FindVisualChildren<System.Windows.Controls.TextBlock>(ActivationPanel)
+                .FirstOrDefault(tb => tb.Text != null && tb.Text.Contains("微信"));
+            if (helpText != null)
+            {
+                helpText.Foreground = new SolidColorBrush(Color.FromRgb(100, 150, 200));
+            }
+        }
+        
+        /// <summary>
+        /// 递归查找所有指定类型的子元素
+        /// </summary>
+        private IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+        {
+            if (parent == null) yield break;
+            
+            int childCount = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < childCount; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T typedChild)
+                {
+                    yield return typedChild;
+                }
+                
+                foreach (var grandChild in FindVisualChildren<T>(child))
+                {
+                    yield return grandChild;
+                }
             }
         }
     }

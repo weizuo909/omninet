@@ -2931,7 +2931,7 @@ namespace AiCallPlatform.Views
                                 _ => "未知"
                             };
                             
-                            exportSummary.AppendLine($"✓ 界面布局：窗口 {_appData.UiLayout.WindowWidth:F0}x{_appData.UiLayout.WindowHeight:F0}, 侧边栏 {_appData.UiLayout.SidebarWidth:F0}, 主题 {themeText}");
+                            exportSummary.AppendLine($"✓ 界面布局：窗口 {_appData.UiLayout.WindowWidth:F0}x{_appData.UiLayout.WindowHeight:F0}, 侧边栏 {_appData.UiLayout.SidebarWidth:F0}px, API列表 {_appData.UiLayout.ApiConfigListWidth:F0}px, 主题 {themeText}");
                             exportedCount++;
                         }
 
@@ -3253,7 +3253,7 @@ namespace AiCallPlatform.Views
                                     _ => "未知"
                                 };
                                 
-                                importSummary.AppendLine($"✓ 界面布局：窗口 {uiLayout.WindowWidth:F0}x{uiLayout.WindowHeight:F0}, 侧边栏 {uiLayout.SidebarWidth:F0}, 主题 {themeText}");
+                                importSummary.AppendLine($"✓ 界面布局：窗口 {uiLayout.WindowWidth:F0}x{uiLayout.WindowHeight:F0}, 侧边栏 {uiLayout.SidebarWidth:F0}px, API列表 {uiLayout.ApiConfigListWidth:F0}px, 主题 {themeText}");
                                 importedCount++;
                             }
                         }
@@ -5138,16 +5138,17 @@ namespace AiCallPlatform.Views
                     "• 全局配置（系统提示词、用户信息）\n" +
                     "• 所有快捷短语和分类\n" +
                     "• 所有图片附件\n" +
-                    "• 模型库配置（将恢复默认50+模型）\n" +
+                    "• 模型库配置（将恢复默认模型：Claude、GPT、Gemini等）\n" +
                     "• 托盘设置（快捷键、主题、激活密钥）\n" +
                     "• 界面布局（窗口大小位置、侧边栏宽度）\n\n" +
                     "恢复为：\n" +
                     "• 默认的快捷短语分类（默认、问候、请求、感谢、工作、编程）\n" +
                     "• 默认对话分组（默认分组）\n" +
+                    "• 默认模型库（50+模型，含主流AI厂商）\n" +
                     "• 固定快捷键：Alt+空格（快速呼出/隐藏）\n" +
                     "• 可选快捷键：Ctrl+Shift+A（可在设置中自定义）\n" +
-                    "• 明亮主题\n" +
-                    "• 默认界面布局（窗口屏幕80%、侧边栏280px）\n\n" +
+                    "• 跟随系统主题\n" +
+                    "• 默认界面布局（窗口屏幕80%、侧边栏280px、API列表200px）\n\n" +
                     "⚠️ 此操作不可撤销！建议先导出备份！\n\n" +
                     "确定要继续吗？",
                     "确认初始化",
@@ -5221,7 +5222,7 @@ namespace AiCallPlatform.Views
                 // 6. 重置界面布局
                 var defaultLayout = new Models.UiLayoutSettings();
                 _appData.UiLayout = defaultLayout;
-                summary.AppendLine("• 重置界面布局：窗口大小(屏幕80%)、侧边栏(280px)、主题(跟随系统)");
+                summary.AppendLine("• 重置界面布局：窗口大小(屏幕80%)、侧边栏(280px)、API列表(200px)、主题(跟随系统)");
 
                 // 7. 清理图片附件
                 var dataPath = GetDataFilePath();
@@ -5248,12 +5249,13 @@ namespace AiCallPlatform.Views
                 }
                 summary.AppendLine($"• 清除图片附件：{imageCount} 张");
 
-                // 8. 清空模型库（恢复到默认模型）
+                // 8. 重置模型库（恢复到默认模型）
                 var currentModels = ModelLibrary.GetAllModels();
                 int modelCount = currentModels.Count;
-                ModelLibrary.SaveModels(new List<ModelInfo>()); // 清空模型库
-                ModelLibrary.ReloadModels(); // 清除缓存，下次获取时会生成默认模型
-                summary.AppendLine($"• 清空模型库：{modelCount} 个模型（将恢复默认）");
+                ModelLibrary.SaveModels(new List<ModelInfo>()); // 清空当前模型库
+                ModelLibrary.ReloadModels(); // 清除缓存，下次获取时会自动生成默认模型
+                var defaultModels = ModelLibrary.GetAllModels(); // 触发生成默认模型
+                summary.AppendLine($"• 重置模型库：清除 {modelCount} 个模型，恢复 {defaultModels.Count} 个默认模型");
 
                 // 保存数据
                 var dataService = new Services.DataService();
@@ -5389,10 +5391,15 @@ namespace AiCallPlatform.Views
 
                     MessageBox.Show(
                         $"✅ 成功导出界面布局（当前实时状态）\n\n" +
-                        $"窗口大小：{_appData.UiLayout.WindowWidth:F0} x {_appData.UiLayout.WindowHeight:F0}\n" +
-                        $"侧边栏宽度：{_appData.UiLayout.SidebarWidth:F0}\n" +
-                        $"窗口状态：{_appData.UiLayout.WindowState}\n" +
-                        $"主题模式：{themeText}\n\n" +
+                        $"📐 导出内容：\n" +
+                        $"• 窗口大小：{_appData.UiLayout.WindowWidth:F0} x {_appData.UiLayout.WindowHeight:F0}\n" +
+                        $"• 窗口位置：({_appData.UiLayout.WindowLeft:F0}, {_appData.UiLayout.WindowTop:F0})\n" +
+                        $"• 窗口状态：{_appData.UiLayout.WindowState}\n" +
+                        $"• 主题模式：{themeText}\n\n" +
+                        $"📏 分割栏宽度：\n" +
+                        $"• 主窗口侧边栏：{_appData.UiLayout.SidebarWidth:F0} px\n" +
+                        $"• API配置列表：{_appData.UiLayout.ApiConfigListWidth:F0} px\n" +
+                        $"• 模型管理分类：{_appData.UiLayout.ModelManagementCategoryListWidth:F0} px\n\n" +
                         $"文件位置：\n{dialog.FileName}",
                         "导出成功",
                         MessageBoxButton.OK,
@@ -5460,7 +5467,23 @@ namespace AiCallPlatform.Views
                 // 读取布局模板（如果有）
                 layout.LayoutTemplate = _appData.UiLayout?.LayoutTemplate;
                 
-                System.Diagnostics.Debug.WriteLine($"📊 读取当前界面状态 - 窗口:{layout.WindowWidth:F0}x{layout.WindowHeight:F0}, 侧边栏:{layout.SidebarWidth:F0}");
+                // ⭐ 读取API配置列表宽度（从当前设置窗口）
+                if (ApiConfigListColumn != null)
+                {
+                    layout.ApiConfigListWidth = ApiConfigListColumn.ActualWidth;
+                }
+                else if (_appData.UiLayout != null)
+                {
+                    layout.ApiConfigListWidth = _appData.UiLayout.ApiConfigListWidth;
+                }
+                
+                // ⭐ 读取模型管理分类列表宽度（从已保存的值）
+                if (_appData.UiLayout != null)
+                {
+                    layout.ModelManagementCategoryListWidth = _appData.UiLayout.ModelManagementCategoryListWidth;
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"📊 读取当前界面状态 - 窗口:{layout.WindowWidth:F0}x{layout.WindowHeight:F0}, 侧边栏:{layout.SidebarWidth:F0}, API列表:{layout.ApiConfigListWidth:F0}");
                 
                 return layout;
             }
@@ -5500,12 +5523,25 @@ namespace AiCallPlatform.Views
                         return;
                     }
 
+                    string importThemeText = importedLayout.ThemeMode switch
+                    {
+                        0 => "明亮模式",
+                        1 => "暗夜模式",
+                        2 => "跟随系统",
+                        _ => "未知"
+                    };
+                    
                     var result = MessageBox.Show(
                         "⚠️ 确定要导入界面布局吗？\n\n" +
-                        $"导入的布局信息：\n" +
+                        $"📐 导入内容：\n" +
                         $"• 窗口大小：{importedLayout.WindowWidth:F0} x {importedLayout.WindowHeight:F0}\n" +
-                        $"• 侧边栏宽度：{importedLayout.SidebarWidth:F0}\n" +
-                        $"• 窗口状态：{importedLayout.WindowState}\n\n" +
+                        $"• 窗口位置：({importedLayout.WindowLeft:F0}, {importedLayout.WindowTop:F0})\n" +
+                        $"• 窗口状态：{importedLayout.WindowState}\n" +
+                        $"• 主题模式：{importThemeText}\n\n" +
+                        $"📏 分割栏宽度：\n" +
+                        $"• 主窗口侧边栏：{importedLayout.SidebarWidth:F0} px\n" +
+                        $"• API配置列表：{importedLayout.ApiConfigListWidth:F0} px\n" +
+                        $"• 模型管理分类：{importedLayout.ModelManagementCategoryListWidth:F0} px\n\n" +
                         "将覆盖当前的界面布局设置。",
                         "确认导入",
                         MessageBoxButton.YesNo,
@@ -5539,10 +5575,15 @@ namespace AiCallPlatform.Views
 
                         MessageBox.Show(
                             "✅ 界面布局已导入并立即生效！\n\n" +
+                            $"📐 已应用的设置：\n" +
                             $"• 窗口大小：{importedLayout.WindowWidth:F0} x {importedLayout.WindowHeight:F0}\n" +
-                            $"• 侧边栏宽度：{importedLayout.SidebarWidth:F0}\n" +
+                            $"• 窗口位置：({importedLayout.WindowLeft:F0}, {importedLayout.WindowTop:F0})\n" +
                             $"• 窗口状态：{importedLayout.WindowState}\n" +
-                            $"• 主题模式：{themeText}\n" +
+                            $"• 主题模式：{themeText}\n\n" +
+                            $"📏 分割栏宽度：\n" +
+                            $"• 主窗口侧边栏：{importedLayout.SidebarWidth:F0} px\n" +
+                            $"• API配置列表：{importedLayout.ApiConfigListWidth:F0} px\n" +
+                            $"• 模型管理分类：{importedLayout.ModelManagementCategoryListWidth:F0} px\n\n" +
                             (string.IsNullOrEmpty(importedLayout.LayoutTemplate) ? "" : $"• 布局模板：{importedLayout.LayoutTemplate}\n") +
                             (string.IsNullOrEmpty(importedLayout.ScreenDeviceName) ? "" : $"• 目标显示器：{importedLayout.ScreenDeviceName}\n"),
                             "导入成功",
@@ -5797,6 +5838,13 @@ namespace AiCallPlatform.Views
                 {
                     mainWindow.SidebarColumn.Width = new GridLength(uiLayout.SidebarWidth);
                     System.Diagnostics.Debug.WriteLine($"✅ 侧边栏宽度已设置为: {uiLayout.SidebarWidth}px");
+                }
+                
+                // ⭐ 1.5. 应用API配置列表宽度（设置窗口）
+                if (ApiConfigListColumn != null && uiLayout.ApiConfigListWidth > 0)
+                {
+                    ApiConfigListColumn.Width = new GridLength(uiLayout.ApiConfigListWidth);
+                    System.Diagnostics.Debug.WriteLine($"✅ API配置列表宽度已设置为: {uiLayout.ApiConfigListWidth}px");
                 }
 
                 // ⭐ 2. 应用主题模式（完整的主题切换，包括按钮图标和WebView2）
