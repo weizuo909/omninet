@@ -367,7 +367,7 @@
                     Panel.ZIndex="1000"/>
 
                 <!-- 主内容 - TabControl -->
-                <TabControl Grid.Row="0" x:Name="MainTabControl" Margin="0">
+                <TabControl Grid.Row="0" x:Name="MainTabControl" Margin="0" SelectionChanged="MainTabControl_SelectionChanged">
                     <TabControl.Resources>
                         <!-- TabControl样式 - 添加圆角 -->
                         <Style TargetType="TabControl">
@@ -431,7 +431,9 @@
                                             </Border>
                                             
                                             <!-- 内容区域 -->
-                                            <ContentPresenter Grid.Row="1" ContentSource="SelectedContent"/>
+                                            <Border Grid.Row="1" Background="{DynamicResource WindowBackgroundBrush}">
+                                                <ContentPresenter ContentSource="SelectedContent"/>
+                                            </Border>
                                         </Grid>
                                     </ControlTemplate>
                                 </Setter.Value>
@@ -2913,9 +2915,9 @@
                                         </StackPanel>
                                         
                                         <WrapPanel Margin="0,5,0,0">
-                                            <RadioButton x:Name="RbLightMode" Content="☀️ 明亮模式" GroupName="ThemeMode" Margin="0,0,20,0"/>
-                                            <RadioButton x:Name="RbDarkMode" Content="🌙 暗夜模式" GroupName="ThemeMode" Margin="0,0,20,0"/>
-                                            <RadioButton x:Name="RbAutoMode" Content="🔄 跟随系统" GroupName="ThemeMode" IsChecked="True"/>
+                                            <RadioButton x:Name="RbLightMode" Content="☀️ 明亮模式" GroupName="ThemeMode" Margin="0,0,20,0" Foreground="{DynamicResource TextBrush}"/>
+                                            <RadioButton x:Name="RbDarkMode" Content="🌙 暗夜模式" GroupName="ThemeMode" Margin="0,0,20,0" Foreground="{DynamicResource TextBrush}"/>
+                                            <RadioButton x:Name="RbAutoMode" Content="🔄 跟随系统" GroupName="ThemeMode" IsChecked="True" Foreground="{DynamicResource TextBrush}"/>
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
@@ -2944,8 +2946,19 @@
                                             </Grid.ColumnDefinitions>
                                             
                                             <TextBlock Grid.Row="0" Grid.Column="0" Text="字体系列：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="13"/>
-                                            <ComboBox x:Name="CmbFontFamily" Grid.Row="0" Grid.Column="1" Height="36" FontSize="13" Margin="0,0,0,12">
-                                                <!-- 字体列表从系统动态加载，在 LoadSystemFonts() 中填充 -->
+                                            <ComboBox x:Name="CmbFontFamily" 
+                                                     Grid.Row="0" Grid.Column="1" 
+                                                     Height="36" 
+                                                     FontSize="13" 
+                                                     Margin="0,0,0,12"
+                                                     IsEditable="True"
+                                                     IsReadOnly="True"
+                                                     SelectionChanged="CmbFontFamily_SelectionChanged">
+                                                <ComboBox.ItemContainerStyle>
+                                                    <Style TargetType="ComboBoxItem">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                                    </Style>
+                                                </ComboBox.ItemContainerStyle>
                                             </ComboBox>
                                             
                                             <TextBlock Grid.Row="1" Grid.Column="0" Text="字体大小：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="13"/>
@@ -2975,11 +2988,11 @@
                                         <!-- 背景类型选择 -->
                                         <WrapPanel Margin="0,0,0,15">
                                             <RadioButton x:Name="RbSolidBackground" Content="纯色" GroupName="BackgroundType" IsChecked="True"
-                                                        Margin="0,0,20,0" Checked="BackgroundType_Changed"/>
+                                                        Margin="0,0,20,0" Checked="BackgroundType_Changed" Foreground="{DynamicResource TextBrush}"/>
                                             <RadioButton x:Name="RbGradientBackground" Content="渐变" GroupName="BackgroundType"
-                                                        Margin="0,0,20,0" Checked="BackgroundType_Changed"/>
+                                                        Margin="0,0,20,0" Checked="BackgroundType_Changed" Foreground="{DynamicResource TextBrush}"/>
                                             <RadioButton x:Name="RbWallpaperBackground" Content="壁纸" GroupName="BackgroundType"
-                                                        Checked="BackgroundType_Changed"/>
+                                                        Checked="BackgroundType_Changed" Foreground="{DynamicResource TextBrush}"/>
                                         </WrapPanel>
                                         
                                         <!-- 壁纸设置区域 -->
@@ -3042,30 +3055,6 @@
                                         
                                         <TextBlock Text="⚠️ 提示：设置过低的透明度可能影响可用性" 
                                                   FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,10,0,0" Opacity="0.7"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 主题色设置 -->
-                                <Border Background="{DynamicResource ContentBackgroundBrush}"
-                                       BorderBrush="{DynamicResource BorderBrush}"
-                                       BorderThickness="1"
-                                       CornerRadius="10"
-                                       Padding="20"
-                                       Margin="0,0,0,16">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
-                                            <TextBlock Text="🎯" FontSize="20" Margin="0,0,10,0"/>
-                                            <TextBlock Text="主题色调" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
-                                        </StackPanel>
-                                        
-                                        <WrapPanel>
-                                            <Button Content="🔵 蓝色" Tag="#FF007ACC" Click="BtnAccentColor_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,10" Height="36" Width="80" FontSize="12"/>
-                                            <Button Content="🟢 绿色" Tag="#FF28A745" Click="BtnAccentColor_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,10" Height="36" Width="80" FontSize="12"/>
-                                            <Button Content="🟣 紫色" Tag="#FF6F42C1" Click="BtnAccentColor_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,10" Height="36" Width="80" FontSize="12"/>
-                                            <Button Content="🔴 红色" Tag="#FFDC3545" Click="BtnAccentColor_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,10" Height="36" Width="80" FontSize="12"/>
-                                            <Button Content="🟠 橙色" Tag="#FFFD7E14" Click="BtnAccentColor_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,10" Height="36" Width="80" FontSize="12"/>
-                                            <Button Content="🟡 黄色" Tag="#FFFFC107" Click="BtnAccentColor_Click" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,10" Height="36" Width="80" FontSize="12"/>
-                                        </WrapPanel>
                                     </StackPanel>
                                 </Border>
 

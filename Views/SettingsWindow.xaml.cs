@@ -42,15 +42,72 @@ namespace AiCallPlatform.Views
         {
             try
             {
+                _appData = appData;
+                
                 InitializeComponent();
+                
+                // ⭐⭐ 在窗口显示前立即应用主题（解决初始白色背景问题）
+                try
+                {
+                    if (_appData?.ThemeSettings != null)
+                    {
+                        var themeMode = (Helpers.ThemeMode)_appData.ThemeSettings.ThemeMode;
+                        
+                        // ⭐⭐⭐ 如果是跟随系统模式，输出当前系统主题状态
+                        if (themeMode == Helpers.ThemeMode.Auto)
+                        {
+                            bool isSystemDark = Helpers.ThemeManager.IsSystemDarkMode();
+                            System.Diagnostics.Debug.WriteLine($"🔍 检测系统主题: {(isSystemDark ? "暗夜模式" : "明亮模式")}");
+                        }
+                        
+                        // ⭐⭐⭐ 第1步：先应用主题模式（明亮/暗夜/跟随系统），设置全局资源
+                        ApplyThemeToSettingsWindow(themeMode);
+                        
+                        // ⭐⭐⭐ 第2步：显式设置窗口背景（XAML中是Transparent，需要覆盖）
+                        var bgBrush = Application.Current.Resources["WindowBackgroundBrush"] as System.Windows.Media.Brush;
+                        if (bgBrush != null)
+                        {
+                            this.Background = bgBrush;
+                            System.Diagnostics.Debug.WriteLine($"✅ 窗口背景已设置: {bgBrush}");
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine($"⚠️ WindowBackgroundBrush 为 null");
+                        }
+                        
+                        // ⭐⭐⭐ 第3步：再应用完整主题设置（包括字体）
+                        Helpers.ThemeApplier.ApplyThemeSettings(this, _appData.ThemeSettings);
+                        
+                        // ⭐⭐⭐ 第4步：最后应用透明度
+                        this.Opacity = _appData.ThemeSettings.WindowOpacity;
+                        
+                        // ⭐⭐⭐ 第5步：强制刷新窗口布局
+                        this.UpdateLayout();
+                        this.InvalidateVisual();
+                        
+                        System.Diagnostics.Debug.WriteLine($"✅ 窗口初始化完成: 主题={themeMode}, 字体={_appData.ThemeSettings.FontFamily}, 透明度={this.Opacity:P0}");
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ ThemeSettings 为 null，应用默认主题");
+                        // 如果没有主题设置，应用系统主题
+                        ApplyThemeToSettingsWindow(Helpers.ThemeMode.Auto);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"❌ 初始化主题失败: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"❌ 异常详情: {ex.StackTrace}");
+                }
                 
                 // 应用屏幕自适应大小（占屏幕70%）
                 ScreenHelper.ApplyScreenPercentSize(this, 0.7, 0.7);
                 
-                _appData = appData;
-                
             // ✅ 添加 ESC 键关闭功能
             KeyDown += SettingsWindow_KeyDown;
+            
+            // ⭐⭐ 添加 Loaded 事件，确保字体在窗口完全加载后正确显示
+            Loaded += SettingsWindow_Loaded;
             
             // ⭐ 订阅模型库更新事件
             ModelManagementWindow.ModelLibraryUpdated += OnModelLibraryUpdated;
@@ -147,8 +204,30 @@ namespace AiCallPlatform.Views
                 
                 try
                 {
-                    // ⭐ 加载主题设置
+                    // ⭐ 加载主题设置（仅加载UI控件状态）
                     LoadThemeSettings();
+                    
+                    // ⭐⭐⭐ 构造函数中也强制从主窗口同步字体
+                    try
+                    {
+                        var mainWindow = Application.Current.MainWindow;
+                        if (mainWindow != null && mainWindow.FontFamily != null)
+                        {
+                            var currentFont = mainWindow.FontFamily.Source;
+                            System.Diagnostics.Debug.WriteLine($"🔄 [构造函数] 从主窗口读取字体: {currentFont}");
+                            SetFontFamilyComboBox(currentFont);
+                            
+                            // ⭐⭐⭐ 同时应用字体到设置窗口自己！
+                            this.FontFamily = mainWindow.FontFamily;
+                            this.FontSize = mainWindow.FontSize;
+                            
+                            System.Diagnostics.Debug.WriteLine($"✅ [构造函数] 已强制同步主窗口字体到设置窗口自己");
+                        }
+                    }
+                    catch (Exception syncEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ [构造函数] 同步主窗口字体失败: {syncEx.Message}");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -195,15 +274,7 @@ namespace AiCallPlatform.Views
                     System.Diagnostics.Debug.WriteLine($"更新模型库统计失败：{ex.Message}\n{ex.StackTrace}");
                 }
                 
-                try
-                {
-                    // ⭐⭐ 同步主窗口主题到设置窗口
-                    InitializeSettingsTheme();
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"初始化设置窗口主题失败：{ex.Message}\n{ex.StackTrace}");
-                }
+                // ⭐⭐ 主题已在构造函数开始时应用，无需重复初始化
             }
             catch (Exception ex)
             {
@@ -250,43 +321,129 @@ namespace AiCallPlatform.Views
         }
         
         /// <summary>
+        /// 窗口加载完成事件 - 确保字体正确显示
+        /// </summary>
+        private void SettingsWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("🔄 [Loaded事件] 窗口已完全加载，强制同步主题和字体");
+                
+                // ⭐⭐⭐ 重新应用主题（解决跟随系统模式初始化问题）
+                if (_appData?.ThemeSettings != null)
+                {
+                    var themeMode = (Helpers.ThemeMode)_appData.ThemeSettings.ThemeMode;
+                    System.Diagnostics.Debug.WriteLine($"🔄 [Loaded事件] 重新应用主题: {themeMode}");
+                    
+                    // 重新应用主题（确保跟随系统模式正确判断）
+                    ApplyThemeToSettingsWindow(themeMode);
+                    
+                    // 重新设置窗口背景
+                    var bgBrush = Application.Current.Resources["WindowBackgroundBrush"] as System.Windows.Media.Brush;
+                    if (bgBrush != null)
+                    {
+                        this.Background = bgBrush;
+                        System.Diagnostics.Debug.WriteLine($"✅ [Loaded事件] 窗口背景已重新设置");
+                    }
+                    
+                    // 重新应用完整主题设置
+                    Helpers.ThemeApplier.ApplyThemeSettings(this, _appData.ThemeSettings);
+                    
+                    // 强制刷新
+                    this.UpdateLayout();
+                    this.InvalidateVisual();
+                }
+                
+                // ⭐⭐⭐ 使用 Dispatcher 延迟执行，确保 ComboBox 完全渲染后再设置
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        // 从主窗口读取当前使用的字体
+                        var mainWindow = Application.Current.MainWindow;
+                        if (mainWindow != null)
+                        {
+                            var currentFontFamily = mainWindow.FontFamily?.Source;
+                            
+                            if (!string.IsNullOrEmpty(currentFontFamily))
+                            {
+                                System.Diagnostics.Debug.WriteLine($"🔄 [Loaded延迟] 从主窗口读取到字体: {currentFontFamily}");
+                                System.Diagnostics.Debug.WriteLine($"🔄 [Loaded延迟] 主窗口字体大小: {mainWindow.FontSize}px");
+                                System.Diagnostics.Debug.WriteLine($"🔄 [Loaded延迟] ComboBox.Items.Count: {CmbFontFamily.Items.Count}");
+                                System.Diagnostics.Debug.WriteLine($"🔄 [Loaded延迟] ComboBox.SelectedIndex: {CmbFontFamily.SelectedIndex}");
+                                
+                                // 强制设置为主窗口的字体
+                                SetFontFamilyComboBox(currentFontFamily);
+                                
+                                // ⭐⭐⭐ 同步应用主窗口的字体到设置窗口自己！
+                                this.FontFamily = mainWindow.FontFamily;
+                                this.FontSize = mainWindow.FontSize;
+                                
+                                // 额外的强制刷新：直接操作 ComboBox
+                                if (CmbFontFamily.SelectedIndex >= 0)
+                                {
+                                    var selectedItem = CmbFontFamily.Items[CmbFontFamily.SelectedIndex] as ComboBoxItem;
+                                    if (selectedItem != null)
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"🔄 [Loaded延迟] 当前选中项: {selectedItem.Content}");
+                                        
+                                        // 强制触发 SelectionChanged
+                                        var temp = CmbFontFamily.SelectedIndex;
+                                        CmbFontFamily.SelectedIndex = -1;
+                                        CmbFontFamily.UpdateLayout();
+                                        CmbFontFamily.SelectedIndex = temp;
+                                        CmbFontFamily.UpdateLayout();
+                                        
+                                        System.Diagnostics.Debug.WriteLine($"✅ [Loaded延迟] 强制触发 SelectionChanged 完成");
+                                    }
+                                }
+                                
+                                // 同时更新字体大小
+                                if (SliderFontSize != null && mainWindow.FontSize > 0)
+                                {
+                                    SliderFontSize.Value = mainWindow.FontSize;
+                                }
+                                
+                                System.Diagnostics.Debug.WriteLine($"✅ [Loaded延迟] 已强制同步主窗口字体到设置界面");
+                            }
+                            else
+                            {
+                                System.Diagnostics.Debug.WriteLine($"⚠️ [Loaded延迟] 主窗口字体为空，回退到配置文件");
+                                if (_appData?.ThemeSettings != null)
+                                {
+                                    SetFontFamilyComboBox(_appData.ThemeSettings.FontFamily);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine($"⚠️ [Loaded延迟] 无法获取主窗口");
+                        }
+                    }
+                    catch (Exception innerEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"❌ [Loaded延迟] 内部错误: {innerEx.Message}");
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ [Loaded事件] 设置字体失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
         /// 应用主题到设置窗口
         /// </summary>
         private void ApplyThemeToSettingsWindow(Helpers.ThemeMode mode)
         {
             try
             {
-                var lightTheme = new ResourceDictionary { Source = new Uri("pack://application:,,,/Helpers/LightTheme.xaml") };
-                var darkTheme = new ResourceDictionary { Source = new Uri("pack://application:,,,/Helpers/DarkTheme.xaml") };
+                // ⭐ 直接使用 ThemeManager 应用主题到全局资源
+                // 这样会确保所有动态资源（如 ContentBackgroundBrush）都被正确设置
+                Helpers.ThemeManager.ApplyTheme(this, mode);
                 
-                // 移除现有主题
-                var existingTheme = Resources.MergedDictionaries.FirstOrDefault(d => 
-                    d.Source != null && (d.Source.ToString().Contains("LightTheme") || d.Source.ToString().Contains("DarkTheme")));
-                if (existingTheme != null)
-                {
-                    Resources.MergedDictionaries.Remove(existingTheme);
-                }
-                
-                // 应用新主题
-                switch (mode)
-                {
-                    case Helpers.ThemeMode.Light:
-                        Resources.MergedDictionaries.Add(lightTheme);
-                        System.Diagnostics.Debug.WriteLine("✅ 设置窗口：明亮主题已应用");
-                        break;
-                    
-                    case Helpers.ThemeMode.Dark:
-                        Resources.MergedDictionaries.Add(darkTheme);
-                        System.Diagnostics.Debug.WriteLine("✅ 设置窗口：暗夜主题已应用");
-                        break;
-                    
-                    case Helpers.ThemeMode.Auto:
-                        // 跟随系统主题
-                        bool isDarkMode = Helpers.ThemeManager.IsSystemDarkMode();
-                        Resources.MergedDictionaries.Add(isDarkMode ? darkTheme : lightTheme);
-                        System.Diagnostics.Debug.WriteLine($"✅ 设置窗口：自动主题已应用 ({(isDarkMode ? "暗夜" : "明亮")})");
-                        break;
-                }
+                System.Diagnostics.Debug.WriteLine($"✅ 设置窗口：主题已应用 ({mode})");
             }
             catch (Exception ex)
             {
@@ -6177,13 +6334,10 @@ namespace AiCallPlatform.Views
                     CmbFontFamily.Items.Add(item);
                 }
 
-                // 默认选择第一个（通常是 Microsoft YaHei UI）
-                if (CmbFontFamily.Items.Count > 0)
-                {
-                    CmbFontFamily.SelectedIndex = 0;
-                }
+                // ⚠️ 不要在这里设置默认选项，应该由 LoadThemeSettings() 根据主题文件设置
+                // 如果没有主题设置，SetFontFamilyComboBox() 会自动设置为第一个
 
-                System.Diagnostics.Debug.WriteLine($"✅ 已加载 {CmbFontFamily.Items.Count - 1} 种字体到下拉框");
+                System.Diagnostics.Debug.WriteLine($"✅ 已加载 {CmbFontFamily.Items.Count - 1} 种字体到下拉框（包括分隔符）");
             }
             catch (Exception ex)
             {
@@ -6207,9 +6361,18 @@ namespace AiCallPlatform.Views
         {
             try
             {
-                if (_appData?.ThemeSettings == null) return;
+                if (_appData?.ThemeSettings == null)
+                {
+                    System.Diagnostics.Debug.WriteLine("⚠️ [LoadThemeSettings] _appData.ThemeSettings 为空");
+                    return;
+                }
 
                 var settings = _appData.ThemeSettings;
+                
+                System.Diagnostics.Debug.WriteLine("========== 开始加载主题设置 ==========");
+                System.Diagnostics.Debug.WriteLine($"📝 [LoadThemeSettings] 主题模式: {settings.ThemeMode}");
+                System.Diagnostics.Debug.WriteLine($"📝 [LoadThemeSettings] 字体系列: {settings.FontFamily}");
+                System.Diagnostics.Debug.WriteLine($"📝 [LoadThemeSettings] 字体大小: {settings.FontSize}");
 
                 // 主题模式
                 switch (settings.ThemeMode)
@@ -6220,7 +6383,10 @@ namespace AiCallPlatform.Views
                 }
 
                 // 字体设置
+                System.Diagnostics.Debug.WriteLine($"🔤 [LoadThemeSettings] 准备设置字体: {settings.FontFamily}");
                 SetFontFamilyComboBox(settings.FontFamily);
+                System.Diagnostics.Debug.WriteLine($"🔤 [LoadThemeSettings] 字体设置完成，当前 SelectedIndex: {CmbFontFamily.SelectedIndex}");
+                
                 SliderFontSize.Value = settings.FontSize;
 
                 // 背景类型
@@ -6257,11 +6423,26 @@ namespace AiCallPlatform.Views
         {
             try
             {
-                if (string.IsNullOrEmpty(fontFamily) || CmbFontFamily.Items.Count == 0)
+                if (CmbFontFamily.Items.Count == 0)
                 {
-                    CmbFontFamily.SelectedIndex = 0;
+                    System.Diagnostics.Debug.WriteLine("⚠️ 字体列表为空，无法设置字体");
                     return;
                 }
+
+                if (string.IsNullOrEmpty(fontFamily))
+                {
+                    CmbFontFamily.SelectedIndex = 0;
+                    RefreshComboBoxDisplay();
+                    System.Diagnostics.Debug.WriteLine("⚠️ 字体名称为空，使用默认字体");
+                    return;
+                }
+
+                // ⭐ 处理多字体回退列表（例如："Microsoft YaHei UI,Segoe UI,微软雅黑"）
+                // 尝试匹配列表中的第一个字体
+                string[] fontList = fontFamily.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+                string primaryFont = fontList[0].Trim();
+
+                System.Diagnostics.Debug.WriteLine($"🔍 尝试匹配字体: {primaryFont} (原始: {fontFamily})");
 
                 // 遍历所有字体项，查找匹配的字体
                 for (int i = 0; i < CmbFontFamily.Items.Count; i++)
@@ -6274,16 +6455,40 @@ namespace AiCallPlatform.Views
                     
                     if (item is ComboBoxItem comboBoxItem)
                     {
-                        string itemFontName = comboBoxItem.Tag?.ToString() ?? comboBoxItem.Content?.ToString();
+                        string itemFontName = comboBoxItem.Tag?.ToString();
                         
-                        // 精确匹配或包含匹配
-                        if (!string.IsNullOrEmpty(itemFontName) && 
-                            (itemFontName.Equals(fontFamily, StringComparison.OrdinalIgnoreCase) ||
-                             fontFamily.IndexOf(itemFontName, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                             itemFontName.IndexOf(fontFamily, StringComparison.OrdinalIgnoreCase) >= 0))
+                        if (string.IsNullOrEmpty(itemFontName))
+                            continue;
+
+                        // ⭐⭐ 精确匹配（优先）
+                        if (itemFontName.Equals(primaryFont, StringComparison.OrdinalIgnoreCase))
                         {
                             CmbFontFamily.SelectedIndex = i;
-                            System.Diagnostics.Debug.WriteLine($"✅ 字体匹配成功: {fontFamily} → {itemFontName}");
+                            RefreshComboBoxDisplay();
+                            System.Diagnostics.Debug.WriteLine($"✅ 字体精确匹配成功: {primaryFont} → {itemFontName}");
+                            return;
+                        }
+
+                        // ⭐ 尝试匹配字体列表中的其他字体
+                        foreach (var fallbackFont in fontList)
+                        {
+                            string trimmedFont = fallbackFont.Trim();
+                            if (itemFontName.Equals(trimmedFont, StringComparison.OrdinalIgnoreCase))
+                            {
+                                CmbFontFamily.SelectedIndex = i;
+                                RefreshComboBoxDisplay();
+                                System.Diagnostics.Debug.WriteLine($"✅ 字体回退匹配成功: {trimmedFont} → {itemFontName}");
+                                return;
+                            }
+                        }
+
+                        // ⭐ 模糊匹配（包含关系）
+                        if (itemFontName.IndexOf(primaryFont, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            primaryFont.IndexOf(itemFontName, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            CmbFontFamily.SelectedIndex = i;
+                            RefreshComboBoxDisplay();
+                            System.Diagnostics.Debug.WriteLine($"✅ 字体模糊匹配成功: {primaryFont} → {itemFontName}");
                             return;
                         }
                     }
@@ -6291,15 +6496,154 @@ namespace AiCallPlatform.Views
 
                 // 如果没有找到匹配的字体，默认选择第一个
                 CmbFontFamily.SelectedIndex = 0;
-                System.Diagnostics.Debug.WriteLine($"⚠️ 未找到匹配的字体: {fontFamily}，使用默认字体");
+                RefreshComboBoxDisplay();
+                System.Diagnostics.Debug.WriteLine($"⚠️ 未找到匹配的字体: {primaryFont}，使用默认字体");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 设置字体下拉框失败: {ex.Message}");
-                CmbFontFamily.SelectedIndex = 0;
+                if (CmbFontFamily.Items.Count > 0)
+                {
+                    CmbFontFamily.SelectedIndex = 0;
+                    RefreshComboBoxDisplay();
+                }
             }
         }
 
+        /// <summary>
+        /// 强制刷新ComboBox显示文本（解决UI显示不更新的问题）
+        /// </summary>
+        private void RefreshComboBoxDisplay()
+        {
+            try
+            {
+                if (CmbFontFamily == null) return;
+
+                var currentIndex = CmbFontFamily.SelectedIndex;
+                if (currentIndex >= 0 && currentIndex < CmbFontFamily.Items.Count)
+                {
+                    var selectedItem = CmbFontFamily.Items[currentIndex];
+                    
+                    // ⭐⭐ 方法1：强制重新绑定（立即执行，不使用异步）
+                    CmbFontFamily.SelectedItem = null; // 先清空
+                    CmbFontFamily.SelectedItem = selectedItem; // 再设置回去
+                    
+                    // ⭐⭐ 方法2：立即更新布局
+                    CmbFontFamily.UpdateLayout();
+                    
+                    // ⭐⭐ 方法3：强制刷新可视树
+                    CmbFontFamily.InvalidateVisual();
+                    
+                    // ⭐⭐⭐ 方法4：直接设置Text（因为ComboBox是IsEditable=True）
+                    if (selectedItem is ComboBoxItem item && item.Content != null)
+                    {
+                        var displayText = item.Content.ToString();
+                        
+                        // 直接设置 Text 属性（ComboBox 已设为 IsEditable=True）
+                        CmbFontFamily.Text = displayText;
+                        
+                        System.Diagnostics.Debug.WriteLine($"🔄 [同步] 强制设置Text: '{displayText}' (Index: {currentIndex})");
+                        System.Diagnostics.Debug.WriteLine($"🔄 [同步] ComboBox.Text 当前值: '{CmbFontFamily.Text}'");
+                        System.Diagnostics.Debug.WriteLine($"🔄 [同步] SelectedIndex: {CmbFontFamily.SelectedIndex}");
+                        System.Diagnostics.Debug.WriteLine($"🔄 [同步] SelectedItem: {CmbFontFamily.SelectedItem}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 刷新ComboBox显示失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 标签页切换时的事件处理（确保字体ComboBox显示正确）
+        /// </summary>
+        private void MainTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            try
+            {
+                // 只处理TabControl本身的SelectionChanged，不处理子控件的
+                if (e.Source != sender)
+                    return;
+
+                var tabControl = sender as TabControl;
+                if (tabControl == null) return;
+
+                // 获取当前选中的标签页
+                var selectedTab = tabControl.SelectedItem as TabItem;
+                if (selectedTab == null) return;
+
+                var tabHeader = selectedTab.Header?.ToString() ?? "";
+                System.Diagnostics.Debug.WriteLine($"📑 切换到标签页: {tabHeader}");
+
+                // 如果切换到"主题设置"标签页，刷新字体ComboBox显示
+                if (tabHeader.Contains("主题设置") || tabHeader.Contains("Theme"))
+                {
+                    System.Diagnostics.Debug.WriteLine($"🎨 检测到切换到主题设置页，准备刷新字体显示...");
+                    
+                    // 延迟一点点时间，确保UI完全渲染
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            // 从主窗口读取当前字体
+                            var mainWindow = Application.Current.MainWindow;
+                            if (mainWindow != null && CmbFontFamily != null)
+                            {
+                                var currentFont = mainWindow.FontFamily?.Source;
+                                if (!string.IsNullOrEmpty(currentFont))
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"🔄 [标签切换] 当前主窗口字体: {currentFont}");
+                                    System.Diagnostics.Debug.WriteLine($"🔄 [标签切换] ComboBox.SelectedIndex: {CmbFontFamily.SelectedIndex}");
+                                    System.Diagnostics.Debug.WriteLine($"🔄 [标签切换] ComboBox.Text: '{CmbFontFamily.Text}'");
+                                    
+                                    // 强制刷新显示
+                                    RefreshComboBoxDisplay();
+                                    
+                                    System.Diagnostics.Debug.WriteLine($"✅ [标签切换] 字体ComboBox已刷新");
+                                    System.Diagnostics.Debug.WriteLine($"✅ [标签切换] 刷新后 ComboBox.Text: '{CmbFontFamily.Text}'");
+                                }
+                            }
+                        }
+                        catch (Exception innerEx)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"❌ [标签切换] 刷新字体显示失败: {innerEx.Message}");
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Loaded);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 标签页切换处理失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 字体下拉框选择变更事件 - 强制更新显示
+        /// </summary>
+        private void CmbFontFamily_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            try
+            {
+                if (CmbFontFamily == null || CmbFontFamily.SelectedIndex < 0)
+                    return;
+                
+                var selectedItem = CmbFontFamily.SelectedItem as ComboBoxItem;
+                if (selectedItem != null)
+                {
+                    var fontName = selectedItem.Content?.ToString();
+                    System.Diagnostics.Debug.WriteLine($"📝 [SelectionChanged] 字体已变更: {fontName} (Index: {CmbFontFamily.SelectedIndex})");
+                    
+                    // 强制更新 ComboBox 的显示
+                    CmbFontFamily.UpdateLayout();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ [SelectionChanged] 错误: {ex.Message}");
+            }
+        }
+        
         /// <summary>
         /// 背景类型改变事件
         /// </summary>
@@ -6336,71 +6680,6 @@ namespace AiCallPlatform.Views
             catch (Exception ex)
             {
                 MessageBox.Show($"选择壁纸失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        /// <summary>
-        /// 主题色按钮点击
-        /// </summary>
-        private void BtnAccentColor_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                if (sender is Button btn && btn.Tag is string colorHex)
-                {
-                    // 保存到设置
-                    if (_appData?.ThemeSettings != null)
-                    {
-                        _appData.ThemeSettings.AccentColor = colorHex;
-                        System.Diagnostics.Debug.WriteLine($"🎨 主题色已选择: {colorHex}");
-                    }
-                    
-                    // 立即预览效果（无需点击应用按钮）
-                    ApplyAccentColor(colorHex);
-                    
-                    // 保存到配置文件
-                    var dataService = new Services.DataService();
-                    dataService.SaveData(_appData);
-                    
-                    System.Diagnostics.Debug.WriteLine($"✅ 主题色已应用并保存: {colorHex}");
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"❌ 选择主题色失败: {ex.Message}");
-            }
-        }
-        
-        /// <summary>
-        /// 应用主题色到应用程序
-        /// </summary>
-        private void ApplyAccentColor(string colorHex)
-        {
-            try
-            {
-                var color = (Color)ColorConverter.ConvertFromString(colorHex);
-                
-                // 应用到主窗口资源
-                var mainWindow = Application.Current.MainWindow;
-                if (mainWindow != null)
-                {
-                    mainWindow.Resources["AccentColor"] = color;
-                    mainWindow.Resources["AccentBrush"] = new SolidColorBrush(color);
-                }
-                
-                // 应用到设置窗口资源
-                this.Resources["AccentColor"] = color;
-                this.Resources["AccentBrush"] = new SolidColorBrush(color);
-                
-                // 应用到应用程序资源（全局）
-                Application.Current.Resources["AccentColor"] = color;
-                Application.Current.Resources["AccentBrush"] = new SolidColorBrush(color);
-                
-                System.Diagnostics.Debug.WriteLine($"✅ 主题色已应用: {colorHex}");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"❌ 应用主题色失败: {ex.Message}");
             }
         }
 
@@ -6492,6 +6771,7 @@ namespace AiCallPlatform.Views
                 // 保存到配置文件
                 var dataService = new Services.DataService();
                 dataService.SaveData(_appData);
+                System.Diagnostics.Debug.WriteLine("✅ 主题设置已保存到文件");
 
                 // 应用到主窗口
                 ApplyThemeSettingsToMainWindow();
@@ -6501,6 +6781,11 @@ namespace AiCallPlatform.Views
                 {
                     _appData.TraySettings.ThemeMode = settings.ThemeMode;
                 }
+
+                // ⭐⭐ 刷新设置窗口的字体显示（确保下次打开时显示正确）
+                // 重新加载主题设置到界面，确保字体下拉框显示与保存的一致
+                SetFontFamilyComboBox(settings.FontFamily);
+                System.Diagnostics.Debug.WriteLine($"✅ 已刷新设置窗口字体显示: {settings.FontFamily}");
 
                 MessageBox.Show("主题设置已应用！\n\n部分设置可能需要重启应用才能完全生效。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 
@@ -6571,6 +6856,16 @@ namespace AiCallPlatform.Views
                 // ⭐⭐ 同时应用到设置窗口
                 ApplyThemeToSettingsWindow(themeMode);
                 
+                // ⭐⭐⭐ 显式设置窗口背景
+                var bgBrush = Application.Current.Resources["WindowBackgroundBrush"] as System.Windows.Media.Brush;
+                if (bgBrush != null)
+                {
+                    this.Background = bgBrush;
+                }
+                
+                // ⭐⭐⭐ 重要：同步应用字体到设置窗口！
+                Helpers.ThemeApplier.ApplyThemeSettings(this, _appData.ThemeSettings);
+                
                 // ⭐⭐ 应用透明度到设置窗口
                 this.Opacity = _appData.ThemeSettings.WindowOpacity;
                 
@@ -6591,3 +6886,4 @@ namespace AiCallPlatform.Views
         #endregion
     }
 }
+

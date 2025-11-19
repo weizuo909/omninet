@@ -77,10 +77,11 @@ namespace AiCallPlatform.Models
         /// </summary>
         public int BlurAmount { get; set; }
 
-        /// <summary>
-        /// 主题色调（主色调，用于按钮、链接等）
-        /// </summary>
-        public string AccentColor { get; set; }
+        // ⭐ 主题色调功能已移除（不常用）
+        // /// <summary>
+        // /// 主题色调（主色调，用于按钮、链接等）
+        // /// </summary>
+        // public string AccentColor { get; set; }
 
         /// <summary>
         /// 聊天气泡圆角大小（像素）
@@ -101,7 +102,7 @@ namespace AiCallPlatform.Models
         {
             // 默认值
             ThemeMode = 2; // 跟随系统
-            FontFamily = "Microsoft YaHei UI,Segoe UI,微软雅黑"; // 默认字体
+            FontFamily = "Microsoft YaHei UI"; // ⭐ 默认字体（单一字体，便于匹配）
             FontSize = 14; // 默认字体大小
             
             BackgroundType = 0; // 纯色
@@ -118,7 +119,7 @@ namespace AiCallPlatform.Models
             EnableBackgroundBlur = false;
             BlurAmount = 20;
             
-            AccentColor = "#FF007ACC"; // 蓝色主题色
+            // AccentColor = "#FF007ACC"; // 蓝色主题色（功能已移除）
             
             ChatBubbleCornerRadius = 12;
             ChatMessageSpacing = 16;

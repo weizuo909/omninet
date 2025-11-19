@@ -86,6 +86,55 @@ namespace AiCallPlatform.Services
                 System.Diagnostics.Debug.WriteLine($"IsActivated: {data.TraySettings?.IsActivated}");
                 System.Diagnostics.Debug.WriteLine($"ActivationApiKey长度: {data.TraySettings?.ActivationApiKey?.Length ?? 0}");
                 
+                // ⭐⭐⭐ 关键日志：保存前检查 ThemeSettings.FontFamily
+                if (data.ThemeSettings != null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"💾 [保存前] ThemeSettings.FontFamily: {data.ThemeSettings.FontFamily}");
+                    System.Diagnostics.Debug.WriteLine($"💾 [保存前] ThemeSettings.FontSize: {data.ThemeSettings.FontSize}");
+                    System.Diagnostics.Debug.WriteLine($"💾 [保存前] ThemeSettings.ThemeMode: {data.ThemeSettings.ThemeMode}");
+                    
+                    // ⭐⭐⭐ 保护机制：如果 FontFamily 是默认值，但主窗口使用的是其他字体，保持主窗口的字体
+                    try
+                    {
+                        var mainWindow = System.Windows.Application.Current.MainWindow;
+                        if (mainWindow != null && mainWindow.FontFamily != null)
+                        {
+                            var mainWindowFont = mainWindow.FontFamily.Source;
+                            
+                            // 如果主窗口字体与 ThemeSettings 不一致，使用主窗口的字体
+                            if (!string.IsNullOrEmpty(mainWindowFont) && 
+                                !mainWindowFont.Equals(data.ThemeSettings.FontFamily, StringComparison.OrdinalIgnoreCase))
+                            {
+                                System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] 检测到字体不一致！");
+                                System.Diagnostics.Debug.WriteLine($"  - ThemeSettings.FontFamily: {data.ThemeSettings.FontFamily}");
+                                System.Diagnostics.Debug.WriteLine($"  - 主窗口FontFamily: {mainWindowFont}");
+                                System.Diagnostics.Debug.WriteLine($"  - 决定：保持主窗口字体 (更可靠)");
+                                
+                                // 使用主窗口的字体（因为主窗口是实际显示的）
+                                data.ThemeSettings.FontFamily = mainWindowFont;
+                                
+                                System.Diagnostics.Debug.WriteLine($"✅ [保存前] FontFamily 已同步为主窗口字体: {mainWindowFont}");
+                            }
+                            
+                            // 同时同步字体大小
+                            if (mainWindow.FontSize > 0 && Math.Abs(mainWindow.FontSize - data.ThemeSettings.FontSize) > 0.1)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] 字体大小不一致: ThemeSettings={data.ThemeSettings.FontSize}, 主窗口={mainWindow.FontSize}");
+                                data.ThemeSettings.FontSize = mainWindow.FontSize;
+                                System.Diagnostics.Debug.WriteLine($"✅ [保存前] FontSize 已同步为主窗口字体大小: {mainWindow.FontSize}");
+                            }
+                        }
+                    }
+                    catch (Exception syncEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] 同步主窗口字体失败: {syncEx.Message}");
+                    }
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] ThemeSettings 为 null！");
+                }
+                
                 var json = JsonConvert.SerializeObject(data, Formatting.Indented);
                 File.WriteAllText(DataFile, json);
                 
@@ -155,6 +204,16 @@ namespace AiCallPlatform.Services
                 if (data.QuickPhrases == null)
                 {
                     data.QuickPhrases = new System.Collections.Generic.List<QuickPhrase>();
+                }
+                // ⭐⭐ 关键：确保 ThemeSettings 不为 null
+                if (data.ThemeSettings == null)
+                {
+                    data.ThemeSettings = new ThemeSettings();
+                    System.Diagnostics.Debug.WriteLine("⚠️ ThemeSettings 为空，创建默认对象");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"✅ ThemeSettings 已加载: FontFamily={data.ThemeSettings.FontFamily}, FontSize={data.ThemeSettings.FontSize}");
                 }
                 if (data.QuickPhraseCategories == null || data.QuickPhraseCategories.Count == 0)
                 {
