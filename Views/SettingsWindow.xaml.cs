@@ -6324,11 +6324,12 @@ namespace AiCallPlatform.Views
                     
                     if (font != null)
                     {
+                        var displayName = Helpers.FontHelper.GetDisplayName(font.Source);
                         var item = new ComboBoxItem
                         {
-                            Content = Helpers.FontHelper.GetDisplayName(font.Source), // ⭐⭐ 显示中文名
-                            Tag = font.Source // Tag 保存实际字体名
-                            // ⚠️ 不设置 FontFamily，避免某些字体导致文字显示为乱码
+                            Content = displayName, // ⭐⭐ 显示中文名
+                            Tag = font.Source, // Tag 保存实际字体名
+                            FontFamily = new FontFamily("Microsoft YaHei UI") // ⭐ 使用固定字体显示，确保可读性
                         };
                         CmbFontFamily.Items.Add(item);
                         systemFonts.Remove(font); // 避免重复添加
@@ -6343,11 +6344,12 @@ namespace AiCallPlatform.Views
                     
                     if (font != null)
                     {
+                        var displayName = Helpers.FontHelper.GetDisplayName(font.Source);
                         var item = new ComboBoxItem
                         {
-                            Content = Helpers.FontHelper.GetDisplayName(font.Source), // ⭐⭐ 显示中文名或英文名
-                            Tag = font.Source // Tag 保存实际字体名
-                            // ⚠️ 不设置 FontFamily，避免某些字体导致文字显示为乱码
+                            Content = displayName, // ⭐⭐ 显示中文名或英文名
+                            Tag = font.Source, // Tag 保存实际字体名
+                            FontFamily = new FontFamily("Microsoft YaHei UI") // ⭐ 使用固定字体显示，确保可读性
                         };
                         CmbFontFamily.Items.Add(item);
                         systemFonts.Remove(font);
@@ -6363,11 +6365,12 @@ namespace AiCallPlatform.Views
                 // 添加剩余的所有系统字体
                 foreach (var font in systemFonts)
                 {
+                    var displayName = Helpers.FontHelper.GetDisplayName(font.Source);
                     var item = new ComboBoxItem
                     {
-                        Content = Helpers.FontHelper.GetDisplayName(font.Source), // ⭐⭐ 显示本地化名称
-                        Tag = font.Source // Tag 保存实际字体名
-                        // ⚠️ 不设置 FontFamily，避免某些字体导致文字显示为乱码
+                        Content = displayName, // ⭐⭐ 显示本地化名称
+                        Tag = font.Source, // Tag 保存实际字体名
+                        FontFamily = new FontFamily("Microsoft YaHei UI") // ⭐ 使用固定字体显示，确保可读性
                     };
                     CmbFontFamily.Items.Add(item);
                 }
@@ -6382,12 +6385,13 @@ namespace AiCallPlatform.Views
                 System.Diagnostics.Debug.WriteLine($"❌ 加载系统字体失败: {ex.Message}");
                 
                 // 如果加载失败，添加几个常用字体作为后备
-                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "微软雅黑 (默认)", Tag = "Microsoft YaHei UI" });
-                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "宋体", Tag = "SimSun" });
-                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "黑体", Tag = "SimHei" });
-                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "楷体", Tag = "KaiTi" });
-                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "Arial", Tag = "Arial" });
-                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "Segoe UI", Tag = "Segoe UI" });
+                var fallbackFont = new FontFamily("Microsoft YaHei UI");
+                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "微软雅黑 (默认)", Tag = "Microsoft YaHei UI", FontFamily = fallbackFont });
+                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "宋体", Tag = "SimSun", FontFamily = fallbackFont });
+                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "黑体", Tag = "SimHei", FontFamily = fallbackFont });
+                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "楷体", Tag = "KaiTi", FontFamily = fallbackFont });
+                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "Arial", Tag = "Arial", FontFamily = fallbackFont });
+                CmbFontFamily.Items.Add(new ComboBoxItem { Content = "Segoe UI", Tag = "Segoe UI", FontFamily = fallbackFont });
                 CmbFontFamily.SelectedIndex = 0;
             }
         }
@@ -6494,16 +6498,28 @@ namespace AiCallPlatform.Views
                     if (item is ComboBoxItem comboBoxItem)
                     {
                         string itemFontName = comboBoxItem.Tag?.ToString();
+                        string itemDisplayName = comboBoxItem.Content?.ToString();
                         
                         if (string.IsNullOrEmpty(itemFontName))
                             continue;
 
-                        // ⭐⭐ 精确匹配（优先）
+                        // ⭐⭐⭐ 同时匹配 Tag（英文名）和 Content（中文名）
+                        // 精确匹配 Tag（优先）
                         if (itemFontName.Equals(primaryFont, StringComparison.OrdinalIgnoreCase))
                         {
                             CmbFontFamily.SelectedIndex = i;
                             RefreshComboBoxDisplay();
-                            System.Diagnostics.Debug.WriteLine($"✅ 字体精确匹配成功: {primaryFont} → {itemFontName}");
+                            System.Diagnostics.Debug.WriteLine($"✅ 字体Tag精确匹配成功: {primaryFont} → {itemFontName}");
+                            return;
+                        }
+                        
+                        // 精确匹配 Content（中文名）
+                        if (!string.IsNullOrEmpty(itemDisplayName) && 
+                            itemDisplayName.Equals(primaryFont, StringComparison.OrdinalIgnoreCase))
+                        {
+                            CmbFontFamily.SelectedIndex = i;
+                            RefreshComboBoxDisplay();
+                            System.Diagnostics.Debug.WriteLine($"✅ 字体Content精确匹配成功: {primaryFont} → {itemDisplayName} (Tag={itemFontName})");
                             return;
                         }
 
@@ -6511,22 +6527,37 @@ namespace AiCallPlatform.Views
                         foreach (var fallbackFont in fontList)
                         {
                             string trimmedFont = fallbackFont.Trim();
+                            
+                            // 匹配 Tag
                             if (itemFontName.Equals(trimmedFont, StringComparison.OrdinalIgnoreCase))
                             {
                                 CmbFontFamily.SelectedIndex = i;
                                 RefreshComboBoxDisplay();
-                                System.Diagnostics.Debug.WriteLine($"✅ 字体回退匹配成功: {trimmedFont} → {itemFontName}");
+                                System.Diagnostics.Debug.WriteLine($"✅ 字体Tag回退匹配成功: {trimmedFont} → {itemFontName}");
+                                return;
+                            }
+                            
+                            // 匹配 Content
+                            if (!string.IsNullOrEmpty(itemDisplayName) && 
+                                itemDisplayName.Equals(trimmedFont, StringComparison.OrdinalIgnoreCase))
+                            {
+                                CmbFontFamily.SelectedIndex = i;
+                                RefreshComboBoxDisplay();
+                                System.Diagnostics.Debug.WriteLine($"✅ 字体Content回退匹配成功: {trimmedFont} → {itemDisplayName}");
                                 return;
                             }
                         }
 
-                        // ⭐ 模糊匹配（包含关系）
-                        if (itemFontName.IndexOf(primaryFont, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            primaryFont.IndexOf(itemFontName, StringComparison.OrdinalIgnoreCase) >= 0)
+                        // ⭐ 模糊匹配（包含关系）- 同时检查 Tag 和 Content
+                        if ((itemFontName.IndexOf(primaryFont, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            primaryFont.IndexOf(itemFontName, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                            (!string.IsNullOrEmpty(itemDisplayName) && 
+                             (itemDisplayName.IndexOf(primaryFont, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              primaryFont.IndexOf(itemDisplayName, StringComparison.OrdinalIgnoreCase) >= 0)))
                         {
                             CmbFontFamily.SelectedIndex = i;
                             RefreshComboBoxDisplay();
-                            System.Diagnostics.Debug.WriteLine($"✅ 字体模糊匹配成功: {primaryFont} → {itemFontName}");
+                            System.Diagnostics.Debug.WriteLine($"✅ 字体模糊匹配成功: {primaryFont} → Tag={itemFontName}, Content={itemDisplayName}");
                             return;
                         }
                     }
