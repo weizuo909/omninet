@@ -40,6 +40,7 @@
         <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
         <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
         <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
+        <conv:FontSizeConverter x:Key="FontSizeConverter"/>
 
         <!-- 超细现代化滚动条样式 - 垂直 -->
         <Style TargetType="{x:Type ScrollBar}">
@@ -1373,19 +1374,17 @@
                                     <!-- 优化版：单行紧凑展示，统一高度 -->
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="{Binding Title}" 
-                                                  FontSize="13" 
+                                                  FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.93}" 
                                                   FontWeight="Medium"
+                                                  FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                                   Foreground="{DynamicResource TextBrush}"
-                                                  TextTrimming="CharacterEllipsis"
-                                                  MaxHeight="18"
-                                                  LineHeight="18"/>
+                                                  TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding UpdatedAt, StringFormat='{}{0:MM-dd HH:mm}'}" 
-                                                  FontSize="10" 
+                                                  FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.71}" 
+                                                  FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                   Opacity="0.7"
-                                                  Margin="0,2,0,0"
-                                                  MaxHeight="14"
-                                                  LineHeight="14"/>
+                                                  Margin="0,2,0,0"/>
                                     </StackPanel>
 
                                     <!-- 删除按钮 - 默认隐藏，悬停时淡入显示 -->
@@ -1658,9 +1657,9 @@
                     <!-- 模型标签 + 联网搜索开关 -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="🤖 模型" 
-                                   FontSize="13.5" 
+                                   FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.96}" 
                                    FontWeight="SemiBold"
-                                   FontFamily="Segoe UI, Microsoft YaHei UI, SimHei"
+                                   FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                    Foreground="{DynamicResource TextBrush}"
                                    VerticalAlignment="Center"
                                    TextOptions.TextFormattingMode="Display"
@@ -1730,9 +1729,9 @@
                                       SelectedItem="{Binding CurrentApiConfig}"
                                       DisplayMemberPath="Name"
                                       Padding="10,0"
-                                      FontSize="13"
+                                      FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.93}"
+                                      FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                       FontWeight="Medium"
-                                      FontFamily="Segoe UI, Microsoft YaHei UI, SimHei"
                                       BorderThickness="0"
                                       Background="Transparent"
                                       Foreground="{DynamicResource TextBrush}"
@@ -1747,9 +1746,9 @@
                             <!-- 价格提示 - 右侧显示 -->
                             <TextBlock Grid.Column="1"
                                        Text="{Binding CurrentModelPriceDisplay}"
-                                       FontSize="10"
+                                       FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.71}"
                                        FontWeight="Normal"
-                                       FontFamily="Consolas, Segoe UI"
+                                       FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        Margin="0,0,10,0"
                                        Opacity="0.7"
@@ -1801,9 +1800,9 @@
                             </Border.Effect>
                             <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">
                                 <TextBlock Text="{Binding CurrentGroupCostDisplayCNY}"
-                                           FontSize="13"
+                                           FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.93}"
                                            FontWeight="SemiBold"
-                                           FontFamily="Consolas, Segoe UI, Microsoft YaHei UI"
+                                           FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                            Foreground="#FF6B35"
                                            TextOptions.TextFormattingMode="Display"
                                            TextOptions.TextRenderingMode="ClearType"
@@ -2157,8 +2156,9 @@
                         
                         <TextBlock Grid.Column="0"
                                    Text="🔍 联网搜索过程"
-                                   FontSize="14"
+                                   FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize}"
                                    FontWeight="Bold"
+                                   FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                    Foreground="{DynamicResource TextBrush}"
                                    VerticalAlignment="Center"/>
                         
@@ -2220,14 +2220,16 @@
                                             
                                             <TextBlock Grid.Column="0"
                                                       Text="{Binding Title}"
-                                                      FontSize="13"
+                                                      FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.93}"
                                                       FontWeight="Bold"
+                                                      FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                                       Foreground="{DynamicResource TextBrush}"
                                                       TextWrapping="Wrap"/>
                                             
                                             <TextBlock Grid.Column="1"
                                                       Text="{Binding Timestamp, StringFormat='HH:mm:ss'}"
-                                                      FontSize="10"
+                                                      FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.71}"
+                                                      FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                       VerticalAlignment="Top"
                                                       Margin="8,0,0,0"/>
@@ -2235,7 +2237,8 @@
                                         
                                         <!-- 详情 -->
                                         <TextBlock Text="{Binding Detail}"
-                                                  FontSize="11"
+                                                  FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.79}"
+                                                  FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                   TextWrapping="Wrap"
                                                   Margin="0,6,0,0"/>

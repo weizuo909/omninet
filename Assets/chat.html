@@ -1358,6 +1358,77 @@
         // 对外暴露的 API
         window.chatApi = {
         /**
+         * 设置主题
+         * @param {string} theme - 'light' | 'dark'
+         */
+        setTheme(theme) {
+            console.log('Setting theme:', theme);
+            const isDark = theme === 'dark';
+            
+            // 保存主题到 localStorage（供下次预加载使用）
+            localStorage.setItem('app_theme', theme);
+            
+            // 移除预加载class（如果有）
+            document.documentElement.classList.remove('dark-preload');
+            
+            // 切换body的dark class
+            if (isDark) {
+                document.body.classList.add('dark');
+            } else {
+                document.body.classList.remove('dark');
+            }
+            
+            // 切换highlight.js主题
+            const hljsLight = document.getElementById('hljs-light');
+            const hljsDark = document.getElementById('hljs-dark');
+            if (hljsLight && hljsDark) {
+                hljsLight.disabled = isDark;
+                hljsDark.disabled = !isDark;
+            }
+            
+            currentTheme = theme;
+            console.log(`✅ 主题已切换到: ${theme}`);
+        },
+        
+        /**
+         * 设置字体大小
+         * @param {number} size - 字体大小（像素）
+         */
+        setFontSize(size) {
+            console.log('Setting font size:', size);
+            if (size && size > 0) {
+                // 设置CSS变量
+                document.documentElement.style.setProperty('--base-font-size', size + 'px');
+                document.documentElement.style.setProperty('--input-font-size', Math.max(12, size - 2) + 'px');
+                document.documentElement.style.setProperty('--msg-font-size', size + 'px');
+                
+                // 更新输入框字体大小
+                const messageInput = document.querySelector('#messageInput');
+                if (messageInput) {
+                    messageInput.style.fontSize = Math.max(12, size - 2) + 'px';
+                }
+                
+                // 更新所有已存在消息的字体大小
+                document.querySelectorAll('.msg-content').forEach(el => {
+                    el.style.fontSize = size + 'px';
+                });
+                
+                // 更新消息头部（时间戳等）
+                document.querySelectorAll('.msg-header').forEach(el => {
+                    el.style.fontSize = Math.max(10, size * 0.78) + 'px';
+                });
+                
+                // 更新其他UI元素
+                document.querySelectorAll('.quick-phrase-item-title').forEach(el => {
+                    el.style.fontSize = Math.max(12, size - 2) + 'px';
+                });
+                document.querySelectorAll('.emoji-tab').forEach(el => {
+                    el.style.fontSize = Math.max(12, size - 2) + 'px';
+                });
+            }
+        },
+        
+        /**
          * 添加消息到聊天区
          * @param {string} role - 'user' | 'assistant' | 'system'
          * @param {string} markdownText - Markdown 格式的消息内容
@@ -1929,37 +2000,6 @@
                 sendBtn.classList.add('loading');
                 sendBtn.textContent = '停止';
                 isAIResponding = true;
-            },
-            
-            /**
-             * 设置主题（从 WPF 调用）
-             * @param {string} theme - 'light' | 'dark'
-             */
-            setTheme(theme) {
-                const isDark = theme === 'dark';
-                
-                // 保存主题到 localStorage（供下次预加载使用）
-                localStorage.setItem('app_theme', theme);
-                
-                // 移除预加载class（如果有）
-                document.documentElement.classList.remove('dark-preload');
-                
-                // 切换body的dark class
-                if (isDark) {
-                    document.body.classList.add('dark');
-                } else {
-                    document.body.classList.remove('dark');
-                }
-                
-                // 切换highlight.js主题
-                const hljsLight = document.getElementById('hljs-light');
-                const hljsDark = document.getElementById('hljs-dark');
-                if (hljsLight && hljsDark) {
-                    hljsLight.disabled = isDark;
-                    hljsDark.disabled = !isDark;
-                }
-                
-                console.log(`✅ 主题已切换到: ${theme}`);
             },
             
             /**

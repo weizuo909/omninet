@@ -602,6 +602,27 @@ namespace AiCallPlatform
                 
                 await ChatView.CoreWebView2.ExecuteScriptAsync($"window.chatApi.setTheme('{theme}')");
                 
+                // ⭐ 同步字体大小设置
+                if (_viewModel?.AppData?.ThemeSettings != null)
+                {
+                    var fontSize = _viewModel.AppData.ThemeSettings.FontSize;
+                    if (fontSize > 0)
+                    {
+                        // 应用字体大小到WebView2
+                        await ChatView.CoreWebView2.ExecuteScriptAsync($@"
+                            if (window.chatApi && window.chatApi.setFontSize) {{
+                                window.chatApi.setFontSize({fontSize});
+                            }} else {{
+                                // 直接设置CSS变量作为后备方案
+                                document.documentElement.style.setProperty('--base-font-size', '{fontSize}px');
+                                document.documentElement.style.setProperty('--input-font-size', '{Math.Max(12, fontSize - 2)}px');
+                                document.documentElement.style.setProperty('--msg-font-size', '{fontSize}px');
+                            }}
+                        ");
+                        System.Diagnostics.Debug.WriteLine($"✅ WebView2 字体大小已设置为: {fontSize}px");
+                    }
+                }
+                
                 System.Diagnostics.Debug.WriteLine($"✅ WebView2 主题已切换到: {theme}");
             }
             catch (Exception ex)

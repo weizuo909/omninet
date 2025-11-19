@@ -6439,6 +6439,33 @@ namespace AiCallPlatform.Views
                     case 2: RbWallpaperBackground.IsChecked = true; break;
                 }
 
+                // 渐变设置
+                if (settings.BackgroundType == 1)
+                {
+                    if (TxtGradientStartColor != null)
+                        TxtGradientStartColor.Text = settings.GradientStartColor ?? "#FFE0E0E0";
+                    if (TxtGradientEndColor != null)
+                        TxtGradientEndColor.Text = settings.GradientEndColor ?? "#FFF5F5F5";
+                    if (SliderGradientAngle != null)
+                        SliderGradientAngle.Value = settings.GradientAngle;
+                    
+                    // 更新颜色预览
+                    try
+                    {
+                        if (PreviewGradientStart != null && !string.IsNullOrEmpty(settings.GradientStartColor))
+                        {
+                            var startColor = (Color)ColorConverter.ConvertFromString(settings.GradientStartColor);
+                            PreviewGradientStart.Background = new SolidColorBrush(startColor);
+                        }
+                        if (PreviewGradientEnd != null && !string.IsNullOrEmpty(settings.GradientEndColor))
+                        {
+                            var endColor = (Color)ColorConverter.ConvertFromString(settings.GradientEndColor);
+                            PreviewGradientEnd.Background = new SolidColorBrush(endColor);
+                        }
+                    }
+                    catch { }
+                }
+
                 // 壁纸路径
                 if (!string.IsNullOrEmpty(settings.WallpaperPath))
                 {
@@ -6718,12 +6745,23 @@ namespace AiCallPlatform.Views
         /// </summary>
         private void BackgroundType_Changed(object sender, RoutedEventArgs e)
         {
-            if (RbWallpaperBackground == null || PanelWallpaperSettings == null) return;
+            if (PanelWallpaperSettings == null || PanelGradientSettings == null) return;
 
+            // 显示/隐藏渐变设置面板
+            if (PanelGradientSettings != null)
+            {
+                PanelGradientSettings.Visibility = RbGradientBackground?.IsChecked == true
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+            
             // 显示/隐藏壁纸设置面板
-            PanelWallpaperSettings.Visibility = RbWallpaperBackground.IsChecked == true
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            if (PanelWallpaperSettings != null)
+            {
+                PanelWallpaperSettings.Visibility = RbWallpaperBackground?.IsChecked == true
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
         }
 
         /// <summary>
@@ -6803,14 +6841,36 @@ namespace AiCallPlatform.Views
                 else if (RbGradientBackground.IsChecked == true) 
                 {
                     settings.BackgroundType = 1;
-                    // ⭐⭐ 默认渐变色
-                    if (string.IsNullOrEmpty(settings.GradientStartColor))
+                    
+                    // 从UI控件读取渐变设置
+                    if (TxtGradientStartColor != null && !string.IsNullOrEmpty(TxtGradientStartColor.Text))
+                    {
+                        settings.GradientStartColor = TxtGradientStartColor.Text;
+                    }
+                    else
                     {
                         settings.GradientStartColor = "#FFE0E0E0";
+                    }
+                    
+                    if (TxtGradientEndColor != null && !string.IsNullOrEmpty(TxtGradientEndColor.Text))
+                    {
+                        settings.GradientEndColor = TxtGradientEndColor.Text;
+                    }
+                    else
+                    {
                         settings.GradientEndColor = "#FFF5F5F5";
+                    }
+                    
+                    if (SliderGradientAngle != null)
+                    {
+                        settings.GradientAngle = SliderGradientAngle.Value;
+                    }
+                    else
+                    {
                         settings.GradientAngle = 135;
                     }
-                    System.Diagnostics.Debug.WriteLine($"💾 保存渐变背景: {settings.GradientStartColor} -> {settings.GradientEndColor}");
+                    
+                    System.Diagnostics.Debug.WriteLine($"💾 保存渐变背景: {settings.GradientStartColor} -> {settings.GradientEndColor}, 角度: {settings.GradientAngle}°");
                 }
                 else if (RbWallpaperBackground.IsChecked == true) 
                 {
