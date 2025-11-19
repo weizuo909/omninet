@@ -273,6 +273,20 @@ namespace AiCallPlatform
             // 应用保存的主题
             ApplyTheme(savedTheme);
             
+            // ⭐ 应用主题设置（字体、背景、透明度等）
+            if (_viewModel?.AppData?.ThemeSettings != null)
+            {
+                try
+                {
+                    Helpers.ThemeApplier.ApplyThemeSettings(this, _viewModel.AppData.ThemeSettings);
+                    System.Diagnostics.Debug.WriteLine("✅ 主题设置已应用到主窗口");
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"❌ 应用主题设置失败: {ex.Message}");
+                }
+            }
+            
             // 开始监听系统主题变化
             Helpers.ThemeManager.StartMonitoringSystemTheme();
             Helpers.ThemeManager.SystemThemeChanged += OnSystemThemeChanged;
@@ -4640,6 +4654,9 @@ namespace AiCallPlatform
                 }
                 
                 await ChatView.EnsureCoreWebView2Async();
+
+                // ⭐⭐ 设置 WebView2 背景为透明（支持窗口透明度）
+                ChatView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
 
                 // ⭐ 配置 WebView2 设置：允许访问本地资源和localhost
                 ChatView.CoreWebView2.Settings.IsWebMessageEnabled = true;

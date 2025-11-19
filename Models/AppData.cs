@@ -25,6 +25,9 @@ namespace AiCallPlatform.Models
         
         // ⭐ UI 布局设置
         public UiLayoutSettings UiLayout { get; set; }
+        
+        // ⭐ 主题设置（字体、背景、透明度等）
+        public ThemeSettings ThemeSettings { get; set; }
 
         public AppData()
         {
@@ -36,6 +39,7 @@ namespace AiCallPlatform.Models
             QuickPhrases = new List<QuickPhrase>();
             QuickPhraseCategories = new List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
             UiLayout = new UiLayoutSettings();
+            ThemeSettings = new ThemeSettings();
         }
     }
 

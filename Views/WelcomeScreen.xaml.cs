@@ -665,6 +665,7 @@ namespace AiCallPlatform.Views
 
         private void StartProgressAnimation()
         {
+            _progress = 0;
             _progressTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(30)
@@ -672,34 +673,78 @@ namespace AiCallPlatform.Views
             
             _progressTimer.Tick += (s, e) =>
             {
-                _progress += 1;
+                _progress += 1.2; // 稍微快一点
                 
                 if (_progress <= 100)
                 {
-                    // 更新进度条宽度
+                    // 更新进度百分比显示
+                    ProgressText.Text = $"{Math.Floor(_progress)}%";
+                    
+                    // 更新进度条宽度（320是进度条容器宽度）
                     var animation = new DoubleAnimation
                     {
-                        To = _progress * 3, // 300 * progress / 100
-                        Duration = TimeSpan.FromMilliseconds(30)
+                        To = _progress * 3.2, // 320 * progress / 100
+                        Duration = TimeSpan.FromMilliseconds(30),
+                        EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
                     };
                     ProgressBar.BeginAnimation(WidthProperty, animation);
                     
-                    // 更新加载文字
-                    if (_progress < 30)
+                    // 更新加载状态文字（更详细的步骤）
+                    if (_progress < 10)
                     {
-                        LoadingText.Text = "正在初始化...";
+                        LoadingText.Text = "🔧 正在初始化引擎...";
+                        LoadingDetail.Text = "启动应用程序核心组件";
+                    }
+                    else if (_progress < 20)
+                    {
+                        LoadingText.Text = "📁 正在加载数据文件...";
+                        LoadingDetail.Text = "读取本地配置和对话记录";
+                    }
+                    else if (_progress < 30)
+                    {
+                        LoadingText.Text = "🔌 正在加载 API 配置...";
+                        LoadingDetail.Text = $"已加载 {_appData?.ApiConfigs?.Count ?? 0} 个API配置";
+                    }
+                    else if (_progress < 40)
+                    {
+                        LoadingText.Text = "💬 正在加载对话记录...";
+                        LoadingDetail.Text = $"已加载 {_appData?.Conversations?.Count ?? 0} 条对话";
+                    }
+                    else if (_progress < 50)
+                    {
+                        LoadingText.Text = "🤖 正在加载模型库...";
+                        LoadingDetail.Text = "加载可用的AI模型列表";
                     }
                     else if (_progress < 60)
                     {
-                        LoadingText.Text = "正在加载配置...";
+                        LoadingText.Text = "⚡ 正在初始化快捷短语...";
+                        LoadingDetail.Text = $"已加载 {_appData?.QuickPhrases?.Count ?? 0} 条快捷短语";
+                    }
+                    else if (_progress < 70)
+                    {
+                        LoadingText.Text = "🎨 正在应用主题设置...";
+                        LoadingDetail.Text = "加载用户界面样式";
+                    }
+                    else if (_progress < 80)
+                    {
+                        LoadingText.Text = "🌐 正在启动本地服务...";
+                        LoadingDetail.Text = "启动图片服务器和本地功能";
                     }
                     else if (_progress < 90)
                     {
-                        LoadingText.Text = "正在准备界面...";
+                        LoadingText.Text = "🖼️ 正在准备用户界面...";
+                        LoadingDetail.Text = "渲染聊天窗口和控件";
+                    }
+                    else if (_progress < 100)
+                    {
+                        LoadingText.Text = "✨ 即将完成...";
+                        LoadingDetail.Text = "最后的准备工作";
                     }
                     else
                     {
-                        LoadingText.Text = "启动完成！";
+                        LoadingText.Text = "✅ 启动完成！";
+                        LoadingDetail.Text = "欢迎使用 OMNINET 万智天网";
+                        ProgressText.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // 绿色
                     }
                 }
                 else

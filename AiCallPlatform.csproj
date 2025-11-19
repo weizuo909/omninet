@@ -167,9 +167,11 @@
     <Compile Include="Helpers\FlowDocumentBehavior.cs" />
     <Compile Include="Helpers\HotKeyHelper.cs" />
     <Compile Include="Helpers\MarkdownHelper.cs" />
+    <Compile Include="Helpers\FontHelper.cs" />
     <Compile Include="Helpers\RelayCommand.cs" />
     <Compile Include="Helpers\ScreenHelper.cs" />
     <Compile Include="Helpers\ShortcutHelper.cs" />
+    <Compile Include="Helpers\ThemeApplier.cs" />
     <Compile Include="Helpers\ThemeManager.cs" />
     <Compile Include="Helpers\ViewModelBase.cs" />
     <Compile Include="MainWindow.xaml.cs">
@@ -183,6 +185,7 @@
     <Compile Include="Models\ModelInfo.cs" />
     <Compile Include="Models\ModelConfig.cs" />
     <Compile Include="Models\QuickPhrase.cs" />
+    <Compile Include="Models\ThemeSettings.cs" />
     <Compile Include="Models\ToolStep.cs" />
     <Compile Include="Models\UserProfile.cs" />
     <Compile Include="Models\WebSearchConfig.cs" />
