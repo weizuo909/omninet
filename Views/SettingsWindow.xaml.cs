@@ -471,29 +471,49 @@ namespace AiCallPlatform.Views
             if (CmbCategory.SelectedItem is ComboBoxItem item)
             {
                 var category = item.Content.ToString();
-                CmbModel.Items.Clear();
-                CmbModel.DisplayMemberPath = "DisplayName";
-                CmbModel.SelectedValuePath = "Name";
-
-                // ⭐ 筛选并按SortOrder排序（完全动态，无硬编码）
-                var filteredModels = category == "全部" 
-                    ? _allModels.OrderBy(m => m.Category).ThenBy(m => m.SortOrder).ToList()
-                    : _allModels.Where(m => m.Category == category)
-                                .OrderBy(m => m.SortOrder)
-                                .ToList();
-
-                foreach (var model in filteredModels)
-                {
-                    CmbModel.Items.Add(model);
-                }
-
-                // 只在没有选中项时才自动选择第一项
-                if (CmbModel.Items.Count > 0 && CmbModel.SelectedItem == null)
-                {
-                    CmbModel.SelectedIndex = 0;
-                }
+                System.Diagnostics.Debug.WriteLine($"🔄 用户切换分类到: [{category}]");
                 
-                System.Diagnostics.Debug.WriteLine($"✅ 分类切换到 [{category}]，显示 {filteredModels.Count} 个模型（按SortOrder排序）");
+                // ⭐ 临时移除 CmbModel 的事件，避免多次触发
+                CmbModel.SelectionChanged -= CmbModel_SelectionChanged;
+                
+                try
+                {
+                    CmbModel.Items.Clear();
+                    CmbModel.DisplayMemberPath = "DisplayName";
+                    CmbModel.SelectedValuePath = "Name";
+
+                    // ⭐ 筛选并按SortOrder排序（严格按照分类筛选）
+                    var filteredModels = category == "全部" 
+                        ? _allModels.OrderBy(m => m.Category).ThenBy(m => m.SortOrder).ToList()
+                        : _allModels.Where(m => m.Category == category)
+                                    .OrderBy(m => m.SortOrder)
+                                    .ToList();
+
+                    System.Diagnostics.Debug.WriteLine($"📊 筛选结果: {filteredModels.Count} 个模型属于分类 [{category}]");
+                    
+                    foreach (var model in filteredModels)
+                    {
+                        CmbModel.Items.Add(model);
+                        System.Diagnostics.Debug.WriteLine($"  - {model.DisplayName} (分类: {model.Category})");
+                    }
+
+                    // ⭐⭐ 切换分类后，始终选择第一项（确保分类和模型匹配）
+                    if (CmbModel.Items.Count > 0)
+                    {
+                        CmbModel.SelectedIndex = 0;
+                        var firstModel = CmbModel.SelectedItem as ModelInfo;
+                        System.Diagnostics.Debug.WriteLine($"✅ 自动选择第一个模型: {firstModel?.DisplayName}");
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ 分类 [{category}] 下没有模型");
+                    }
+                }
+                finally
+                {
+                    // ⭐ 重新添加事件
+                    CmbModel.SelectionChanged += CmbModel_SelectionChanged;
+                }
             }
         }
 
@@ -510,13 +530,6 @@ namespace AiCallPlatform.Views
                 return;
             }
 
-            // ⭐⭐ 智能联动：自动更新分类选择（只在分类不匹配时才更新，避免循环触发）
-            var currentCategory = (CmbCategory.SelectedItem as ComboBoxItem)?.Content.ToString();
-            if (currentCategory != modelInfo.Category && currentCategory != "全部")
-            {
-                SyncCategorySelection(modelInfo.Category);
-            }
-            
             // 显示价格信息
             TxtInputPrice.Text = $"${modelInfo.InputPrice:F2}/M tokens";
             TxtOutputPrice.Text = $"${modelInfo.OutputPrice:F2}/M tokens";
@@ -552,9 +565,14 @@ namespace AiCallPlatform.Views
                         CmbCategory.SelectedItem = item;
                         System.Diagnostics.Debug.WriteLine($"✅ 智能联动：模型分类 [{category}] 已同步到分类下拉框");
                         
-                        // ⭐⭐ 手动触发过滤逻辑，确保模型列表只显示该分类的模型
-                        // ⚠️ 不要在这里重新添加事件！finally 块会统一处理
+                        // ⭐⭐ 临时清除同步标志，允许手动调用执行筛选逻辑
+                        _isSyncingCategory = false;
+                        
+                        // 手动触发过滤逻辑，确保模型列表只显示该分类的模型
                         CmbCategory_SelectionChanged(CmbCategory, null);
+                        
+                        // 恢复同步标志（finally 块会再次清除）
+                        _isSyncingCategory = true;
                         return;
                     }
                 }
@@ -565,9 +583,14 @@ namespace AiCallPlatform.Views
                     CmbCategory.SelectedIndex = 0; // 选择"全部"
                     System.Diagnostics.Debug.WriteLine($"⚠️ 模型分类 [{category}] 不在分类列表中，默认选择\"全部\"");
                     
-                    // ⭐⭐ 手动触发过滤逻辑
-                    // ⚠️ 不要在这里重新添加事件！finally 块会统一处理
+                    // ⭐⭐ 临时清除同步标志，允许手动调用执行筛选逻辑
+                    _isSyncingCategory = false;
+                    
+                    // 手动触发过滤逻辑
                     CmbCategory_SelectionChanged(CmbCategory, null);
+                    
+                    // 恢复同步标志（finally 块会再次清除）
+                    _isSyncingCategory = true;
                 }
             }
             finally
