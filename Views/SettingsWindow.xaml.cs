@@ -57,67 +57,52 @@ namespace AiCallPlatform.Views
                         if (themeMode == Helpers.ThemeMode.Auto)
                         {
                             bool isSystemDark = Helpers.ThemeManager.IsSystemDarkMode();
-                            System.Diagnostics.Debug.WriteLine($"🔍 检测系统主题: {(isSystemDark ? "暗夜模式" : "明亮模式")}");
+                            System.Diagnostics.Debug.WriteLine($"🔍 [设置窗口] 检测系统主题: {(isSystemDark ? "暗夜模式" : "明亮模式")}");
                         }
                         
-                        // ⭐⭐⭐ 第1步：先应用主题模式（明亮/暗夜/跟随系统），设置全局资源
-                        ApplyThemeToSettingsWindow(themeMode);
-                        
-                        // ⭐⭐⭐ 第2步：显式设置窗口背景（XAML中是Transparent，需要覆盖）
-                        var bgBrush = Application.Current.Resources["WindowBackgroundBrush"] as System.Windows.Media.Brush;
-                        if (bgBrush != null)
-                        {
-                            this.Background = bgBrush;
-                            System.Diagnostics.Debug.WriteLine($"✅ 窗口背景已设置: {bgBrush}");
-                        }
-                        else
-                        {
-                            System.Diagnostics.Debug.WriteLine($"⚠️ WindowBackgroundBrush 为 null");
-                        }
-                        
-                        // ⭐⭐⭐ 第3步：根据主题模式自动调整背景色（避免白色背景覆盖暗夜主题）
+                        // ⭐⭐⭐ 第1步：根据主题模式强制设置正确的背景色
                         if (_appData.ThemeSettings.BackgroundType == 0) // 纯色背景
                         {
                             bool isDarkMode = themeMode == Helpers.ThemeMode.Dark || 
                                             (themeMode == Helpers.ThemeMode.Auto && Helpers.ThemeManager.IsSystemDarkMode());
                             
-                            if (isDarkMode && _appData.ThemeSettings.SolidColorBackground == "#FFFFFFFF")
+                            string expectedBg = isDarkMode ? "#FF121212" : "#FFFAFAFA";
+                            
+                            if (_appData.ThemeSettings.SolidColorBackground != expectedBg)
                             {
-                                // 如果是暗夜模式但背景色还是白色，自动调整为深色
-                                _appData.ThemeSettings.SolidColorBackground = "#FF121212";
-                                System.Diagnostics.Debug.WriteLine($"🔄 自动调整背景色为暗夜模式: #FF121212");
-                            }
-                            else if (!isDarkMode && _appData.ThemeSettings.SolidColorBackground == "#FF121212")
-                            {
-                                // 如果是明亮模式但背景色是深色，自动调整为白色
-                                _appData.ThemeSettings.SolidColorBackground = "#FFFAFAFA";
-                                System.Diagnostics.Debug.WriteLine($"🔄 自动调整背景色为明亮模式: #FFFAFAFA");
+                                System.Diagnostics.Debug.WriteLine($"🔄 [设置窗口] 背景色不匹配，自动调整:");
+                                System.Diagnostics.Debug.WriteLine($"   - 当前背景: {_appData.ThemeSettings.SolidColorBackground}");
+                                System.Diagnostics.Debug.WriteLine($"   - 期望背景: {expectedBg} ({(isDarkMode ? "暗夜模式" : "明亮模式")})");
+                                
+                                _appData.ThemeSettings.SolidColorBackground = expectedBg;
+                                System.Diagnostics.Debug.WriteLine($"✅ [设置窗口] 背景色已调整为: {expectedBg}");
                             }
                         }
                         
-                        // ⭐⭐⭐ 第4步：再应用完整主题设置（包括字体和调整后的背景）
+                        // ⭐⭐⭐ 第2步：应用完整主题设置到设置窗口（包括字体和调整后的背景）
+                        // 注意：只应用到设置窗口自己，不影响主窗口
                         Helpers.ThemeApplier.ApplyThemeSettings(this, _appData.ThemeSettings);
                         
-                        // ⭐⭐⭐ 第5步：最后应用透明度
+                        // ⭐⭐⭐ 第3步：应用透明度
                         this.Opacity = _appData.ThemeSettings.WindowOpacity;
                         
-                        // ⭐⭐⭐ 第5步：强制刷新窗口布局
+                        // ⭐⭐⭐ 第4步：强制刷新窗口布局
                         this.UpdateLayout();
                         this.InvalidateVisual();
                         
-                        System.Diagnostics.Debug.WriteLine($"✅ 窗口初始化完成: 主题={themeMode}, 字体={_appData.ThemeSettings.FontFamily}, 透明度={this.Opacity:P0}");
+                        System.Diagnostics.Debug.WriteLine($"✅ [设置窗口] 初始化完成: 主题={themeMode}, 字体={_appData.ThemeSettings.FontFamily}, 背景={_appData.ThemeSettings.SolidColorBackground}");
                     }
                     else
                     {
-                        System.Diagnostics.Debug.WriteLine($"⚠️ ThemeSettings 为 null，应用默认主题");
-                        // 如果没有主题设置，应用系统主题
-                        ApplyThemeToSettingsWindow(Helpers.ThemeMode.Auto);
+                        System.Diagnostics.Debug.WriteLine($"⚠️ [设置窗口] ThemeSettings 为 null，应用默认主题");
+                        // 如果没有主题设置，使用透明背景（继承主窗口）
+                        this.Background = System.Windows.Media.Brushes.Transparent;
                     }
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"❌ 初始化主题失败: {ex.Message}");
-                    System.Diagnostics.Debug.WriteLine($"❌ 异常详情: {ex.StackTrace}");
+                    System.Diagnostics.Debug.WriteLine($"❌ [设置窗口] 初始化主题失败: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"❌ [设置窗口] 异常详情: {ex.StackTrace}");
                 }
                 
                 // 应用屏幕自适应大小（占屏幕70%）
@@ -324,9 +309,6 @@ namespace AiCallPlatform.Views
                 
                 System.Diagnostics.Debug.WriteLine($"🎨 设置窗口应用主题: {themeMode}");
                 
-                // 应用主题到设置窗口
-                ApplyThemeToSettingsWindow(themeMode);
-                
                 // 应用透明度
                 if (_appData?.ThemeSettings != null)
                 {
@@ -355,41 +337,29 @@ namespace AiCallPlatform.Views
                     var themeMode = (Helpers.ThemeMode)_appData.ThemeSettings.ThemeMode;
                     System.Diagnostics.Debug.WriteLine($"🔄 [Loaded事件] 重新应用主题: {themeMode}");
                     
-                    // 重新应用主题（确保跟随系统模式正确判断）
-                    ApplyThemeToSettingsWindow(themeMode);
-                    
-                    // 重新设置窗口背景
-                    var bgBrush = Application.Current.Resources["WindowBackgroundBrush"] as System.Windows.Media.Brush;
-                    if (bgBrush != null)
-                    {
-                        this.Background = bgBrush;
-                        System.Diagnostics.Debug.WriteLine($"✅ [Loaded事件] 窗口背景已重新设置");
-                    }
-                    
-                    // 根据主题模式自动调整背景色
+                    // 根据主题模式强制设置正确的背景色
                     if (_appData.ThemeSettings.BackgroundType == 0) // 纯色背景
                     {
                         bool isDarkMode = themeMode == Helpers.ThemeMode.Dark || 
                                         (themeMode == Helpers.ThemeMode.Auto && Helpers.ThemeManager.IsSystemDarkMode());
                         
-                        if (isDarkMode && _appData.ThemeSettings.SolidColorBackground == "#FFFFFFFF")
+                        string expectedBg = isDarkMode ? "#FF121212" : "#FFFAFAFA";
+                        
+                        if (_appData.ThemeSettings.SolidColorBackground != expectedBg)
                         {
-                            _appData.ThemeSettings.SolidColorBackground = "#FF121212";
-                            System.Diagnostics.Debug.WriteLine($"🔄 [Loaded事件] 自动调整背景色为暗夜模式: #FF121212");
-                        }
-                        else if (!isDarkMode && _appData.ThemeSettings.SolidColorBackground == "#FF121212")
-                        {
-                            _appData.ThemeSettings.SolidColorBackground = "#FFFAFAFA";
-                            System.Diagnostics.Debug.WriteLine($"🔄 [Loaded事件] 自动调整背景色为明亮模式: #FFFAFAFA");
+                            System.Diagnostics.Debug.WriteLine($"🔄 [Loaded事件] 背景色不匹配，自动调整: {_appData.ThemeSettings.SolidColorBackground} → {expectedBg}");
+                            _appData.ThemeSettings.SolidColorBackground = expectedBg;
                         }
                     }
                     
-                    // 重新应用完整主题设置
+                    // 重新应用完整主题设置（只影响设置窗口）
                     Helpers.ThemeApplier.ApplyThemeSettings(this, _appData.ThemeSettings);
                     
                     // 强制刷新
                     this.UpdateLayout();
                     this.InvalidateVisual();
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ [Loaded事件] 主题已重新应用，背景={_appData.ThemeSettings.SolidColorBackground}");
                 }
                 
                 // ⭐⭐⭐ 使用 Dispatcher 延迟执行，确保 ComboBox 完全渲染后再设置
@@ -6652,6 +6622,69 @@ namespace AiCallPlatform.Views
         }
 
         /// <summary>
+        /// 标签栏区域鼠标滚轮事件 - 只在标签栏区域支持滚轮切换
+        /// </summary>
+        /// <remarks>
+        /// 交互逻辑：
+        /// 1. 只在鼠标悬停在标签栏时响应滚轮事件
+        /// 2. 向上滚动：切换到上一个标签（循环）
+        /// 3. 向下滚动：切换到下一个标签（循环）
+        /// 4. 内容区域的滚轮操作不受影响（正常滚动页面）
+        /// 
+        /// 可选增强：如需更精确控制，可以添加 Ctrl 键判断
+        /// if (!Keyboard.IsKeyDown(Key.LeftCtrl) && !Keyboard.IsKeyDown(Key.RightCtrl)) return;
+        /// </remarks>
+        private void TabHeaderBorder_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+        {
+            try
+            {
+                if (MainTabControl == null) return;
+
+                // 可选：只在按住 Ctrl 键时切换标签（取消注释以启用）
+                // if (!System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.LeftCtrl) && 
+                //     !System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.RightCtrl))
+                // {
+                //     return; // 如果没有按 Ctrl，不处理滚轮事件
+                // }
+
+                int currentIndex = MainTabControl.SelectedIndex;
+                int tabCount = MainTabControl.Items.Count;
+
+                if (e.Delta > 0) // 向上滚动，切换到上一个标签
+                {
+                    if (currentIndex > 0)
+                    {
+                        MainTabControl.SelectedIndex = currentIndex - 1;
+                    }
+                    else
+                    {
+                        // 循环到最后一个标签
+                        MainTabControl.SelectedIndex = tabCount - 1;
+                    }
+                }
+                else // 向下滚动，切换到下一个标签
+                {
+                    if (currentIndex < tabCount - 1)
+                    {
+                        MainTabControl.SelectedIndex = currentIndex + 1;
+                    }
+                    else
+                    {
+                        // 循环到第一个标签
+                        MainTabControl.SelectedIndex = 0;
+                    }
+                }
+
+                e.Handled = true; // 标记事件已处理，防止事件继续传播
+                System.Diagnostics.Debug.WriteLine($"🖱️ [标签栏] 滚轮切换标签: {MainTabControl.SelectedIndex}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 滚轮切换标签失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// 标签页切换时的事件处理（确保字体ComboBox显示正确）
         /// </summary>
         private void MainTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -6975,22 +7008,18 @@ namespace AiCallPlatform.Views
                 // 获取主题模式
                 var themeMode = (Helpers.ThemeMode)_appData.ThemeSettings.ThemeMode;
                 
-                // ⭐⭐⭐ 根据主题模式自动调整背景色
+                // ⭐⭐⭐ 根据主题模式强制设置正确的背景色
                 if (_appData.ThemeSettings.BackgroundType == 0) // 纯色背景
                 {
                     bool isDarkMode = themeMode == Helpers.ThemeMode.Dark || 
                                     (themeMode == Helpers.ThemeMode.Auto && Helpers.ThemeManager.IsSystemDarkMode());
                     
-                    if (isDarkMode && _appData.ThemeSettings.SolidColorBackground == "#FFFFFFFF")
+                    string expectedBg = isDarkMode ? "#FF121212" : "#FFFAFAFA";
+                    
+                    if (_appData.ThemeSettings.SolidColorBackground != expectedBg)
                     {
-                        _appData.ThemeSettings.SolidColorBackground = "#FF121212";
-                        System.Diagnostics.Debug.WriteLine($"🔄 自动调整背景色为暗夜模式: #FF121212");
-                    }
-                    else if (!isDarkMode && (_appData.ThemeSettings.SolidColorBackground == "#FF121212" || 
-                                             _appData.ThemeSettings.SolidColorBackground == "#FF1E1E1E"))
-                    {
-                        _appData.ThemeSettings.SolidColorBackground = "#FFFAFAFA";
-                        System.Diagnostics.Debug.WriteLine($"🔄 自动调整背景色为明亮模式: #FFFAFAFA");
+                        System.Diagnostics.Debug.WriteLine($"🔄 [保存] 背景色不匹配，自动调整: {_appData.ThemeSettings.SolidColorBackground} → {expectedBg}");
+                        _appData.ThemeSettings.SolidColorBackground = expectedBg;
                     }
                 }
                 
@@ -7003,17 +7032,8 @@ namespace AiCallPlatform.Views
                     mw.ApplyThemeMode(themeMode);
                 }
                 
-                // ⭐⭐ 同时应用到设置窗口
-                ApplyThemeToSettingsWindow(themeMode);
-                
-                // ⭐⭐⭐ 显式设置窗口背景
-                var bgBrush = Application.Current.Resources["WindowBackgroundBrush"] as System.Windows.Media.Brush;
-                if (bgBrush != null)
-                {
-                    this.Background = bgBrush;
-                }
-                
                 // ⭐⭐⭐ 重要：同步应用主题到设置窗口！（字体和背景都会应用）
+                // 注意：只应用到设置窗口，不影响主窗口
                 Helpers.ThemeApplier.ApplyThemeSettings(this, _appData.ThemeSettings);
                 
                 // ⭐⭐ 应用透明度到设置窗口

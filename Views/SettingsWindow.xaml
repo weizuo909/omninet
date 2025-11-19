@@ -305,12 +305,14 @@
                                 Background="Transparent" 
                                 BorderThickness="0,0,0,3"
                                 BorderBrush="Transparent"
-                                Padding="20,12"
-                                Margin="0,0,4,0">
+                                Padding="20,16"
+                                Margin="0,0,4,0"
+                                Cursor="Hand">
                             <ContentPresenter x:Name="ContentSite"
                                             ContentSource="Header"
                                             HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"/>
+                                            VerticalAlignment="Stretch"
+                                            Margin="0"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsSelected" Value="True">
@@ -367,7 +369,8 @@
                     Panel.ZIndex="1000"/>
 
                 <!-- 主内容 - TabControl -->
-                <TabControl Grid.Row="0" x:Name="MainTabControl" Margin="0" SelectionChanged="MainTabControl_SelectionChanged">
+                <TabControl Grid.Row="0" x:Name="MainTabControl" Margin="0" 
+                           SelectionChanged="MainTabControl_SelectionChanged">
                     <TabControl.Resources>
                         <!-- TabControl样式 - 添加圆角 -->
                         <Style TargetType="TabControl">
@@ -382,10 +385,12 @@
                                             
                                             <!-- Tab标签栏 - 添加圆角和关闭按钮 -->
                                             <Border Grid.Row="0" 
+                                                   x:Name="TabHeaderBorder"
                                                    Background="{DynamicResource SidebarBackgroundBrush}"
                                                    BorderBrush="{DynamicResource BorderBrush}"
                                                    BorderThickness="0,0,0,1"
-                                                   CornerRadius="12,12,0,0">
+                                                   CornerRadius="12,12,0,0"
+                                                   PreviewMouseWheel="TabHeaderBorder_PreviewMouseWheel">
                                                 <Grid>
                                                     <TabPanel IsItemsHost="True" 
                                                              HorizontalAlignment="Left"
@@ -431,7 +436,7 @@
                                             </Border>
                                             
                                             <!-- 内容区域 -->
-                                            <Border Grid.Row="1" Background="{DynamicResource WindowBackgroundBrush}">
+                                            <Border Grid.Row="1" Background="Transparent">
                                                 <ContentPresenter ContentSource="SelectedContent"/>
                                             </Border>
                                         </Grid>
