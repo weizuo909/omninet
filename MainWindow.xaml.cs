@@ -278,6 +278,28 @@ namespace AiCallPlatform
             {
                 try
                 {
+                    // ⭐⭐⭐ 根据主题模式自动调整背景色（避免白色背景覆盖暗夜主题）
+                    if (_viewModel.AppData.ThemeSettings.BackgroundType == 0) // 纯色背景
+                    {
+                        var themeMode = (Helpers.ThemeMode)_viewModel.AppData.ThemeSettings.ThemeMode;
+                        bool isDarkMode = themeMode == Helpers.ThemeMode.Dark || 
+                                        (themeMode == Helpers.ThemeMode.Auto && Helpers.ThemeManager.IsSystemDarkMode());
+                        
+                        if (isDarkMode && _viewModel.AppData.ThemeSettings.SolidColorBackground == "#FFFFFFFF")
+                        {
+                            // 如果是暗夜模式但背景色还是白色，自动调整为深色
+                            _viewModel.AppData.ThemeSettings.SolidColorBackground = "#FF121212";
+                            System.Diagnostics.Debug.WriteLine($"🔄 自动调整主窗口背景色为暗夜模式: #FF121212");
+                        }
+                        else if (!isDarkMode && (_viewModel.AppData.ThemeSettings.SolidColorBackground == "#FF121212" || 
+                                                 _viewModel.AppData.ThemeSettings.SolidColorBackground == "#FF1E1E1E"))
+                        {
+                            // 如果是明亮模式但背景色是深色，自动调整为浅色
+                            _viewModel.AppData.ThemeSettings.SolidColorBackground = "#FFFAFAFA";
+                            System.Diagnostics.Debug.WriteLine($"🔄 自动调整主窗口背景色为明亮模式: #FFFAFAFA");
+                        }
+                    }
+                    
                     Helpers.ThemeApplier.ApplyThemeSettings(this, _viewModel.AppData.ThemeSettings);
                     System.Diagnostics.Debug.WriteLine("✅ 主题设置已应用到主窗口");
                 }
