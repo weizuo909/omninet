@@ -172,6 +172,32 @@ namespace AiCallPlatform.Helpers
                     // ⭐⭐ 同时更新全局资源
                     Application.Current.Resources["WindowBackgroundBrush"] = backgroundBrush;
                     
+                    // ⭐⭐ 如果是壁纸，让其他区域透明，统一显示底层壁纸
+                    if (settings.BackgroundType == 2) // 壁纸
+                    {
+                        // 创建纯透明的Brush，让壁纸从底层透过来
+                        var transparentBrush = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+                        Application.Current.Resources["SidebarBackgroundBrush"] = transparentBrush;
+                        Application.Current.Resources["ContentBackgroundBrush"] = transparentBrush;
+                        System.Diagnostics.Debug.WriteLine($"✅ 壁纸模式：其他区域透明，统一显示底层壁纸");
+                    }
+                    else
+                    {
+                        // ⭐⭐ 非壁纸模式：恢复主题颜色
+                        bool isDark = IsDarkTheme();
+                        if (isDark)
+                        {
+                            Application.Current.Resources["SidebarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(30, 30, 30));
+                            Application.Current.Resources["ContentBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(24, 24, 24));
+                        }
+                        else
+                        {
+                            Application.Current.Resources["SidebarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));
+                            Application.Current.Resources["ContentBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));
+                        }
+                        System.Diagnostics.Debug.WriteLine($"✅ 非壁纸模式：恢复主题颜色 (暗色={isDark})");
+                    }
+                    
                     System.Diagnostics.Debug.WriteLine($"✅ 背景已应用: 类型 {settings.BackgroundType}");
                 }
                 else
@@ -261,6 +287,29 @@ namespace AiCallPlatform.Helpers
                 4 => Stretch.None, // 居中
                 _ => Stretch.Uniform
             };
+        }
+
+        /// <summary>
+        /// 检测当前是否为暗色主题
+        /// </summary>
+        private static bool IsDarkTheme()
+        {
+            try
+            {
+                // 从应用资源中获取主文本颜色
+                var app = Application.Current;
+                if (app?.Resources["TextBrush"] is SolidColorBrush brush)
+                {
+                    var color = brush.Color;
+                    // 如果文本颜色的R、G、B平均值大于127，说明是浅色文本（暗夜模式）
+                    return (color.R + color.G + color.B) / 3.0 > 127;
+                }
+            }
+            catch
+            {
+                // 如果检测失败，默认为明亮模式
+            }
+            return false;
         }
 
         /// <summary>

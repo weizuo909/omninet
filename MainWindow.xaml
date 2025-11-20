@@ -1582,16 +1582,22 @@
             </Grid>
         </Border>
 
-        <!-- 可拖动的分隔条（宽度为1像素，几乎不可见但仍可拖动） -->
+        <!-- 可拖动的分隔条（完全隐藏但保留拖动功能） -->
         <GridSplitter Grid.Column="1"
                       Width="1"
-                      HorizontalAlignment="Stretch"
+                      HorizontalAlignment="Center"
                       VerticalAlignment="Stretch"
-                      Background="{DynamicResource BorderBrush}"
+                      Background="Transparent"
+                      BorderThickness="0"
                       Cursor="SizeWE"
                       ShowsPreview="False"
-                      Opacity="0.3"
-                      Visibility="Visible"/>
+                      Visibility="Visible">
+            <GridSplitter.Template>
+                <ControlTemplate TargetType="GridSplitter">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </GridSplitter.Template>
+        </GridSplitter>
 
         <!-- 右侧主要区域 -->
         <Grid Grid.Column="2" Background="Transparent">
@@ -1815,7 +1821,9 @@
 
             <!-- WebView2 聊天界面（支持彩色 Emoji + Markdown + 代码高亮） -->
             <!-- ⭐ 用Border包裹WebView2以实现圆角裁剪效果 -->
-            <Border Grid.Row="1"
+            <!-- ⭐⭐ 使用ContentBackgroundBrush（支持壁纸/纯色/渐变） -->
+            <Border x:Name="ChatViewBorder"
+                    Grid.Row="1"
                     Background="{DynamicResource ContentBackgroundBrush}"
                     CornerRadius="0,0,11,0"
                     ClipToBounds="True"

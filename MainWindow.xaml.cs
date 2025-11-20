@@ -621,6 +621,21 @@ namespace AiCallPlatform
                         ");
                         System.Diagnostics.Debug.WriteLine($"✅ WebView2 字体大小已设置为: {fontSize}px");
                     }
+                    
+                    // ⭐⭐ 同步窗口透明度到WebView2
+                    var windowOpacity = _viewModel.AppData.ThemeSettings.WindowOpacity;
+                    var opacityValue = windowOpacity.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                    
+                    // ⭐⭐ 同步背景类型（0=纯色, 1=渐变, 2=壁纸）
+                    var backgroundType = _viewModel.AppData.ThemeSettings.BackgroundType;
+                    var useWallpaper = backgroundType == 2; // 如果是壁纸，HTML背景设为透明
+                    
+                    await ChatView.CoreWebView2.ExecuteScriptAsync($@"
+                        if (window.chatApi && window.chatApi.setWindowOpacity) {{
+                            window.chatApi.setWindowOpacity({opacityValue}, {useWallpaper.ToString().ToLower()});
+                        }}
+                    ");
+                    System.Diagnostics.Debug.WriteLine($"✅ 透明度已同步: {windowOpacity:P0}, 壁纸模式: {useWallpaper}");
                 }
                 
                 System.Diagnostics.Debug.WriteLine($"✅ WebView2 主题已切换到: {theme}");
@@ -4667,6 +4682,17 @@ namespace AiCallPlatform
 
         private bool _isWebViewInitialized = false;
         private Services.LocalImageServer _imageServer;
+        
+        /// <summary>
+        /// 公共方法：同步主题和透明度到WebView2（供外部调用）
+        /// </summary>
+        public async Task SyncThemeAndOpacityToWebView()
+        {
+            if (_isWebViewInitialized)
+            {
+                await SyncThemeToWebView();
+            }
+        }
 
         /// <summary>
         /// 初始化 WebView2
