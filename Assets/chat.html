@@ -55,10 +55,9 @@
     <style>
         /* ============ CSS 变量 - 支持暗色/明亮主题 ============ */
         :root {
-            --page-bg: rgba(255, 255, 255, 1.0); /* ⭐⭐ 统一页面背景（聊天区+输入框），由JS根据窗口透明度调整 */
             --bg-primary: #f5f5f5;
-            --bg-secondary: transparent; /* ⭐⭐ 输入面板透明，使用统一的page-bg */
-            --bg-tertiary: rgba(250, 250, 250, 0.8);
+            --bg-secondary: rgba(255, 255, 255, 0.75); /* ⭐⭐ 半透明，支持窗口透明度 */
+            --bg-tertiary: rgba(250, 250, 250, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --text-primary: #333;
             --text-secondary: #666;
             --text-tertiary: #999;
@@ -68,7 +67,7 @@
             --user-msg-text: #ffffff;
             --assistant-msg-bg: #ffffff;
             --assistant-msg-text: #333;
-            --input-bg: transparent; /* ⭐⭐ 输入框透明，使用统一的page-bg */
+            --input-bg: rgba(249, 249, 249, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --input-border: #ddd;
             --input-text: #333;
             --btn-primary-bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -78,13 +77,13 @@
             --code-border: #ddd;
             --shadow-sm: 0 2px 8px rgba(0,0,0,0.1);
             --shadow-md: 0 4px 16px rgba(0,0,0,0.15);
-            --emoji-panel-bg: rgba(255, 255, 255, 0.95);
+            --emoji-panel-bg: rgba(255, 255, 255, 0.85); /* ⭐⭐ 半透明，支持窗口透明度 */
             --emoji-panel-border: #e0e0e0;
             --emoji-panel-shadow: 0 -4px 20px rgba(0,0,0,0.15);
-            --emoji-tab-bg: rgba(250, 250, 250, 0.9);
+            --emoji-tab-bg: rgba(250, 250, 250, 0.8); /* ⭐⭐ 半透明 */
             --emoji-tab-active: #667eea;
-            --emoji-item-hover: rgba(240, 244, 255, 0.9);
-            --toolbar-bg: transparent; /* ⭐⭐ 工具栏透明，使用统一的page-bg */
+            --emoji-item-hover: rgba(240, 244, 255, 0.8); /* ⭐⭐ 半透明 */
+            --toolbar-bg: rgba(248, 249, 250, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --toolbar-border: #e0e0e0;
             --preview-item-border: #ddd;
             --drag-over-bg: #f0f4ff;
@@ -107,10 +106,9 @@
         
         /* ============ 暗色主题 ============ */
         body.dark {
-            --page-bg: rgba(30, 30, 30, 1.0); /* ⭐⭐ 统一页面背景（聊天区+输入框），与WPF侧边栏一致(#1E1E1E) */
             --bg-primary: #181818;
-            --bg-secondary: transparent; /* ⭐⭐ 输入面板透明，使用统一的page-bg */
-            --bg-tertiary: rgba(30, 30, 30, 0.8);
+            --bg-secondary: rgba(36, 36, 36, 0.75); /* ⭐⭐ 半透明，支持窗口透明度 */
+            --bg-tertiary: rgba(30, 30, 30, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --text-primary: #ffffff;
             --text-secondary: #c8c8c8;
             --text-tertiary: #888;
@@ -120,7 +118,7 @@
             --user-msg-text: #ffffff;
             --assistant-msg-bg: #323232;
             --assistant-msg-text: #ffffff;
-            --input-bg: transparent; /* ⭐⭐ 输入框透明，使用统一的page-bg */
+            --input-bg: rgba(40, 40, 40, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --input-border: #464646;
             --input-text: #ffffff;
             --btn-primary-bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -130,13 +128,13 @@
             --code-border: #464646;
             --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
             --shadow-md: 0 4px 16px rgba(0,0,0,0.4);
-            --emoji-panel-bg: rgba(36, 36, 36, 0.95);
+            --emoji-panel-bg: rgba(36, 36, 36, 0.85); /* ⭐⭐ 半透明，支持窗口透明度 */
             --emoji-panel-border: #464646;
             --emoji-panel-shadow: 0 -4px 20px rgba(0,0,0,0.5);
-            --emoji-tab-bg: rgba(30, 30, 30, 0.9);
+            --emoji-tab-bg: rgba(30, 30, 30, 0.8); /* ⭐⭐ 半透明 */
             --emoji-tab-active: #667eea;
-            --emoji-item-hover: rgba(50, 50, 50, 0.9);
-            --toolbar-bg: transparent; /* ⭐⭐ 工具栏透明，使用统一的page-bg */
+            --emoji-item-hover: rgba(50, 50, 50, 0.8); /* ⭐⭐ 半透明 */
+            --toolbar-bg: rgba(30, 30, 30, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --toolbar-border: #464646;
             --preview-item-border: #464646;
             --drag-over-bg: #1e3a5f;
@@ -152,52 +150,39 @@
         body {
             font-family: system-ui, "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji", 
                          "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-            background-color: var(--page-bg); /* ⭐⭐ 统一页面背景，由JS根据窗口透明度调整 */
+            background-color: transparent; /* ⭐⭐ 透明背景，继承窗口透明度 */
             color: var(--text-primary);
             overflow: hidden;
             height: 100vh;
-            display: flex;
-            flex-direction: column;
+            position: relative; /* ⭐ 使用相对定位而不是flexbox */
             /* ⭐ 移除过渡动画，实现即时切换，与WPF同步 */
             transition: none;
         }
         
         /* 消息容器 */
         #chat {
-            flex: 1;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
             overflow-y: auto;
             padding: 20px;
-            padding-bottom: 20px; /* ⭐⭐ 减少底部padding，分割线会提供间距 */
+            padding-bottom: 250px; /* 为输入框留出足够空间，确保最后一条消息完整显示 */
             scroll-behavior: smooth;
-            min-height: 200px; /* 最小高度，防止拖动过度 */
-        }
-        
-        /* ⭐⭐ 可拖动的分割线（聊天区和输入框之间） */
-        #resizer {
-            height: 6px;
-            background: transparent; /* 完全透明，隐藏但可拖动 */
-            cursor: ns-resize;
-            position: relative;
-            z-index: 999;
-            flex-shrink: 0;
-        }
-        
-        /* 鼠标悬停时稍微显示一下（可选） */
-        #resizer:hover {
-            background: rgba(102, 126, 234, 0.1);
         }
         
         /* 输入面板 */
         #inputPanel {
-            flex-shrink: 0;
-            height: 220px; /* ⭐⭐ 初始高度，可通过拖动调整 */
-            min-height: 150px; /* 最小高度 */
-            max-height: 500px; /* 最大高度 */
-            background: var(--bg-secondary);
-            border-top: none; /* ⭐⭐ 移除边框，分割线已提供视觉分隔 */
-            box-shadow: none;
-            z-index: 1000;
-            overflow: visible;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: transparent; /* ⭐⭐ 完全透明，和聊天区域一致 */
+            border-top: 1px solid var(--border-color);
+            box-shadow: none; /* ⭐⭐ 移除阴影，保持透明效果 */
+            z-index: 10000; /* ⭐ 提高z-index确保在最上层 */
+            pointer-events: auto; /* ⭐ 确保可以接收鼠标事件 */
         }
         
         /* 工具栏 */
@@ -206,7 +191,10 @@
             gap: 8px;
             padding: 8px 16px;
             border-bottom: 1px solid var(--toolbar-border);
-            background: var(--toolbar-bg); /* ⭐⭐ 半透明背景，随窗口透明度变化 */
+            background: transparent; /* ⭐⭐ 完全透明，和聊天区域一致 */
+            pointer-events: auto; /* ⭐ 确保可以接收鼠标事件 */
+            position: relative;
+            z-index: 1; /* ⭐ 确保工具栏在inputPanel内部的最上层 */
         }
         
         .tool-btn {
@@ -218,6 +206,9 @@
             cursor: pointer;
             transition: all 0.2s;
             color: var(--text-primary);
+            pointer-events: auto; /* ⭐ 确保按钮可以接收点击事件 */
+            position: relative;
+            z-index: 2; /* ⭐ 确保按钮在最上层 */
         }
         
         .tool-btn:hover {
@@ -239,7 +230,7 @@
             padding: 12px 16px;
             max-height: 140px;
             overflow-y: auto;
-            background: var(--bg-tertiary); /* ⭐⭐ 半透明背景，随窗口透明度变化 */
+            background: transparent; /* ⭐⭐ 完全透明，和聊天区域一致 */
             border-bottom: 1px solid var(--border-primary);
         }
         
@@ -301,7 +292,7 @@
         
         /* 暗黑模式下的图片预览优化 */
         body.dark #imagePreview {
-            background: var(--bg-tertiary); /* ⭐⭐ 半透明背景，随窗口透明度变化 */
+            background: transparent; /* ⭐⭐ 完全透明，和聊天区域一致 */
             border-bottom-color: rgba(255, 255, 255, 0.1);
         }
         
@@ -323,7 +314,7 @@
             flex-wrap: wrap;
             gap: 12px;
             padding: 12px 16px;
-            background: var(--bg-secondary); /* ⭐⭐ 半透明背景，随窗口透明度变化 */
+            background: transparent; /* ⭐⭐ 完全透明，和聊天区域一致 */
         }
         
         #input {
@@ -337,7 +328,7 @@
             font-family: inherit;
             overflow-y: auto;
             outline: none;
-            background: var(--input-bg) !important; /* ⭐⭐ 半透明背景，随窗口透明度变化 */
+            background: transparent !important; /* ⭐⭐ 输入框本身完全透明 */
             line-height: 1.6;
             color: var(--input-text);
             caret-color: var(--text-primary);
@@ -345,13 +336,13 @@
         
         #input:focus {
             border-color: var(--border-hover);
-            background: var(--input-bg) !important;
+            background: transparent !important;
         }
         
-        /* ⭐⭐ contenteditable 元素使用变量背景 */
+        /* ⭐⭐ 强制 contenteditable 元素完全透明 */
         [contenteditable="true"] {
-            background: var(--input-bg) !important;
-            background-color: var(--input-bg) !important;
+            background: transparent !important;
+            background-color: transparent !important;
         }
         
         #input:empty:before {
@@ -379,44 +370,44 @@
             background: rgba(102, 126, 234, 0.25) !important;
         }
         
-        /* ⭐ 自动完成保持与输入框一致的背景 */
+        /* ⭐ 禁用自动完成的背景色 */
         #input:-webkit-autofill,
         #input:-webkit-autofill:hover,
         #input:-webkit-autofill:focus,
         #input:-webkit-autofill:active {
-            -webkit-box-shadow: none !important;
+            -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
             -webkit-text-fill-color: var(--input-text) !important;
-            background-color: var(--input-bg) !important;
+            background-color: transparent !important;
             background-image: none !important;
             transition: background-color 5000s ease-in-out 0s !important;
         }
         
-        /* ⭐ 拼写/语法检查保持背景一致 */
+        /* ⭐ 禁用拼写/语法检查的底色 */
         #input::-webkit-grammar-error,
         #input::-webkit-spelling-error {
-            background-color: inherit !important;
+            background-color: transparent !important;
             text-decoration: none !important;
             color: inherit !important;
         }
         
-        /* ⭐ 占位符文本样式 */
+        /* ⭐ 禁用输入法（IME）组合文本的底色 */
         #input::placeholder {
-            background-color: inherit !important;
+            background-color: transparent !important;
         }
         
         #input::-webkit-input-placeholder {
             color: var(--text-tertiary);
-            background-color: inherit !important;
+            background-color: transparent !important;
         }
         
         #input::-moz-placeholder {
             color: var(--text-tertiary);
-            background-color: inherit !important;
+            background-color: transparent !important;
         }
         
         #input:-ms-input-placeholder {
             color: var(--text-tertiary);
-            background-color: inherit !important;
+            background-color: transparent !important;
         }
         
         #input.drag-over {
@@ -493,6 +484,7 @@
             transform-origin: bottom;
             animation: slideUpIn 0.2s ease-out;
             z-index: 10001;
+            pointer-events: auto; /* ⭐ 确保面板可以接收鼠标事件 */
         }
         
         #emojiPanel.hidden {
@@ -528,6 +520,7 @@
             display: flex;
             flex-direction: column;
             z-index: 10001;
+            pointer-events: auto; /* ⭐ 确保面板可以接收鼠标事件 */
         }
         
         #quickPhrasePanel.hidden {
@@ -1110,9 +1103,6 @@
     </script>
     <!-- 消息显示区 -->
     <div id="chat"></div>
-    
-    <!-- ⭐⭐ 可拖动的分割线（聊天区和输入框之间） -->
-    <div id="resizer"></div>
     
     <!-- 输入面板（类似 QQ 的完整功能） -->
     <div id="inputPanel">
@@ -2072,68 +2062,6 @@
                 };
                 this.appendMessage('user', '测试图片', [testAttachment]);
                 console.log('✅ 测试消息已添加');
-            },
-            
-            /**
-             * 设置主题（明亮/暗色模式）
-             * @param {string} theme - 'light' | 'dark'
-             */
-            setTheme(theme) {
-                console.log(`🎨 切换主题: ${theme}`);
-                if (theme === 'dark') {
-                    document.body.classList.add('dark');
-                    document.getElementById('hljs-light')?.setAttribute('disabled', 'disabled');
-                    document.getElementById('hljs-dark')?.removeAttribute('disabled');
-                } else {
-                    document.body.classList.remove('dark');
-                    document.getElementById('hljs-dark')?.setAttribute('disabled', 'disabled');
-                    document.getElementById('hljs-light')?.removeAttribute('disabled');
-                }
-                localStorage.setItem('app_theme', theme);
-                console.log(`✅ 主题已切换到: ${theme}`);
-            },
-            
-            /**
-             * 设置字体大小
-             * @param {number} fontSize - 字体大小（像素）
-             */
-            setFontSize(fontSize) {
-                console.log(`🔤 设置字体大小: ${fontSize}px`);
-                document.documentElement.style.setProperty('--base-font-size', `${fontSize}px`);
-                document.documentElement.style.setProperty('--input-font-size', `${Math.max(12, fontSize - 2)}px`);
-                document.documentElement.style.setProperty('--msg-font-size', `${fontSize}px`);
-                console.log(`✅ 字体大小已设置为: ${fontSize}px`);
-            },
-            
-            /**
-             * 设置窗口透明度（根据壁纸模式调整背景）
-             * ⭐⭐ 壁纸模式：HTML背景透明，透过去看WPF壁纸
-             * ⭐⭐ 非壁纸模式：HTML有底色，透明度跟随设置
-             * 
-             * @param {number} opacity - 窗口透明度（0.0-1.0）
-             * @param {boolean} useWallpaper - 是否使用壁纸模式
-             */
-            setWindowOpacity(opacity, useWallpaper = false) {
-                console.log(`🔳 设置窗口透明度: ${(opacity * 100).toFixed(0)}%, 壁纸模式: ${useWallpaper}`);
-                
-                if (useWallpaper) {
-                    // ⭐⭐ 壁纸模式：完全透明，让WPF的壁纸透过来
-                    document.documentElement.style.setProperty('--page-bg', 'transparent');
-                    console.log(`✅ 壁纸模式：HTML背景透明，显示WPF壁纸`);
-                } else {
-                    // 获取当前主题模式
-                    const isDark = document.body.classList.contains('dark');
-                    
-                    if (isDark) {
-                        // 暗色模式：深灰色背景 (30, 30, 30) - 与WPF侧边栏一致
-                        document.documentElement.style.setProperty('--page-bg', `rgba(30, 30, 30, ${opacity})`);
-                        console.log(`✅ 暗色模式页面背景: rgba(30, 30, 30, ${opacity.toFixed(2)})`);
-                    } else {
-                        // 明亮模式：白色背景 (255, 255, 255)
-                        document.documentElement.style.setProperty('--page-bg', `rgba(255, 255, 255, ${opacity})`);
-                        console.log(`✅ 明亮模式页面背景: rgba(255, 255, 255, ${opacity.toFixed(2)})`);
-                    }
-                }
             }
         };
         
@@ -2689,54 +2617,6 @@
                     });
             }, 500); // 延迟500ms，等待C#设置window.imageServerUrl
         });
-        
-        // ⭐⭐ 分割线拖动功能（聊天区和输入框之间）
-        (function() {
-            const resizer = document.getElementById('resizer');
-            const inputPanel = document.getElementById('inputPanel');
-            const chatEl = document.getElementById('chat');
-            let isResizing = false;
-            let startY = 0;
-            let startHeight = 0;
-            
-            resizer.addEventListener('mousedown', function(e) {
-                isResizing = true;
-                startY = e.clientY;
-                startHeight = inputPanel.offsetHeight;
-                document.body.style.userSelect = 'none'; // 防止选中文本
-                document.body.style.cursor = 'ns-resize';
-                e.preventDefault();
-            });
-            
-            document.addEventListener('mousemove', function(e) {
-                if (!isResizing) return;
-                
-                // 计算新高度（向上拖动增加高度）
-                const deltaY = startY - e.clientY;
-                let newHeight = startHeight + deltaY;
-                
-                // 限制高度范围
-                const minHeight = 150;
-                const maxHeight = window.innerHeight * 0.7; // 最大70%窗口高度
-                newHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
-                
-                // 应用新高度
-                inputPanel.style.height = newHeight + 'px';
-                
-                console.log(`📏 输入框高度调整为: ${newHeight}px`);
-            });
-            
-            document.addEventListener('mouseup', function() {
-                if (isResizing) {
-                    isResizing = false;
-                    document.body.style.userSelect = '';
-                    document.body.style.cursor = '';
-                    console.log('✅ 拖动结束');
-                }
-            });
-            
-            console.log('✅ 分割线拖动功能已初始化');
-        })();
     </script>
 </body>
 </html>
