@@ -1215,6 +1215,37 @@ namespace AiCallPlatform.ViewModels
         }
 
         /// <summary>
+        /// 只刷新当前分组的对话列表（不刷新分组列表，避免分组切换）
+        /// 用于对话重命名、排序等场景
+        /// </summary>
+        public void RefreshCurrentGroupConversations()
+        {
+            if (SelectedGroup == null) return;
+
+            // 获取当前分组的所有对话，按更新时间降序排列
+            var conversations = _appData.Conversations
+                .Where(c => c.GroupId == SelectedGroup.Id)
+                .OrderByDescending(c => c.UpdatedAt)
+                .ToList();
+
+            // 保存当前选中的对话
+            var currentConvId = CurrentConversation?.Id;
+
+            // 清空并重新加载对话列表
+            Conversations.Clear();
+            foreach (var conv in conversations)
+            {
+                Conversations.Add(conv);
+            }
+
+            // 恢复当前选中的对话（如果还存在）
+            if (currentConvId != null)
+            {
+                CurrentConversation = Conversations.FirstOrDefault(c => c.Id == currentConvId);
+            }
+        }
+
+        /// <summary>
         /// 删除对话（供UI调用）
         /// </summary>
         public void DeleteConversation(Conversation conversation)

@@ -857,8 +857,8 @@ namespace AiCallPlatform
                 conversation.UpdatedAt = System.DateTime.Now;
                 _viewModel.SaveData();
                 
-                // 刷新对话列表显示
-                _viewModel.RefreshConversations();
+                // 🔧 修复：只刷新当前分组的对话列表，不要刷新分组（避免跳转到默认分组）
+                _viewModel.RefreshCurrentGroupConversations();
             }
         }
 
