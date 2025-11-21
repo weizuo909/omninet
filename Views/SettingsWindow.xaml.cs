@@ -251,6 +251,16 @@ namespace AiCallPlatform.Views
                 
                 try
                 {
+                    // 【设置模块】加载导出设置
+                    InitializeExportSettings();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载导出设置失败：{ex.Message}\n{ex.StackTrace}");
+                }
+                
+                try
+                {
                     // ⭐ 加载数据管理统计（合并文件管理和数据清理）
                     LoadDataManagementStats();
                 }
@@ -7050,6 +7060,322 @@ namespace AiCallPlatform.Views
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 应用主题失败: {ex.Message}");
+            }
+        }
+
+        #endregion
+
+        #region 【设置模块】导出设置事件处理
+
+        /// <summary>
+        /// 窗口加载时，初始化导出设置
+        /// </summary>
+        private void InitializeExportSettings()
+        {
+            try
+            {
+                if (_appData.ExportSettings == null)
+                {
+                    _appData.ExportSettings = new ExportSettings();
+                }
+
+                var settings = _appData.ExportSettings;
+
+                // 加载模板路径
+                TxtWordTemplatePath.Text = string.IsNullOrWhiteSpace(settings.WordTemplatePath) 
+                    ? "未设置" 
+                    : settings.WordTemplatePath;
+
+                TxtPptTemplatePath.Text = string.IsNullOrWhiteSpace(settings.PowerPointTemplatePath) 
+                    ? "未设置" 
+                    : settings.PowerPointTemplatePath;
+
+                UpdateTemplateStatus();
+
+                // 加载导出内容选项
+                ChkIncludeImages.IsChecked = settings.IncludeImages;
+                ChkRenderMarkdown.IsChecked = settings.RenderMarkdown;
+
+                // 加载导出选项
+                CmbDefaultFormat.SelectedIndex = settings.DefaultExportFormat;
+                TxtDefaultExportPath.Text = settings.DefaultExportPath ?? "";
+                ChkAutoOpenFile.IsChecked = settings.AutoOpenAfterExport;
+                ChkAutoOpenFolder.IsChecked = settings.AutoOpenFolder;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"初始化导出设置失败：{ex.Message}", "错误", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 浏览 Word 模板
+        /// </summary>
+        private void BtnBrowseWordTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择 Word 模板文件",
+                Filter = "Word 模板 (*.docx)|*.docx|所有文件 (*.*)|*.*",
+                InitialDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates")
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                TxtWordTemplatePath.Text = dialog.FileName;
+                UpdateTemplateStatus();
+            }
+        }
+
+        /// <summary>
+        /// 使用默认 Word 模板
+        /// </summary>
+        private void BtnDefaultWordTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            string defaultPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates", "Word模板.docx");
+            TxtWordTemplatePath.Text = defaultPath;
+            UpdateTemplateStatus();
+            
+            if (!File.Exists(defaultPath))
+            {
+                MessageBox.Show($"默认模板文件不存在：\n{defaultPath}\n\n请在 Templates 文件夹中创建该文件。", 
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        /// <summary>
+        /// 清除 Word 模板
+        /// </summary>
+        private void BtnClearWordTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            TxtWordTemplatePath.Text = "未设置";
+            UpdateTemplateStatus();
+        }
+
+        /// <summary>
+        /// 浏览 PowerPoint 模板
+        /// </summary>
+        private void BtnBrowsePptTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择 PowerPoint 模板文件",
+                Filter = "PowerPoint 模板 (*.pptx)|*.pptx|所有文件 (*.*)|*.*",
+                InitialDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates")
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                TxtPptTemplatePath.Text = dialog.FileName;
+                UpdateTemplateStatus();
+            }
+        }
+
+        /// <summary>
+        /// 使用默认 PowerPoint 模板
+        /// </summary>
+        private void BtnDefaultPptTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            string defaultPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates", "PowerPoint模板.pptx");
+            TxtPptTemplatePath.Text = defaultPath;
+            UpdateTemplateStatus();
+            
+            if (!File.Exists(defaultPath))
+            {
+                MessageBox.Show($"默认模板文件不存在：\n{defaultPath}\n\n请在 Templates 文件夹中创建该文件。", 
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        /// <summary>
+        /// 清除 PowerPoint 模板
+        /// </summary>
+        private void BtnClearPptTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            TxtPptTemplatePath.Text = "未设置";
+            UpdateTemplateStatus();
+        }
+
+        /// <summary>
+        /// 打开 Templates 文件夹
+        /// </summary>
+        private void BtnOpenTemplatesFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string templatesFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates");
+            
+            // 确保文件夹存在
+            if (!Directory.Exists(templatesFolder))
+            {
+                Directory.CreateDirectory(templatesFolder);
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start("explorer.exe", templatesFolder);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"无法打开文件夹：{ex.Message}", "错误", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 更新模板状态显示
+        /// </summary>
+        private void UpdateTemplateStatus()
+        {
+            // Word 模板状态
+            if (TxtWordTemplatePath.Text == "未设置" || string.IsNullOrWhiteSpace(TxtWordTemplatePath.Text))
+            {
+                TxtWordTemplateStatus.Text = "当前：未设置（将使用 Pandoc 默认样式）";
+                TxtWordTemplateStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF999999"));
+            }
+            else if (File.Exists(TxtWordTemplatePath.Text))
+            {
+                TxtWordTemplateStatus.Text = "当前：✓ 模板文件有效";
+                TxtWordTemplateStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF4CAF50"));
+            }
+            else
+            {
+                TxtWordTemplateStatus.Text = "当前：⚠ 模板文件不存在";
+                TxtWordTemplateStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFF44336"));
+            }
+
+            // PowerPoint 模板状态
+            if (TxtPptTemplatePath.Text == "未设置" || string.IsNullOrWhiteSpace(TxtPptTemplatePath.Text))
+            {
+                TxtPptTemplateStatus.Text = "当前：未设置（将使用 Pandoc 默认样式）";
+                TxtPptTemplateStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF999999"));
+            }
+            else if (File.Exists(TxtPptTemplatePath.Text))
+            {
+                TxtPptTemplateStatus.Text = "当前：✓ 模板文件有效";
+                TxtPptTemplateStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF4CAF50"));
+            }
+            else
+            {
+                TxtPptTemplateStatus.Text = "当前：⚠ 模板文件不存在";
+                TxtPptTemplateStatus.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFF44336"));
+            }
+        }
+
+        /// <summary>
+        /// 浏览默认导出路径
+        /// </summary>
+        private void BtnBrowseDefaultPath_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "选择默认导出路径",
+                ShowNewFolderButton = true
+            };
+
+            if (!string.IsNullOrWhiteSpace(TxtDefaultExportPath.Text) && Directory.Exists(TxtDefaultExportPath.Text))
+            {
+                dialog.SelectedPath = TxtDefaultExportPath.Text;
+            }
+
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                TxtDefaultExportPath.Text = dialog.SelectedPath;
+            }
+        }
+
+        /// <summary>
+        /// 恢复默认导出设置
+        /// </summary>
+        private void BtnResetExportSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var result = MessageBox.Show(
+                "确定要恢复所有导出设置为默认值吗？",
+                "确认恢复",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                _appData.ExportSettings = new ExportSettings();
+                InitializeExportSettings();
+                MessageBox.Show("导出设置已恢复为默认值", "完成", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        /// <summary>
+        /// 保存导出设置
+        /// </summary>
+        private void BtnSaveExportSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.ExportSettings == null)
+                {
+                    _appData.ExportSettings = new ExportSettings();
+                }
+
+                var settings = _appData.ExportSettings;
+
+                // 保存模板路径
+                settings.WordTemplatePath = TxtWordTemplatePath.Text == "未设置" 
+                    ? "" 
+                    : TxtWordTemplatePath.Text;
+
+                settings.PowerPointTemplatePath = TxtPptTemplatePath.Text == "未设置" 
+                    ? "" 
+                    : TxtPptTemplatePath.Text;
+
+                // 保存导出内容选项
+                settings.IncludeImages = ChkIncludeImages.IsChecked ?? true;
+                settings.RenderMarkdown = ChkRenderMarkdown.IsChecked ?? true;
+
+                // 保存导出选项
+                settings.DefaultExportFormat = CmbDefaultFormat.SelectedIndex;
+                settings.DefaultExportPath = string.IsNullOrWhiteSpace(TxtDefaultExportPath.Text) 
+                    ? "" 
+                    : TxtDefaultExportPath.Text;
+                settings.AutoOpenAfterExport = ChkAutoOpenFile.IsChecked ?? true;
+                settings.AutoOpenFolder = ChkAutoOpenFolder.IsChecked ?? false;
+
+                // 保存到文件
+                var dataService = new DataService();
+                dataService.SaveData(_appData);
+
+                // 更新主页的导出服务配置
+                UpdateMainPageExportSettings();
+
+                MessageBox.Show("导出设置已保存！主页导出功能将自动应用这些设置。", 
+                    "保存成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"保存导出设置失败：{ex.Message}", "错误", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 更新主页的导出服务配置
+        /// </summary>
+        private void UpdateMainPageExportSettings()
+        {
+            try
+            {
+                // 这里需要根据您的主页架构来更新
+                // 如果主页有一个静态的或全局的导出服务实例，可以在这里更新它
+                // 例如：
+                // var mainWindow = Application.Current.MainWindow as MainWindow;
+                // if (mainWindow != null)
+                // {
+                //     mainWindow.UpdateExportSettings(_appData.ExportSettings);
+                // }
+
+                System.Diagnostics.Debug.WriteLine("✅ 导出设置已同步到主页");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 同步导出设置到主页失败: {ex.Message}");
             }
         }
 

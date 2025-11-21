@@ -17,6 +17,11 @@ namespace AiCallPlatform.Services
     public class WordExportService
     {
         private readonly MarkdownPipeline _markdownPipeline;
+        
+        /// <summary>
+        /// 【设置模块】Word 模板路径（从外部设置）
+        /// </summary>
+        public string WordTemplatePath { get; set; }
 
         public WordExportService()
         {
@@ -34,6 +39,17 @@ namespace AiCallPlatform.Services
             try
             {
                 var pandocService = new PandocService();
+                
+                // 【设置模块】设置模板路径 - 从 WordExportService 传递给 PandocService
+                if (!string.IsNullOrWhiteSpace(WordTemplatePath))
+                {
+                    pandocService.WordTemplatePath = WordTemplatePath;
+                    System.Diagnostics.Debug.WriteLine($"✅ [WordExport] 使用模板: {WordTemplatePath}");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ [WordExport] 未设置模板路径");
+                }
                 
                 if (pandocService.IsPandocInstalled())
                 {
@@ -61,7 +77,7 @@ namespace AiCallPlatform.Services
             var tempMdPath = Path.GetTempFileName() + ".md";
             GenerateMarkdownFile(conversations, options, tempMdPath);
 
-            // 2. 使用Pandoc转换为DOCX
+            // 2. 使用Pandoc转换为DOCX（PandocService会自动处理模板）
             var result = pandocService.ConvertMarkdown(tempMdPath, options.FilePath, "docx");
 
             // 3. 清理临时文件

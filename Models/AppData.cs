@@ -28,6 +28,9 @@ namespace AiCallPlatform.Models
         
         // ⭐ 主题设置（字体、背景、透明度等）
         public ThemeSettings ThemeSettings { get; set; }
+        
+        // ⭐ 导出设置（Word模板等）
+        public ExportSettings ExportSettings { get; set; }
 
         public AppData()
         {
@@ -40,6 +43,7 @@ namespace AiCallPlatform.Models
             QuickPhraseCategories = new List<string> { "默认", "问候", "请求", "感谢", "工作", "编程" };
             UiLayout = new UiLayoutSettings();
             ThemeSettings = new ThemeSettings();
+            ExportSettings = new ExportSettings();
         }
     }
 
@@ -174,6 +178,82 @@ namespace AiCallPlatform.Models
             ThemeMode = 2;  // 默认跟随系统
             ApiConfigListWidth = 200;  // 默认API配置列表宽度
             ModelManagementCategoryListWidth = 200;  // 默认模型管理分类列表宽度
+        }
+    }
+    
+    /// <summary>
+    /// 导出设置
+    /// </summary>
+    public class ExportSettings
+    {
+        /// <summary>
+        /// Word 模板路径
+        /// </summary>
+        public string WordTemplatePath { get; set; }
+        
+        /// <summary>
+        /// PowerPoint 模板路径
+        /// </summary>
+        public string PowerPointTemplatePath { get; set; }
+        
+        /// <summary>
+        /// 是否包含图片
+        /// </summary>
+        public bool IncludeImages { get; set; }
+        
+        /// <summary>
+        /// 是否包含用户消息
+        /// </summary>
+        public bool IncludeUserMessages { get; set; }
+        
+        /// <summary>
+        /// 是否包含AI回复
+        /// </summary>
+        public bool IncludeAssistantMessages { get; set; }
+        
+        /// <summary>
+        /// 是否渲染Markdown（适用于非Markdown格式）
+        /// </summary>
+        public bool RenderMarkdown { get; set; }
+        
+        /// <summary>
+        /// 默认导出格式（Markdown=0, PDF=1, Word=2, PowerPoint=3, PlainText=4, HTML=5）
+        /// </summary>
+        public int DefaultExportFormat { get; set; }
+        
+        /// <summary>
+        /// 默认导出路径
+        /// </summary>
+        public string DefaultExportPath { get; set; }
+        
+        /// <summary>
+        /// 导出后自动打开文件
+        /// </summary>
+        public bool AutoOpenAfterExport { get; set; }
+        
+        /// <summary>
+        /// 导出后自动打开文件所在文件夹
+        /// </summary>
+        public bool AutoOpenFolder { get; set; }
+        
+        /// <summary>
+        /// 文件名模板（支持变量：{title}=对话标题, {date}=日期, {time}=时间）
+        /// </summary>
+        public string FileNameTemplate { get; set; }
+        
+        public ExportSettings()
+        {
+            WordTemplatePath = "";
+            PowerPointTemplatePath = "";
+            IncludeImages = true;
+            IncludeUserMessages = true;
+            IncludeAssistantMessages = true;
+            RenderMarkdown = true;
+            DefaultExportFormat = 0; // Markdown
+            DefaultExportPath = "";
+            AutoOpenAfterExport = false;
+            AutoOpenFolder = true;
+            FileNameTemplate = "{title}_{date}";
         }
     }
 }

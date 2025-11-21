@@ -13,6 +13,17 @@ namespace AiCallPlatform.Services
     {
         private const string PANDOC_EXE = "pandoc.exe";
         private const string BUNDLED_PANDOC_PATH = @"Tools\pandoc\pandoc.exe";
+        private const string TEMPLATES_FOLDER = "Templates";
+        
+        /// <summary>
+        /// Word 模板路径（从外部设置）
+        /// </summary>
+        public string WordTemplatePath { get; set; }
+        
+        /// <summary>
+        /// PowerPoint 模板路径（从外部设置）
+        /// </summary>
+        public string PowerPointTemplatePath { get; set; }
         
         /// <summary>
         /// 获取 Pandoc 可执行文件路径（优先使用内置版本）
@@ -234,19 +245,48 @@ namespace AiCallPlatform.Services
             // 输出格式
             args.Append($" -t {format}");
             
-            // 根据不同格式添加特定参数
+             // 根据不同格式添加特定参数
             switch (format.ToLower())
             {
                 case "docx":
                     // Word文档参数
                     args.Append(" --standalone");
-                    // 不使用reference-doc，让Pandoc使用默认模板
+                    
+                    // 【设置模块】使用模板（如果设置了）
+                    if (!string.IsNullOrWhiteSpace(WordTemplatePath) && File.Exists(WordTemplatePath))
+                    {
+                        args.Append($" --reference-doc=\"{WordTemplatePath}\"");
+                        System.Diagnostics.Debug.WriteLine($"✅ [Pandoc] Word 模板参数已添加: --reference-doc=\"{WordTemplatePath}\"");
+                    }
+                    else if (!string.IsNullOrWhiteSpace(WordTemplatePath))
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ [Pandoc] Word 模板文件不存在: {WordTemplatePath}");
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine($"ℹ️ [Pandoc] Word 未设置模板，使用默认样式");
+                    }
                     break;
                     
                 case "pptx":
                     // PowerPoint参数
                     args.Append(" --standalone");
                     args.Append(" --slide-level=2"); // 二级标题作为幻灯片
+                    
+                    // 【设置模块】使用模板（如果设置了）
+                    if (!string.IsNullOrWhiteSpace(PowerPointTemplatePath) && File.Exists(PowerPointTemplatePath))
+                    {
+                        args.Append($" --reference-doc=\"{PowerPointTemplatePath}\"");
+                        System.Diagnostics.Debug.WriteLine($"✅ [Pandoc] PowerPoint 模板参数已添加: --reference-doc=\"{PowerPointTemplatePath}\"");
+                    }
+                    else if (!string.IsNullOrWhiteSpace(PowerPointTemplatePath))
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ [Pandoc] PowerPoint 模板文件不存在: {PowerPointTemplatePath}");
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine($"ℹ️ [Pandoc] PowerPoint 未设置模板，使用默认样式");
+                    }
                     break;
                     
                 case "pdf":
@@ -274,6 +314,10 @@ namespace AiCallPlatform.Services
             {
                 args.Append($" {additionalArgs}");
             }
+            
+            // 【设置模块】输出完整的 Pandoc 命令（用于调试）
+            var fullCommand = $"{GetPandocPath()} {args}";
+            System.Diagnostics.Debug.WriteLine($"📋 [Pandoc] 完整命令: {fullCommand}");
             
             return args.ToString();
         }

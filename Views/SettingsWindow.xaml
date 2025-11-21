@@ -3119,6 +3119,282 @@
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
+                    
+                    <!-- 【设置模块】导出设置 -->
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="📤" FontSize="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="导出设置" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="20">
+                                
+                                <!-- 模板设置 -->
+                                <Border Background="{DynamicResource ContentBackgroundBrush}" 
+                                       BorderBrush="{DynamicResource BorderBrush}"
+                                       BorderThickness="1"
+                                       CornerRadius="12"
+                                       Padding="20"
+                                       Margin="0,0,0,15">
+                                    <StackPanel>
+                                        <TextBlock Text="📄 模板设置" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15"/>
+                                        
+                                        <!-- Word 模板 -->
+                                        <TextBlock Text="Word 导出模板：" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            
+                                            <TextBox Grid.Column="0" 
+                                                     x:Name="TxtWordTemplatePath" 
+                                                     IsReadOnly="True"
+                                                     Height="36"
+                                                     VerticalContentAlignment="Center"
+                                                     Background="{DynamicResource InputBackgroundBrush}"
+                                                     Foreground="{DynamicResource TextBrush}"
+                                                     BorderBrush="{DynamicResource BorderBrush}"
+                                                     Margin="0,0,8,0"
+                                                     Text="未设置"/>
+                                            
+                                            <Button Grid.Column="1" 
+                                                    Content="浏览..." 
+                                                    Width="70"
+                                                    Height="36"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Margin="0,0,8,0"
+                                                    Click="BtnBrowseWordTemplate_Click"/>
+                                            
+                                            <Button Grid.Column="2" 
+                                                    Content="默认" 
+                                                    Width="70"
+                                                    Height="36"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Margin="0,0,8,0"
+                                                    Click="BtnDefaultWordTemplate_Click"
+                                                    ToolTip="使用 Templates\Word模板.docx"/>
+                                            
+                                            <Button Grid.Column="3" 
+                                                    Content="清除" 
+                                                    Width="70"
+                                                    Height="36"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Click="BtnClearWordTemplate_Click"
+                                                    ToolTip="不使用模板"/>
+                                        </Grid>
+                                        
+                                        <TextBlock x:Name="TxtWordTemplateStatus"
+                                                   Text="当前：未设置"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   FontSize="11"
+                                                   Margin="0,0,0,20"/>
+                                        
+                                        <!-- PowerPoint 模板 -->
+                                        <TextBlock Text="PowerPoint 导出模板：" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            
+                                            <TextBox Grid.Column="0" 
+                                                     x:Name="TxtPptTemplatePath" 
+                                                     IsReadOnly="True"
+                                                     Height="36"
+                                                     VerticalContentAlignment="Center"
+                                                     Background="{DynamicResource InputBackgroundBrush}"
+                                                     Foreground="{DynamicResource TextBrush}"
+                                                     BorderBrush="{DynamicResource BorderBrush}"
+                                                     Margin="0,0,8,0"
+                                                     Text="未设置"/>
+                                            
+                                            <Button Grid.Column="1" 
+                                                    Content="浏览..." 
+                                                    Width="70"
+                                                    Height="36"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Margin="0,0,8,0"
+                                                    Click="BtnBrowsePptTemplate_Click"/>
+                                            
+                                            <Button Grid.Column="2" 
+                                                    Content="默认" 
+                                                    Width="70"
+                                                    Height="36"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Margin="0,0,8,0"
+                                                    Click="BtnDefaultPptTemplate_Click"
+                                                    ToolTip="使用 Templates\PowerPoint模板.pptx"/>
+                                            
+                                            <Button Grid.Column="3" 
+                                                    Content="清除" 
+                                                    Width="70"
+                                                    Height="36"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Click="BtnClearPptTemplate_Click"
+                                                    ToolTip="不使用模板"/>
+                                        </Grid>
+                                        
+                                        <TextBlock x:Name="TxtPptTemplateStatus"
+                                                   Text="当前：未设置"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   FontSize="11"
+                                                   Margin="0,0,0,15"/>
+                                        
+                                        <!-- 快捷按钮 -->
+                                        <Button Content="📁 打开 Templates 文件夹" 
+                                                Width="200"
+                                                Height="36"
+                                                HorizontalAlignment="Left"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Click="BtnOpenTemplatesFolder_Click"
+                                                ToolTip="打开模板文件夹查看或添加模板"/>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- 导出内容设置 -->
+                                <Border Background="{DynamicResource ContentBackgroundBrush}" 
+                                       BorderBrush="{DynamicResource BorderBrush}"
+                                       BorderThickness="1"
+                                       CornerRadius="12"
+                                       Padding="20"
+                                       Margin="0,0,0,15">
+                                    <StackPanel>
+                                        <TextBlock Text="📋 导出内容" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15"/>
+                                        
+                                        <CheckBox Content="包含图片" 
+                                                  x:Name="ChkIncludeImages"
+                                                  IsChecked="True"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  Margin="0,0,0,10"/>
+                                        
+                                        <CheckBox Content="渲染 Markdown 格式" 
+                                                  x:Name="ChkRenderMarkdown"
+                                                  IsChecked="True"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  ToolTip="将 Markdown 转换为格式化文本（适用于 Word、PDF、HTML 等）"
+                                                  Margin="0,0,0,10"/>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- 导出选项 -->
+                                <Border Background="{DynamicResource ContentBackgroundBrush}" 
+                                       BorderBrush="{DynamicResource BorderBrush}"
+                                       BorderThickness="1"
+                                       CornerRadius="12"
+                                       Padding="20"
+                                       Margin="0,0,0,15">
+                                    <StackPanel>
+                                        <TextBlock Text="⚙️ 导出选项" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15"/>
+                                        
+                                        <!-- 默认格式 -->
+                                        <TextBlock Text="默认导出格式：" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                                        <ComboBox x:Name="CmbDefaultFormat" 
+                                                  Height="36"
+                                                  Background="{DynamicResource InputBackgroundBrush}"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  BorderBrush="{DynamicResource BorderBrush}"
+                                                  Margin="0,0,0,15">
+                                            <ComboBoxItem Content="Markdown (.md)"/>
+                                            <ComboBoxItem Content="PDF (.pdf)" IsSelected="True"/>
+                                            <ComboBoxItem Content="Word (.docx)"/>
+                                            <ComboBoxItem Content="PowerPoint (.pptx)"/>
+                                            <ComboBoxItem Content="纯文本 (.txt)"/>
+                                            <ComboBoxItem Content="HTML (.html)"/>
+                                        </ComboBox>
+                                        
+                                        <!-- 默认保存路径 -->
+                                        <TextBlock Text="默认保存位置：" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                                        <Grid Margin="0,0,0,15">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            
+                                            <TextBox Grid.Column="0" 
+                                                     x:Name="TxtDefaultExportPath"
+                                                     Height="36"
+                                                     VerticalContentAlignment="Center"
+                                                     Background="{DynamicResource InputBackgroundBrush}"
+                                                     Foreground="{DynamicResource TextBrush}"
+                                                     BorderBrush="{DynamicResource BorderBrush}"
+                                                     Margin="0,0,8,0"
+                                                     Text=""/>
+                                            
+                                            <Button Grid.Column="1" 
+                                                    Content="浏览..." 
+                                                    Width="70"
+                                                    Height="36"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Click="BtnBrowseDefaultPath_Click"/>
+                                        </Grid>
+                                        
+                                        <TextBlock Text="留空则每次导出时询问保存位置"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   FontSize="11"
+                                                   Margin="0,0,0,15"/>
+                                        
+                                        <!-- 自动打开选项 -->
+                                        <CheckBox Content="导出后自动打开文件" 
+                                                  x:Name="ChkAutoOpenFile"
+                                                  IsChecked="True"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  Margin="0,0,0,10"/>
+                                        
+                                        <CheckBox Content="导出后打开文件所在文件夹" 
+                                                  x:Name="ChkAutoOpenFolder"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  Margin="0,0,0,10"/>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- 操作按钮 -->
+                                <UniformGrid Columns="2" Margin="0,10,0,0">
+                                    <Button Content="恢复默认设置" 
+                                            Height="44"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Margin="0,0,8,0"
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Click="BtnResetExportSettings_Click"/>
+                                    
+                                    <Button Content="💾 保存设置" 
+                                            Height="44"
+                                            Style="{StaticResource ModernButtonStyle}"
+                                            Margin="8,0,0,0"
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Click="BtnSaveExportSettings_Click"/>
+                                </UniformGrid>
+                                
+                                <!-- 提示信息 -->
+                                <Border Background="{DynamicResource HoverBackgroundBrush}" 
+                                       BorderBrush="{DynamicResource BorderBrush}" 
+                                       BorderThickness="1"
+                                       CornerRadius="8"
+                                       Padding="15"
+                                       Margin="0,15,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="💡 使用提示" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                                        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
+                                            • 模板文件可以从 Templates 文件夹选择，或自定义路径<LineBreak/>
+                                            • 设置保存后，主页导出功能会自动应用这些选项<LineBreak/>
+                                            • 留空默认保存路径时，每次导出都会询问保存位置<LineBreak/>
+                                            • 建议先设置好模板和默认路径，可提高导出效率
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                                
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    
                 </TabControl>
 
                 <!-- 底部版权信息 -->

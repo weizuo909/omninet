@@ -14,6 +14,11 @@ namespace AiCallPlatform.Services
     public class PowerPointExportService
     {
         private readonly MarkdownPipeline _markdownPipeline;
+        
+        /// <summary>
+        /// 【设置模块】PowerPoint 模板路径（从外部设置）
+        /// </summary>
+        public string PowerPointTemplatePath { get; set; }
 
         public PowerPointExportService()
         {
@@ -31,6 +36,17 @@ namespace AiCallPlatform.Services
             try
             {
                 var pandocService = new PandocService();
+                
+                // 【设置模块】设置模板路径 - 从 PowerPointExportService 传递给 PandocService
+                if (!string.IsNullOrWhiteSpace(PowerPointTemplatePath))
+                {
+                    pandocService.PowerPointTemplatePath = PowerPointTemplatePath;
+                    System.Diagnostics.Debug.WriteLine($"✅ [PowerPointExport] 使用模板: {PowerPointTemplatePath}");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ [PowerPointExport] 未设置模板路径");
+                }
                 
                 if (pandocService.IsPandocInstalled())
                 {
@@ -58,7 +74,7 @@ namespace AiCallPlatform.Services
             var tempMdPath = Path.GetTempFileName() + ".md";
             GenerateMarkdownForSlides(conversations, options, tempMdPath);
 
-            // 2. 使用Pandoc转换为PPTX
+            // 2. 使用Pandoc转换为PPTX（PandocService会自动处理模板）
             var result = pandocService.ConvertMarkdown(tempMdPath, options.FilePath, "pptx");
 
             // 3. 清理临时文件

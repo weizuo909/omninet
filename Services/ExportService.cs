@@ -70,6 +70,11 @@ namespace AiCallPlatform.Services
     public class ExportService
     {
         private readonly MarkdownPipeline _markdownPipeline;
+        
+        /// <summary>
+        /// 【设置模块】应用数据（用于读取导出设置）
+        /// </summary>
+        private AppData _appData;
 
         public ExportService()
         {
@@ -77,6 +82,27 @@ namespace AiCallPlatform.Services
             _markdownPipeline = new MarkdownPipelineBuilder()
                 .UseAdvancedExtensions()
                 .Build();
+            
+            // 【设置模块】尝试加载 AppData
+            TryLoadAppData();
+        }
+        
+        /// <summary>
+        /// 【设置模块】尝试加载 AppData（用于读取导出设置）
+        /// </summary>
+        private void TryLoadAppData()
+        {
+            try
+            {
+                var dataService = new DataService();
+                _appData = dataService.LoadData();
+                System.Diagnostics.Debug.WriteLine($"✅ [ExportService] 成功加载 AppData");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ [ExportService] 无法加载 AppData: {ex.Message}");
+                _appData = null;
+            }
         }
 
         /// <summary>
@@ -678,6 +704,18 @@ namespace AiCallPlatform.Services
         private void ExportToWord(List<Conversation> conversations, ExportOptions options)
         {
             var wordService = new WordExportService();
+            
+            // 【设置模块】从 AppData 读取并设置 Word 模板路径
+            if (_appData?.ExportSettings != null && !string.IsNullOrWhiteSpace(_appData.ExportSettings.WordTemplatePath))
+            {
+                wordService.WordTemplatePath = _appData.ExportSettings.WordTemplatePath;
+                System.Diagnostics.Debug.WriteLine($"✅ [ExportService] 应用 Word 模板: {_appData.ExportSettings.WordTemplatePath}");
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ [ExportService] Word 模板未设置，将使用 Pandoc 默认样式");
+            }
+            
             wordService.ExportToWord(conversations, options);
         }
 
@@ -691,6 +729,18 @@ namespace AiCallPlatform.Services
         private void ExportToPowerPoint(List<Conversation> conversations, ExportOptions options)
         {
             var pptService = new PowerPointExportService();
+            
+            // 【设置模块】从 AppData 读取并设置 PowerPoint 模板路径
+            if (_appData?.ExportSettings != null && !string.IsNullOrWhiteSpace(_appData.ExportSettings.PowerPointTemplatePath))
+            {
+                pptService.PowerPointTemplatePath = _appData.ExportSettings.PowerPointTemplatePath;
+                System.Diagnostics.Debug.WriteLine($"✅ [ExportService] 应用 PowerPoint 模板: {_appData.ExportSettings.PowerPointTemplatePath}");
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ [ExportService] PowerPoint 模板未设置，将使用 Pandoc 默认样式");
+            }
+            
             pptService.ExportToPowerPoint(conversations, options);
         }
 
