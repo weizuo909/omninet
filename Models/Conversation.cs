@@ -11,7 +11,17 @@ namespace AiCallPlatform.Models
     public class Conversation : ViewModelBase
     {
         public string Id { get; set; }
-        public string Title { get; set; }
+        
+        private string _title;
+        /// <summary>
+        /// 对话标题（支持属性通知，修改后UI会自动更新）
+        /// </summary>
+        public string Title
+        {
+            get => _title;
+            set => SetProperty(ref _title, value);
+        }
+        
         public string GroupId { get; set; }
         public List<Message> Messages { get; set; }
         public DateTime CreatedAt { get; set; }

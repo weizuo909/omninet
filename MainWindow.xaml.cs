@@ -872,8 +872,8 @@ namespace AiCallPlatform
                 conversation.UpdatedAt = System.DateTime.Now;
                 _viewModel.SaveData();
                 
-                // 🔧 修复：只刷新当前分组的对话列表，不要刷新分组（避免跳转到默认分组）
-                _viewModel.RefreshCurrentGroupConversations();
+                // ✅ 修复：Title属性已支持属性通知，UI会自动更新，无需刷新列表，避免任何可能的分组跳转
+                // 不再调用 RefreshCurrentGroupConversations()，确保当前分组不会改变
             }
         }
 
@@ -1208,8 +1208,8 @@ namespace AiCallPlatform
                     conversation.UpdatedAt = System.DateTime.Now;
                     _viewModel.SaveData();
                     
-                    // 刷新对话列表显示
-                    _viewModel.RefreshConversations();
+                    // ✅ 修复：Title属性已支持属性通知，UI会自动更新，无需刷新列表，避免任何可能的分组跳转
+                    // 不再调用 RefreshConversations()，确保当前分组不会改变
                 }
                 e.Handled = true;
             }
