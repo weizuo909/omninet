@@ -3136,7 +3136,7 @@
                      FontWeight="SemiBold"
                      FontSize="12"
                      Foreground="{DynamicResource TextBrush}"/>
-                <Run Text=" v3.9.2" 
+                <Run Text=" v3.9.3" 
                      FontSize="11"
                      Foreground="{DynamicResource TextSecondaryBrush}"/>
                 <Run Text="  |  " 
