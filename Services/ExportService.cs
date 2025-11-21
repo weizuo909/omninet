@@ -230,8 +230,7 @@ namespace AiCallPlatform.Services
                     md.AppendLine();
                 }
 
-                md.AppendLine($"# {conversation.Title}");
-                md.AppendLine();
+                // 不添加标题，直接显示内容
 
                 foreach (var message in conversation.Messages)
                 {
@@ -270,10 +269,7 @@ namespace AiCallPlatform.Services
                     txt.AppendLine();
                 }
 
-                txt.AppendLine(conversation.Title);
-                txt.AppendLine();
-                txt.AppendLine("========================================");
-                txt.AppendLine();
+                // 不添加标题，直接显示内容
 
                 foreach (var message in conversation.Messages)
                 {
@@ -348,7 +344,7 @@ namespace AiCallPlatform.Services
             foreach (var conversation in conversations)
             {
                 html.AppendLine("        <div class='conversation'>");
-                html.AppendLine($"            <h1 class='conv-title'>{HtmlEncode(conversation.Title)}</h1>");
+                // 不添加标题
 
                 foreach (var message in conversation.Messages)
                 {

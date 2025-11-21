@@ -138,7 +138,7 @@ namespace AiCallPlatform.Services
                     
                     html.AppendLine("    <div class='slide content-slide'>");
                     html.AppendLine("        <div class='slide-content'>");
-                    html.AppendLine($"            <h1 class='slide-title'>{HtmlEncode(conversation.Title)}</h1>");
+                    // 不添加标题
                     
                     foreach (var message in slideMessages)
                     {
@@ -576,8 +576,7 @@ showSlide(0);
                 
                 for (int i = 0; i < messages.Count; i += messagesPerSlide)
                 {
-                    md.AppendLine($"# {conversation.Title}");
-                    md.AppendLine();
+                    // 不添加标题，直接显示内容
                     
                     var slideMessages = messages.Skip(i).Take(messagesPerSlide).ToList();
                     

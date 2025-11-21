@@ -139,12 +139,9 @@ namespace AiCallPlatform.Services
                 var conversation = conversations[convIndex];
                 
                 // 每个对话开始一个新的section（不是page），允许自然分页
-                html.AppendLine($"<div class='conversation-section' data-conversation-title='{HtmlEncode(conversation.Title)}'>");
+                html.AppendLine($"<div class='conversation-section'>");
                 
-                // 对话标题
-                html.AppendLine("    <div class='conversation-header'>");
-                html.AppendLine($"        <h1 class='conversation-title'>{HtmlEncode(conversation.Title)}</h1>");
-                html.AppendLine("    </div>");
+                // 不添加标题
 
                 // 消息列表
                 foreach (var message in conversation.Messages)
@@ -656,8 +653,7 @@ body {
             var md = new StringBuilder();
             foreach (var conversation in conversations)
             {
-                md.AppendLine($"# {conversation.Title}");
-                md.AppendLine();
+                // 不添加标题，直接显示内容
 
                 foreach (var message in conversation.Messages)
                 {

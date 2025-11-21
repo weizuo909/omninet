@@ -140,7 +140,7 @@ namespace AiCallPlatform.Services
                 var conversation = conversations[convIndex];
                 
                 html.AppendLine("<div class='conversation-page'>");
-                html.AppendLine($"    <h1 class='conv-title'>{HtmlEncode(conversation.Title)}</h1>");
+                // 不添加标题
 
                 foreach (var message in conversation.Messages)
                 {
@@ -405,8 +405,7 @@ body {
             var md = new System.Text.StringBuilder();
             foreach (var conversation in conversations)
             {
-                md.AppendLine($"# {conversation.Title}");
-                md.AppendLine();
+                // 不添加标题，直接显示内容
 
                 foreach (var message in conversation.Messages)
                 {

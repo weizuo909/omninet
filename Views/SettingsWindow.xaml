@@ -3249,8 +3249,8 @@
                                         
                                         <!-- 快捷按钮 -->
                                         <Button Content="📁 打开 Templates 文件夹" 
-                                                Width="200"
-                                                Height="36"
+                                                Width="240"
+                                                Height="45"
                                                 HorizontalAlignment="Left"
                                                 Style="{StaticResource SecondaryButtonStyle}"
                                                 Click="BtnOpenTemplatesFolder_Click"

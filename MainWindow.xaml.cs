@@ -2077,17 +2077,11 @@ namespace AiCallPlatform
                     filterText = "文本文件|*.txt|所有文件|*.*";
                 }
 
-                // 生成文件名
-                var fileName = conversations.Count == 1
-                    ? $"{conversations[0].Title}_{DateTime.Now:yyyyMMdd_HHmmss}"
-                    : $"对话导出_{DateTime.Now:yyyyMMdd_HHmmss}";
-
-                // 清理文件名
-                foreach (var c in System.IO.Path.GetInvalidFileNameChars())
-                {
-                    fileName = fileName.Replace(c, '_');
-                }
-                fileName += extension;
+                // 【设置模块】使用安全的文件名生成工具，避免特殊字符和长度问题
+                var rawTitle = conversations.Count == 1
+                    ? conversations[0].Title
+                    : "对话导出";
+                var fileName = FileNameHelper.MakeSafeFileName(rawTitle, extension);
 
                 // 显示保存对话框
                 var saveDialog = new Microsoft.Win32.SaveFileDialog
@@ -2207,22 +2201,53 @@ namespace AiCallPlatform
 
                     progressDialog.Show();
 
-                    // 在后台线程执行导出
+                    // 【设置模块】在后台线程执行导出，完全保护，避免 native 崩溃
                     var exportTask = System.Threading.Tasks.Task.Run(() =>
                     {
                         try
                         {
+                            System.Diagnostics.Debug.WriteLine($"【设置模块】开始导出: {actualFilePath}");
+                            System.Diagnostics.Debug.WriteLine($"【设置模块】导出格式: {format}");
+                            System.Diagnostics.Debug.WriteLine($"【设置模块】对话数量: {filteredConversations.Count}");
+                            
                             var exportService = new Services.ExportService(_viewModel.AppData);
                             // 【设置模块】使用过滤后的对话列表
                             exportService.Export(filteredConversations, exportOptions);
+                            
+                            System.Diagnostics.Debug.WriteLine($"【设置模块】导出成功: {actualFilePath}");
                             return true;
                         }
                         catch (Exception ex)
                         {
+                            // 【设置模块】记录详细错误日志
+                            var errorLog = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] 导出错误\n" +
+                                          $"文件: {actualFilePath}\n" +
+                                          $"格式: {format}\n" +
+                                          $"异常类型: {ex.GetType().FullName}\n" +
+                                          $"异常信息: {ex.Message}\n" +
+                                          $"堆栈跟踪:\n{ex.StackTrace}\n" +
+                                          $"完整异常:\n{ex.ToString()}\n" +
+                                          $"{new string('=', 80)}\n\n";
+                            
+                            try
+                            {
+                                var logDir = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
+                                if (!System.IO.Directory.Exists(logDir))
+                                    System.IO.Directory.CreateDirectory(logDir);
+                                
+                                var logFile = System.IO.Path.Combine(logDir, "export_errors.log");
+                                System.IO.File.AppendAllText(logFile, errorLog);
+                                System.Diagnostics.Debug.WriteLine($"【设置模块】错误已记录到: {logFile}");
+                            }
+                            catch
+                            {
+                                // 记录日志失败也不要崩溃
+                            }
+                            
                             Dispatcher.Invoke(() =>
                             {
                                 progressDialog.Close();
-                                MessageBox.Show($"导出失败：{ex.Message}\n\n{ex.StackTrace}", "错误", 
+                                MessageBox.Show($"导出失败：{ex.Message}\n\n详细日志已保存到 Logs\\export_errors.log", "错误", 
                                     MessageBoxButton.OK, MessageBoxImage.Error);
                             });
                             return false;
@@ -2383,15 +2408,10 @@ namespace AiCallPlatform
             try
             {
                 System.Diagnostics.Debug.WriteLine("【设置模块】开始导出单个消息");
+                System.Diagnostics.Debug.WriteLine($"【设置模块】消息角色: {role}, 内容长度: {content?.Length ?? 0}, 附件数: {attachments?.Count ?? 0}");
                 
-                // 创建临时对话对象（仅包含当前消息）
-                // 使用内容前50个字符作为标题，看起来更自然
-                string title = content.Length > 50 ? content.Substring(0, 50) + "..." : content;
-                title = title.Replace("\n", " ").Replace("\r", " ").Trim();
-                if (string.IsNullOrWhiteSpace(title))
-                {
-                    title = "文档";
-                }
+                // 【设置模块】使用安全的标题提取工具
+                string title = FileNameHelper.ExtractTitleFromContent(content, 50);
                 
                 var tempConversation = new Conversation
                 {
@@ -2419,8 +2439,33 @@ namespace AiCallPlatform
             }
             catch (Exception ex)
             {
+                // 【设置模块】记录详细错误日志
+                var errorLog = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] 单条消息导出错误\n" +
+                              $"角色: {role}\n" +
+                              $"内容长度: {content?.Length ?? 0}\n" +
+                              $"异常类型: {ex.GetType().FullName}\n" +
+                              $"异常信息: {ex.Message}\n" +
+                              $"堆栈跟踪:\n{ex.StackTrace}\n" +
+                              $"完整异常:\n{ex.ToString()}\n" +
+                              $"{new string('=', 80)}\n\n";
+                
+                try
+                {
+                    var logDir = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
+                    if (!System.IO.Directory.Exists(logDir))
+                        System.IO.Directory.CreateDirectory(logDir);
+                    
+                    var logFile = System.IO.Path.Combine(logDir, "export_errors.log");
+                    System.IO.File.AppendAllText(logFile, errorLog);
+                    System.Diagnostics.Debug.WriteLine($"【设置模块】错误已记录到: {logFile}");
+                }
+                catch
+                {
+                    // 记录日志失败也不要崩溃
+                }
+                
                 System.Diagnostics.Debug.WriteLine($"❌ 导出单条消息失败: {ex.Message}");
-                MessageBox.Show($"导出失败：{ex.Message}", "错误",
+                MessageBox.Show($"导出失败：{ex.Message}\n\n详细日志已保存到 Logs\\export_errors.log", "错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }

@@ -159,6 +159,14 @@ namespace AiCallPlatform.Services
                 var args = BuildPandocArguments(markdownPath, outputPath, outputFormat, additionalArgs);
                 var pandocPath = GetPandocPath();
 
+                // 【设置模块】记录Pandoc调用信息
+                System.Diagnostics.Debug.WriteLine($"【Pandoc】开始转换");
+                System.Diagnostics.Debug.WriteLine($"【Pandoc】可执行文件: {pandocPath}");
+                System.Diagnostics.Debug.WriteLine($"【Pandoc】输入文件: {markdownPath}");
+                System.Diagnostics.Debug.WriteLine($"【Pandoc】输出文件: {outputPath}");
+                System.Diagnostics.Debug.WriteLine($"【Pandoc】输出格式: {outputFormat}");
+                System.Diagnostics.Debug.WriteLine($"【Pandoc】命令参数: {args}");
+
                 var process = new Process
                 {
                     StartInfo = new ProcessStartInfo
@@ -194,6 +202,11 @@ namespace AiCallPlatform.Services
                 if (!finished)
                 {
                     process.Kill();
+                    System.Diagnostics.Debug.WriteLine($"【Pandoc】❌ 转换超时");
+                    
+                    // 【设置模块】记录超时错误到文件
+                    LogPandocError("超时", markdownPath, outputPath, outputFormat, args, "转换超时（超过30秒）", "");
+                    
                     return new ConversionResult
                     {
                         Success = false,
@@ -203,6 +216,7 @@ namespace AiCallPlatform.Services
 
                 if (process.ExitCode == 0 && File.Exists(outputPath))
                 {
+                    System.Diagnostics.Debug.WriteLine($"【Pandoc】✅ 转换成功: {outputPath}");
                     return new ConversionResult
                     {
                         Success = true,
@@ -212,15 +226,27 @@ namespace AiCallPlatform.Services
                 }
                 else
                 {
+                    var errorMsg = $"Pandoc转换失败 (退出码: {process.ExitCode})\n{error}";
+                    System.Diagnostics.Debug.WriteLine($"【Pandoc】❌ {errorMsg}");
+                    
+                    // 【设置模块】记录失败信息到文件
+                    LogPandocError("转换失败", markdownPath, outputPath, outputFormat, args, errorMsg, output.ToString());
+                    
                     return new ConversionResult
                     {
                         Success = false,
-                        ErrorMessage = $"Pandoc转换失败 (退出码: {process.ExitCode})\n{error}"
+                        ErrorMessage = errorMsg
                     };
                 }
             }
             catch (Exception ex)
             {
+                var errorMsg = $"转换过程中发生错误: {ex.Message}\n{ex.StackTrace}";
+                System.Diagnostics.Debug.WriteLine($"【Pandoc】❌ 异常: {errorMsg}");
+                
+                // 【设置模块】记录异常到文件
+                LogPandocError("异常", markdownPath, outputPath, outputFormat, "", ex.ToString(), "");
+                
                 return new ConversionResult
                 {
                     Success = false,
@@ -328,6 +354,41 @@ namespace AiCallPlatform.Services
         public string GetPandocDownloadUrl()
         {
             return "https://pandoc.org/installing.html";
+        }
+
+        /// <summary>
+        /// 【设置模块】记录Pandoc错误到日志文件
+        /// </summary>
+        private void LogPandocError(string errorType, string inputFile, string outputFile, string format, 
+                                     string args, string errorMessage, string output)
+        {
+            try
+            {
+                var errorLog = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Pandoc {errorType}\n" +
+                              $"输入文件: {inputFile}\n" +
+                              $"输出文件: {outputFile}\n" +
+                              $"输出格式: {format}\n" +
+                              $"命令参数: {args}\n" +
+                              $"错误信息:\n{errorMessage}\n";
+                
+                if (!string.IsNullOrWhiteSpace(output))
+                {
+                    errorLog += $"输出信息:\n{output}\n";
+                }
+                
+                errorLog += $"{new string('=', 80)}\n\n";
+                
+                var logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
+                if (!Directory.Exists(logDir))
+                    Directory.CreateDirectory(logDir);
+                
+                var logFile = Path.Combine(logDir, "pandoc_errors.log");
+                File.AppendAllText(logFile, errorLog);
+            }
+            catch
+            {
+                // 记录日志失败也不要崩溃
+            }
         }
     }
 

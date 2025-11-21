@@ -165,6 +165,7 @@
     </Compile>
     <Compile Include="Converters\MessageRoleToAlignmentConverter.cs" />
     <Compile Include="Converters\FontSizeConverter.cs" />
+    <Compile Include="Helpers\FileNameHelper.cs" />
     <Compile Include="Helpers\FlowDocumentBehavior.cs" />
     <Compile Include="Helpers\HotKeyHelper.cs" />
     <Compile Include="Helpers\MarkdownHelper.cs" />
@@ -182,6 +183,7 @@
     <Compile Include="Models\ApiConfig.cs" />
     <Compile Include="Models\AppData.cs" />
     <Compile Include="Models\Conversation.cs" />
+    <Compile Include="Models\ExportRequest.cs" />
     <Compile Include="Models\Message.cs" />
     <Compile Include="Models\ModelInfo.cs" />
     <Compile Include="Models\ModelConfig.cs" />
