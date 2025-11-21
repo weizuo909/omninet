@@ -286,6 +286,11 @@ namespace AiCallPlatform.Models
         /// </summary>
         public bool ShowExportUserOnlyOption { get; set; }
         
+        /// <summary>
+        /// 【设置模块】标点符号模式：0=保持原样, 1=转换为中文标点, 2=转换为英文标点
+        /// </summary>
+        public int PunctuationMode { get; set; }
+        
         public ExportSettings()
         {
             WordTemplatePath = "";
@@ -310,6 +315,9 @@ namespace AiCallPlatform.Models
             ShowImagesOnlyOption = true;
             ShowExportAiOnlyOption = true;
             ShowExportUserOnlyOption = true;
+            
+            // 【设置模块】默认保持原样
+            PunctuationMode = 0;
         }
     }
 }

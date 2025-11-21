@@ -7112,6 +7112,9 @@ namespace AiCallPlatform.Views
                 ChkShowImagesOnlyOption.IsChecked = settings.ShowImagesOnlyOption;
                 ChkShowExportAiOnly.IsChecked = settings.ShowExportAiOnlyOption;
                 ChkShowExportUserOnly.IsChecked = settings.ShowExportUserOnlyOption;
+                
+                // 【设置模块】加载标点符号模式
+                CmbPunctuationMode.SelectedIndex = settings.PunctuationMode;
             }
             catch (Exception ex)
             {
@@ -7359,6 +7362,9 @@ namespace AiCallPlatform.Views
                 settings.ShowImagesOnlyOption = ChkShowImagesOnlyOption.IsChecked ?? true;
                 settings.ShowExportAiOnlyOption = ChkShowExportAiOnly.IsChecked ?? true;
                 settings.ShowExportUserOnlyOption = ChkShowExportUserOnly.IsChecked ?? true;
+                
+                // 【设置模块】保存标点符号模式
+                settings.PunctuationMode = CmbPunctuationMode.SelectedIndex;
                 
                 // 【设置模块】验证至少有一种格式被选中
                 if (!settings.ShowPdfFormat && !settings.ShowWordFormat && 

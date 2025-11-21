@@ -123,6 +123,19 @@ namespace AiCallPlatform.Services
 
             // 过滤对话消息
             var filteredConversations = FilterConversations(conversations, options);
+            
+            // 【设置模块】根据用户设置转换标点符号
+            if (_appData?.ExportSettings != null)
+            {
+                var punctuationMode = (Helpers.PunctuationConverter.PunctuationMode)_appData.ExportSettings.PunctuationMode;
+                if (punctuationMode != Helpers.PunctuationConverter.PunctuationMode.KeepOriginal)
+                {
+                    foreach (var conv in filteredConversations)
+                    {
+                        Helpers.PunctuationConverter.ConvertMessages(conv.Messages, punctuationMode);
+                    }
+                }
+            }
 
             switch (options.Format)
             {

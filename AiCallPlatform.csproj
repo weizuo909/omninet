@@ -167,6 +167,7 @@
     <Compile Include="Converters\FontSizeConverter.cs" />
     <Compile Include="Helpers\FileNameHelper.cs" />
     <Compile Include="Helpers\FlowDocumentBehavior.cs" />
+    <Compile Include="Helpers\PunctuationConverter.cs" />
     <Compile Include="Helpers\HotKeyHelper.cs" />
     <Compile Include="Helpers\MarkdownHelper.cs" />
     <Compile Include="Helpers\FontHelper.cs" />
