@@ -118,52 +118,23 @@ namespace AiCallPlatform.Services
             html.AppendLine("</head>");
             html.AppendLine("<body>");
 
-            // 封面
-            html.AppendLine("<div class='cover-page'>");
-            html.AppendLine("    <h1 class='main-title'>对话导出文档</h1>");
-            html.AppendLine($"    <p class='subtitle'>共 {conversations.Count} 个对话</p>");
-            html.AppendLine($"    <p class='date'>导出时间：{DateTime.Now:yyyy年MM月dd日 HH:mm:ss}</p>");
-            html.AppendLine("    <div class='logo'>");
-            html.AppendLine("        <p class='app-name'>OMNINET</p>");
-            html.AppendLine("        <p class='app-subtitle'>万智天网 · AI对话平台</p>");
-            html.AppendLine("    </div>");
-            html.AppendLine("</div>");
-
-            // 目录
-            html.AppendLine("<div class='toc-page'>");
-            html.AppendLine("    <h2 class='toc-title'>目录</h2>");
-            html.AppendLine("    <ol class='toc-list'>");
-            for (int i = 0; i < conversations.Count; i++)
-            {
-                html.AppendLine($"        <li><a href='#conv_{i}'>{HtmlEncode(conversations[i].Title)}</a></li>");
-            }
-            html.AppendLine("    </ol>");
-            html.AppendLine("</div>");
-
             // 对话内容
             for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
             {
                 var conversation = conversations[convIndex];
                 
                 html.AppendLine("<div class='conversation-page'>");
-                html.AppendLine($"    <div id='conv_{convIndex}'></div>");
-                html.AppendLine($"    <h2 class='conv-title'>{HtmlEncode(conversation.Title)}</h2>");
-                html.AppendLine("    <div class='conv-info'>");
-                html.AppendLine($"        <p><strong>创建时间：</strong>{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}</p>");
-                html.AppendLine($"        <p><strong>更新时间：</strong>{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}</p>");
-                html.AppendLine($"        <p><strong>消息数量：</strong>{conversation.Messages.Count} 条</p>");
-                html.AppendLine("    </div>");
+                html.AppendLine($"    <h1 class='conv-title'>{HtmlEncode(conversation.Title)}</h1>");
 
                 foreach (var message in conversation.Messages)
                 {
                     var cssClass = message.Role == MessageRole.User ? "user-message" : "assistant-message";
-                    var roleText = message.Role == MessageRole.User ? "用户" : "AI助手";
-                    var roleIcon = message.Role == MessageRole.User ? "👤" : "🤖";
+                    var roleText = message.Role == MessageRole.User ? "用户" : "回复";
+                    var roleIcon = message.Role == MessageRole.User ? "👤" : "💬";
 
                     html.AppendLine($"    <div class='message {cssClass}'>");
                     html.AppendLine($"        <div class='message-header'>");
                     html.AppendLine($"            <span class='role-badge'>{roleIcon} {roleText}</span>");
-                    html.AppendLine($"            <span class='timestamp'>{message.Timestamp:yyyy-MM-dd HH:mm:ss}</span>");
                     html.AppendLine($"        </div>");
 
                     // 图片附件
@@ -213,11 +184,6 @@ namespace AiCallPlatform.Services
                     html.AppendLine("<div style='page-break-after: always;'></div>");
                 }
             }
-
-            // 页脚
-            html.AppendLine("<div class='footer'>");
-            html.AppendLine($"    <p>导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | 总计 {conversations.Count} 个对话 | 由 OMNINET（万智天网） 生成</p>");
-            html.AppendLine("</div>");
 
             html.AppendLine("</body>");
             html.AppendLine("</html>");
@@ -448,31 +414,15 @@ body {
         private void GenerateMarkdownFile(List<Conversation> conversations, ExportOptions options, string outputPath)
         {
             var md = new System.Text.StringBuilder();
-            
-            // 文档标题
-            md.AppendLine("# AI对话导出");
-            md.AppendLine();
-            md.AppendLine($"**导出时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss}  ");
-            md.AppendLine($"**导出自**：OMNINET · 万智天网");
-            md.AppendLine();
-            md.AppendLine("---");
-            md.AppendLine();
-
             foreach (var conversation in conversations)
             {
                 md.AppendLine($"# {conversation.Title}");
                 md.AppendLine();
-                md.AppendLine($"- **创建时间**：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}");
-                md.AppendLine($"- **更新时间**：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}");
-                md.AppendLine($"- **消息数量**：{conversation.Messages.Count} 条");
-                md.AppendLine();
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "🤖 AI助手";
+                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
                     md.AppendLine($"## {roleText}");
-                    md.AppendLine();
-                    md.AppendLine($"*{message.Timestamp:yyyy-MM-dd HH:mm:ss}*");
                     md.AppendLine();
 
                     // 图片附件
@@ -490,8 +440,6 @@ body {
 
                     // 内容
                     md.AppendLine(message.Content);
-                    md.AppendLine();
-                    md.AppendLine("---");
                     md.AppendLine();
                 }
 

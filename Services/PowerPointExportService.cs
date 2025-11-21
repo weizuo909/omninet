@@ -98,7 +98,7 @@ namespace AiCallPlatform.Services
             html.AppendLine("<head>");
             html.AppendLine("    <meta charset='UTF-8'>");
             html.AppendLine("    <meta name='viewport' content='width=device-width, initial-scale=1.0'>");
-            html.AppendLine("    <title>AI对话演示 - OMNINET</title>");
+            html.AppendLine("    <title>对话演示</title>");
             html.AppendLine("    <style>");
             html.AppendLine(GetPowerPointStyles());
             html.AppendLine("    </style>");
@@ -107,57 +107,11 @@ namespace AiCallPlatform.Services
             
             html.AppendLine("<div class='presentation'>");
             
-            // 封面幻灯片
-            html.AppendLine("    <div class='slide cover-slide'>");
-            html.AppendLine("        <div class='slide-content'>");
-            html.AppendLine("            <div class='logo-container'>");
-            html.AppendLine("                <div class='logo-circle'>🤖</div>");
-            html.AppendLine("            </div>");
-            html.AppendLine("            <h1 class='main-title'>AI 对话记录</h1>");
-            html.AppendLine($"            <p class='subtitle'>共 {conversations.Count} 个精彩对话</p>");
-            html.AppendLine($"            <div class='cover-footer'>");
-            html.AppendLine($"                <p>OMNINET · 万智天网</p>");
-            html.AppendLine($"                <p>{DateTime.Now:yyyy年MM月dd日}</p>");
-            html.AppendLine($"            </div>");
-            html.AppendLine("        </div>");
-            html.AppendLine("    </div>");
-
-            // 目录幻灯片
-            html.AppendLine("    <div class='slide toc-slide'>");
-            html.AppendLine("        <div class='slide-content'>");
-            html.AppendLine("            <h2 class='slide-title'>📋 目录</h2>");
-            html.AppendLine("            <div class='toc-grid'>");
-            
-            for (int i = 0; i < conversations.Count; i++)
-            {
-                var conv = conversations[i];
-                html.AppendLine($"                <div class='toc-item'>");
-                html.AppendLine($"                    <div class='toc-number'>{i + 1}</div>");
-                html.AppendLine($"                    <div class='toc-text'>{HtmlEncode(conv.Title)}</div>");
-                html.AppendLine($"                </div>");
-            }
-            
-            html.AppendLine("            </div>");
-            html.AppendLine("        </div>");
-            html.AppendLine("    </div>");
-
             // 每个对话一个或多个幻灯片
             for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
             {
                 var conversation = conversations[convIndex];
                 
-                // 对话标题幻灯片
-                html.AppendLine("    <div class='slide title-slide'>");
-                html.AppendLine("        <div class='slide-content'>");
-                html.AppendLine($"            <div class='chapter-number'>{convIndex + 1}</div>");
-                html.AppendLine($"            <h2 class='slide-title'>{HtmlEncode(conversation.Title)}</h2>");
-                html.AppendLine("            <div class='slide-meta'>");
-                html.AppendLine($"                <span>📅 {conversation.CreatedAt:yyyy-MM-dd HH:mm}</span>");
-                html.AppendLine($"                <span>💬 {conversation.Messages.Count} 条消息</span>");
-                html.AppendLine("            </div>");
-                html.AppendLine("        </div>");
-                html.AppendLine("    </div>");
-
                 // 对话内容幻灯片（每2-3条消息一页）
                 var messages = conversation.Messages.ToList();
                 int messagesPerSlide = 3;
@@ -168,19 +122,18 @@ namespace AiCallPlatform.Services
                     
                     html.AppendLine("    <div class='slide content-slide'>");
                     html.AppendLine("        <div class='slide-content'>");
-                    html.AppendLine($"            <h3 class='slide-subtitle'>{HtmlEncode(conversation.Title)}</h3>");
+                    html.AppendLine($"            <h1 class='slide-title'>{HtmlEncode(conversation.Title)}</h1>");
                     
                     foreach (var message in slideMessages)
                     {
                         var cssClass = message.Role == MessageRole.User ? "user-bubble" : "ai-bubble";
-                        var icon = message.Role == MessageRole.User ? "👤" : "🤖";
-                        var roleText = message.Role == MessageRole.User ? "用户" : "AI助手";
+                        var icon = message.Role == MessageRole.User ? "👤" : "💬";
+                        var roleText = message.Role == MessageRole.User ? "用户" : "回复";
                         
                         html.AppendLine($"        <div class='message-bubble {cssClass}'>");
                         html.AppendLine($"            <div class='bubble-header'>");
                         html.AppendLine($"                <span class='bubble-icon'>{icon}</span>");
                         html.AppendLine($"                <span class='bubble-role'>{roleText}</span>");
-                        html.AppendLine($"                <span class='bubble-time'>{message.Timestamp:HH:mm}</span>");
                         html.AppendLine($"            </div>");
                         
                         // 图片
@@ -225,28 +178,10 @@ namespace AiCallPlatform.Services
                         html.AppendLine($"        </div>");
                     }
                     
-                    // 页码
-                    html.AppendLine($"        <div class='slide-footer'>");
-                    html.AppendLine($"            <span>对话 {convIndex + 1}/{conversations.Count}</span>");
-                    html.AppendLine($"            <span>OMNINET · 万智天网</span>");
-                    html.AppendLine($"        </div>");
                     html.AppendLine("        </div>");
                     html.AppendLine("    </div>");
                 }
             }
-
-            // 结束幻灯片
-            html.AppendLine("    <div class='slide end-slide'>");
-            html.AppendLine("        <div class='slide-content'>");
-            html.AppendLine("            <div class='end-icon'>✨</div>");
-            html.AppendLine("            <h2 class='end-title'>感谢观看</h2>");
-            html.AppendLine($"            <p class='end-subtitle'>共回顾了 {conversations.Count} 个精彩对话</p>");
-            html.AppendLine("            <div class='end-footer'>");
-            html.AppendLine("                <p><strong>OMNINET · 万智天网</strong></p>");
-            html.AppendLine($"                <p>{DateTime.Now:yyyy年MM月dd日}</p>");
-            html.AppendLine("            </div>");
-            html.AppendLine("        </div>");
-            html.AppendLine("    </div>");
 
             html.AppendLine("</div>"); // presentation
 
@@ -647,50 +582,24 @@ showSlide(0);
         private void GenerateMarkdownForSlides(List<Conversation> conversations, ExportOptions options, string outputPath)
         {
             var md = new System.Text.StringBuilder();
-            
-            // 封面幻灯片
-            md.AppendLine("---");
-            md.AppendLine("title: 'AI对话记录'");
-            md.AppendLine($"subtitle: '共 {conversations.Count} 个对话'");
-            md.AppendLine("author: 'OMNINET · 万智天网'");
-            md.AppendLine($"date: '{DateTime.Now:yyyy-MM-dd}'");
-            md.AppendLine("---");
-            md.AppendLine();
-
-            // 目录幻灯片
-            md.AppendLine("# 目录");
-            md.AppendLine();
-            for (int i = 0; i < conversations.Count; i++)
-            {
-                md.AppendLine($"{i + 1}. {conversations[i].Title}");
-            }
-            md.AppendLine();
-
             // 对话幻灯片
             foreach (var conversation in conversations)
             {
-                // 对话标题幻灯片
-                md.AppendLine($"# {conversation.Title}");
-                md.AppendLine();
-                md.AppendLine($"📅 {conversation.CreatedAt:yyyy-MM-dd HH:mm}  ");
-                md.AppendLine($"💬 {conversation.Messages.Count} 条消息");
-                md.AppendLine();
-
                 // 对话内容（每2-3条消息一页）
                 var messages = conversation.Messages.ToList();
                 int messagesPerSlide = 2;
                 
                 for (int i = 0; i < messages.Count; i += messagesPerSlide)
                 {
-                    md.AppendLine($"## {conversation.Title} (续)");
+                    md.AppendLine($"# {conversation.Title}");
                     md.AppendLine();
                     
                     var slideMessages = messages.Skip(i).Take(messagesPerSlide).ToList();
                     
                     foreach (var message in slideMessages)
                     {
-                        var roleText = message.Role == MessageRole.User ? "👤 用户" : "🤖 AI";
-                        md.AppendLine($"**{roleText}** *({message.Timestamp:HH:mm})*");
+                        var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
+                        md.AppendLine($"**{roleText}**");
                         md.AppendLine();
 
                         // 图片
@@ -717,14 +626,6 @@ showSlide(0);
                     }
                 }
             }
-
-            // 结束幻灯片
-            md.AppendLine("# 感谢观看");
-            md.AppendLine();
-            md.AppendLine($"✨ 共回顾了 {conversations.Count} 个精彩对话");
-            md.AppendLine();
-            md.AppendLine("**OMNINET · 万智天网**");
-            md.AppendLine();
 
             File.WriteAllText(outputPath, md.ToString(), System.Text.Encoding.UTF8);
         }

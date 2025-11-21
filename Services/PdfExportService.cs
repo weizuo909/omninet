@@ -90,7 +90,7 @@ namespace AiCallPlatform.Services
                     HeaderTemplate = "<div style='font-size: 9px; width: 100%; text-align: center; color: #999;'></div>",
                     FooterTemplate = @"
                         <div style='font-size: 9px; width: 100%; padding: 0 15mm; display: flex; justify-content: space-between; color: #95a5a6; border-top: 1px solid #ecf0f1; padding-top: 5mm;'>
-                            <span>OMNINET · 万智天网</span>
+                            <span></span>
                             <span class='pageNumber'></span>
                             <span class='date'></span>
                         </div>
@@ -126,49 +126,14 @@ namespace AiCallPlatform.Services
             html.AppendLine("<head>");
             html.AppendLine("    <meta charset='UTF-8'>");
             html.AppendLine("    <meta name='viewport' content='width=device-width, initial-scale=1.0'>");
-            html.AppendLine("    <title>AI对话导出 - PDF格式</title>");
+            html.AppendLine("    <title>对话导出 - PDF格式</title>");
             html.AppendLine("    <style>");
             html.AppendLine(GetPDFStyles());
             html.AppendLine("    </style>");
             html.AppendLine("</head>");
             html.AppendLine("<body>");
 
-            // 封面页
-            html.AppendLine("<div class='page cover-page'>");
-            html.AppendLine("    <div class='cover-content'>");
-            html.AppendLine("        <div class='cover-logo'>🤖</div>");
-            html.AppendLine("        <h1 class='cover-title'>AI 对话导出文档</h1>");
-            html.AppendLine($"        <p class='cover-subtitle'>共 {conversations.Count} 个对话</p>");
-            html.AppendLine($"        <p class='cover-subtitle'>共 {conversations.Sum(c => c.Messages.Count)} 条消息</p>");
-            html.AppendLine($"        <div class='cover-meta'>");
-            html.AppendLine($"            <p>导出时间：{DateTime.Now:yyyy年MM月dd日 HH:mm:ss}</p>");
-            html.AppendLine($"            <p>OMNINET · 万智天网</p>");
-            html.AppendLine($"        </div>");
-            html.AppendLine("    </div>");
-            html.AppendLine("</div>");
-
-            // 目录页
-            html.AppendLine("<div class='page toc-page'>");
-            html.AppendLine("    <h2 class='toc-title'>📋 目录</h2>");
-            html.AppendLine("    <div class='toc-content'>");
-            html.AppendLine("        <table class='toc-table'>");
-            
-            for (int i = 0; i < conversations.Count; i++)
-            {
-                var conv = conversations[i];
-                html.AppendLine("            <tr>");
-                html.AppendLine($"                <td class='toc-number'>{i + 1}</td>");
-                html.AppendLine($"                <td class='toc-title-text'>{HtmlEncode(conv.Title)}</td>");
-                html.AppendLine($"                <td class='toc-dots'>...........................</td>");
-                html.AppendLine($"                <td class='toc-page-num'>{i + 3}</td>");
-                html.AppendLine("            </tr>");
-            }
-            
-            html.AppendLine("        </table>");
-            html.AppendLine("    </div>");
-            html.AppendLine("</div>");
-
-            // 对话内容页 - 改进版：支持跨页，每页显示对话标题
+            // 对话内容页
             for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
             {
                 var conversation = conversations[convIndex];
@@ -176,27 +141,21 @@ namespace AiCallPlatform.Services
                 // 每个对话开始一个新的section（不是page），允许自然分页
                 html.AppendLine($"<div class='conversation-section' data-conversation-title='{HtmlEncode(conversation.Title)}'>");
                 
-                // 对话标题和元数据（作为第一页的标题）
+                // 对话标题
                 html.AppendLine("    <div class='conversation-header'>");
-                html.AppendLine($"        <h2 class='conversation-title'>{HtmlEncode(conversation.Title)}</h2>");
-                html.AppendLine("        <div class='conversation-meta'>");
-                html.AppendLine($"            <span>📅 {conversation.CreatedAt:yyyy-MM-dd HH:mm}</span>");
-                html.AppendLine($"            <span>🔄 {conversation.UpdatedAt:yyyy-MM-dd HH:mm}</span>");
-                html.AppendLine($"            <span>💬 {conversation.Messages.Count} 条消息</span>");
-                html.AppendLine("        </div>");
+                html.AppendLine($"        <h1 class='conversation-title'>{HtmlEncode(conversation.Title)}</h1>");
                 html.AppendLine("    </div>");
 
                 // 消息列表
                 foreach (var message in conversation.Messages)
                 {
                     var messageClass = message.Role == MessageRole.User ? "user-message" : "ai-message";
-                    var roleIcon = message.Role == MessageRole.User ? "👤" : "🤖";
-                    var roleText = message.Role == MessageRole.User ? "用户" : "AI助手";
+                    var roleIcon = message.Role == MessageRole.User ? "👤" : "💬";
+                    var roleText = message.Role == MessageRole.User ? "用户" : "回复";
 
                     html.AppendLine($"    <div class='message {messageClass}'>");
                     html.AppendLine($"        <div class='message-header'>");
                     html.AppendLine($"            <span class='message-role'>{roleIcon} {roleText}</span>");
-                    html.AppendLine($"            <span class='message-time'>{message.Timestamp:yyyy-MM-dd HH:mm:ss}</span>");
                     html.AppendLine($"        </div>");
 
                     // 图片
@@ -722,30 +681,15 @@ body {
         private void GenerateMarkdownFile(List<Conversation> conversations, ExportOptions options, string outputPath)
         {
             var md = new StringBuilder();
-            
-            // 文档标题
-            md.AppendLine("% AI对话导出");
-            md.AppendLine($"% OMNINET · 万智天网");
-            md.AppendLine($"% {DateTime.Now:yyyy-MM-dd}");
-            md.AppendLine();
-            md.AppendLine("\\newpage");
-            md.AppendLine();
-
             foreach (var conversation in conversations)
             {
                 md.AppendLine($"# {conversation.Title}");
                 md.AppendLine();
-                md.AppendLine($"- **创建时间**：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}");
-                md.AppendLine($"- **更新时间**：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}");
-                md.AppendLine($"- **消息数量**：{conversation.Messages.Count} 条");
-                md.AppendLine();
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "🤖 AI助手";
+                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
                     md.AppendLine($"## {roleText}");
-                    md.AppendLine();
-                    md.AppendLine($"*{message.Timestamp:yyyy-MM-dd HH:mm:ss}*");
                     md.AppendLine();
 
                     // 图片附件
@@ -765,11 +709,8 @@ body {
                     // 内容
                     md.AppendLine(message.Content);
                     md.AppendLine();
-                    md.AppendLine("---");
-                    md.AppendLine();
                 }
 
-                md.AppendLine("\\newpage");
                 md.AppendLine();
             }
 

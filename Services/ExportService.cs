@@ -185,12 +185,6 @@ namespace AiCallPlatform.Services
         private void ExportToMarkdown(List<Conversation> conversations, ExportOptions options)
         {
             var md = new StringBuilder();
-            md.AppendLine($"# 对话导出 ({conversations.Count} 个对话)");
-            md.AppendLine();
-            md.AppendLine($"**导出时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            md.AppendLine();
-            md.AppendLine("---");
-            md.AppendLine();
 
             for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
             {
@@ -200,23 +194,17 @@ namespace AiCallPlatform.Services
                 {
                     md.AppendLine();
                     md.AppendLine();
-                    md.AppendLine("==========================================");
+                    md.AppendLine("---");
                     md.AppendLine();
                 }
 
-                md.AppendLine($"## {conversation.Title}");
-                md.AppendLine();
-                md.AppendLine($"- **创建时间**：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}");
-                md.AppendLine($"- **更新时间**：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}");
-                md.AppendLine($"- **消息数量**：{conversation.Messages.Count} 条");
-                md.AppendLine();
-                md.AppendLine("---");
+                md.AppendLine($"# {conversation.Title}");
                 md.AppendLine();
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "🤖 AI助手";
-                    md.AppendLine($"### {roleText} · {message.Timestamp:yyyy-MM-dd HH:mm:ss}");
+                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
+                    md.AppendLine($"## {roleText}");
                     md.AppendLine();
 
                     // 图片附件
@@ -235,15 +223,8 @@ namespace AiCallPlatform.Services
                     // 内容（保持原始Markdown格式）
                     md.AppendLine(message.Content);
                     md.AppendLine();
-                    md.AppendLine("---");
-                    md.AppendLine();
                 }
             }
-
-            md.AppendLine();
-            md.AppendLine($"*导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}*  ");
-            md.AppendLine($"*总计：{conversations.Count} 个对话*  ");
-            md.AppendLine("*由 OMNINET（万智天网） 导出*");
 
             File.WriteAllText(options.FilePath, md.ToString(), Encoding.UTF8);
         }
@@ -258,12 +239,6 @@ namespace AiCallPlatform.Services
         private void ExportToPlainText(List<Conversation> conversations, ExportOptions options)
         {
             var txt = new StringBuilder();
-            txt.AppendLine("========================================");
-            txt.AppendLine($"  对话导出 ({conversations.Count} 个对话)");
-            txt.AppendLine("========================================");
-            txt.AppendLine();
-            txt.AppendLine($"导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            txt.AppendLine();
 
             for (int convIndex = 0; convIndex < conversations.Count; convIndex++)
             {
@@ -272,25 +247,19 @@ namespace AiCallPlatform.Services
                 if (convIndex > 0)
                 {
                     txt.AppendLine();
-                    txt.AppendLine("########################################");
+                    txt.AppendLine("========================================");
                     txt.AppendLine();
                 }
 
-                txt.AppendLine("========================================");
-                txt.AppendLine($"  {conversation.Title}");
-                txt.AppendLine("========================================");
+                txt.AppendLine(conversation.Title);
                 txt.AppendLine();
-                txt.AppendLine($"创建时间：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}");
-                txt.AppendLine($"更新时间：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}");
-                txt.AppendLine($"消息数量：{conversation.Messages.Count} 条");
-                txt.AppendLine();
-                txt.AppendLine("----------------------------------------");
+                txt.AppendLine("========================================");
                 txt.AppendLine();
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "【用户】" : "【AI助手】";
-                    txt.AppendLine($"{roleText} {message.Timestamp:yyyy-MM-dd HH:mm:ss}");
+                    var roleText = message.Role == MessageRole.User ? "【用户】" : "【回复】";
+                    txt.AppendLine(roleText);
                     txt.AppendLine();
 
                     // 图片附件
@@ -315,15 +284,8 @@ namespace AiCallPlatform.Services
                     }
                     txt.AppendLine(content);
                     txt.AppendLine();
-                    txt.AppendLine("----------------------------------------");
-                    txt.AppendLine();
                 }
             }
-
-            txt.AppendLine();
-            txt.AppendLine($"导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-            txt.AppendLine($"总计：{conversations.Count} 个对话");
-            txt.AppendLine("由 OMNINET（万智天网） 导出");
 
             File.WriteAllText(options.FilePath, txt.ToString(), Encoding.UTF8);
         }
@@ -376,29 +338,21 @@ namespace AiCallPlatform.Services
             html.AppendLine("</head>");
             html.AppendLine("<body>");
             html.AppendLine("    <div class='container'>");
-            html.AppendLine($"        <h1 class='main-title'>对话导出 ({conversations.Count} 个对话)</h1>");
-            html.AppendLine($"        <p class='export-info'>导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}</p>");
 
             foreach (var conversation in conversations)
             {
                 html.AppendLine("        <div class='conversation'>");
-                html.AppendLine($"            <h2 class='conv-title'>{HtmlEncode(conversation.Title)}</h2>");
-                html.AppendLine("            <div class='conv-meta'>");
-                html.AppendLine($"                <span>📅 创建：{conversation.CreatedAt:yyyy-MM-dd HH:mm:ss}</span>");
-                html.AppendLine($"                <span>🔄 更新：{conversation.UpdatedAt:yyyy-MM-dd HH:mm:ss}</span>");
-                html.AppendLine($"                <span>💬 消息：{conversation.Messages.Count} 条</span>");
-                html.AppendLine("            </div>");
+                html.AppendLine($"            <h1 class='conv-title'>{HtmlEncode(conversation.Title)}</h1>");
 
                 foreach (var message in conversation.Messages)
                 {
                     var cssClass = message.Role == MessageRole.User ? "user" : "assistant";
-                    var roleIcon = message.Role == MessageRole.User ? "👤" : "🤖";
-                    var roleText = message.Role == MessageRole.User ? "用户" : "AI助手";
+                    var roleIcon = message.Role == MessageRole.User ? "👤" : "💬";
+                    var roleText = message.Role == MessageRole.User ? "用户" : "回复";
 
                     html.AppendLine($"            <div class='message {cssClass}'>");
                     html.AppendLine($"                <div class='message-header'>");
                     html.AppendLine($"                    <span class='role'>{roleIcon} {roleText}</span>");
-                    html.AppendLine($"                    <span class='time'>{message.Timestamp:HH:mm:ss}</span>");
                     html.AppendLine($"                </div>");
 
                     // 图片
@@ -446,11 +400,6 @@ namespace AiCallPlatform.Services
                 html.AppendLine("        </div>");
             }
 
-            html.AppendLine("        <div class='footer'>");
-            html.AppendLine($"            <p>导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}</p>");
-            html.AppendLine($"            <p>总计：{conversations.Count} 个对话</p>");
-            html.AppendLine("            <p>由 <strong>OMNINET（万智天网）</strong> 导出</p>");
-            html.AppendLine("        </div>");
             html.AppendLine("    </div>");
             html.AppendLine("</body>");
             html.AppendLine("</html>");
