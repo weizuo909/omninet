@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Collections.Specialized;
@@ -1711,8 +1712,19 @@ namespace AiCallPlatform
                 return;
             }
 
-            // 显示导出选项对话框
-            var exportDialog = new Window
+            // 【设置模块】调用统一的导出对话框
+            ShowExportDialog(conversationsToExport);
+        }
+
+        /// <summary>
+        /// 【设置模块】显示导出对话框（统一的导出界面）
+        /// </summary>
+        private void ShowExportDialog(System.Collections.Generic.List<Conversation> conversationsToExport)
+        {
+            try
+            {
+                // 显示导出选项对话框
+                var exportDialog = new Window
             {
                 Title = "🎨 专业导出工具 - 导出对话",
                 Width = 550,
@@ -1744,74 +1756,165 @@ namespace AiCallPlatform
                 Margin = new Thickness(0, 0, 0, 12)
             });
 
+            // 【设置模块】读取导出格式显示设置
+            var exportSettings = _viewModel?.AppData?.ExportSettings;
+            bool showPdf = exportSettings?.ShowPdfFormat ?? true;
+            bool showWord = exportSettings?.ShowWordFormat ?? true;
+            bool showPpt = exportSettings?.ShowPowerPointFormat ?? true;
+            bool showHtml = exportSettings?.ShowHtmlFormat ?? true;
+            bool showMarkdown = exportSettings?.ShowMarkdownFormat ?? true;
+            bool showText = exportSettings?.ShowPlainTextFormat ?? true;
+            
+            // 【设置模块】根据设置动态创建格式选项
+            System.Windows.Controls.RadioButton pdfRadio = null;
+            System.Windows.Controls.RadioButton wordRadio = null;
+            System.Windows.Controls.RadioButton pptRadio = null;
+            System.Windows.Controls.RadioButton htmlRadio = null;
+            System.Windows.Controls.RadioButton markdownRadio = null;
+            System.Windows.Controls.RadioButton textRadio = null;
+            
+            bool isFirstOption = true; // 用于设置第一个显示的选项为默认选中
+            
             // PDF格式
-            var pdfRadio = new System.Windows.Controls.RadioButton
+            if (showPdf)
             {
-                Content = "📄 PDF格式（专业文档，支持打印）",
-                IsChecked = true,
-                Margin = new Thickness(0, 0, 0, 10),
-                FontSize = 13
-            };
-            stackPanel.Children.Add(pdfRadio);
+                pdfRadio = new System.Windows.Controls.RadioButton
+                {
+                    Content = "📄 PDF格式（专业文档，支持打印）",
+                    IsChecked = isFirstOption,
+                    Margin = new Thickness(0, 0, 0, 10),
+                    FontSize = 13
+                };
+                stackPanel.Children.Add(pdfRadio);
+                isFirstOption = false;
+            }
 
             // Word格式
-            var wordRadio = new System.Windows.Controls.RadioButton
+            if (showWord)
             {
-                Content = "📝 Word格式（可编辑文档，支持Markdown渲染）",
-                Margin = new Thickness(0, 0, 0, 10),
-                FontSize = 13
-            };
-            stackPanel.Children.Add(wordRadio);
+                wordRadio = new System.Windows.Controls.RadioButton
+                {
+                    Content = "📝 Word格式（可编辑文档，支持Markdown渲染）",
+                    IsChecked = isFirstOption,
+                    Margin = new Thickness(0, 0, 0, 10),
+                    FontSize = 13
+                };
+                stackPanel.Children.Add(wordRadio);
+                isFirstOption = false;
+            }
 
             // PPT格式
-            var pptRadio = new System.Windows.Controls.RadioButton
+            if (showPpt)
             {
-                Content = "🎨 PowerPoint格式（精美演示文稿）",
-                Margin = new Thickness(0, 0, 0, 10),
-                FontSize = 13
-            };
-            stackPanel.Children.Add(pptRadio);
+                pptRadio = new System.Windows.Controls.RadioButton
+                {
+                    Content = "🎨 PowerPoint格式（精美演示文稿）",
+                    IsChecked = isFirstOption,
+                    Margin = new Thickness(0, 0, 0, 10),
+                    FontSize = 13
+                };
+                stackPanel.Children.Add(pptRadio);
+                isFirstOption = false;
+            }
 
             // HTML格式
-            var htmlRadio = new System.Windows.Controls.RadioButton
+            if (showHtml)
             {
-                Content = "🌐 HTML格式（网页格式，可在浏览器打开）",
-                Margin = new Thickness(0, 0, 0, 10),
-                FontSize = 13
-            };
-            stackPanel.Children.Add(htmlRadio);
+                htmlRadio = new System.Windows.Controls.RadioButton
+                {
+                    Content = "🌐 HTML格式（网页格式，可在浏览器打开）",
+                    IsChecked = isFirstOption,
+                    Margin = new Thickness(0, 0, 0, 10),
+                    FontSize = 13
+                };
+                stackPanel.Children.Add(htmlRadio);
+                isFirstOption = false;
+            }
 
             // Markdown格式
-            var markdownRadio = new System.Windows.Controls.RadioButton
+            if (showMarkdown)
             {
-                Content = "📑 Markdown格式（纯文本，兼容性最好）",
-                Margin = new Thickness(0, 0, 0, 10),
-                FontSize = 13
-            };
-            stackPanel.Children.Add(markdownRadio);
+                markdownRadio = new System.Windows.Controls.RadioButton
+                {
+                    Content = "📑 Markdown格式（纯文本，兼容性最好）",
+                    IsChecked = isFirstOption,
+                    Margin = new Thickness(0, 0, 0, 10),
+                    FontSize = 13
+                };
+                stackPanel.Children.Add(markdownRadio);
+                isFirstOption = false;
+            }
 
             // 纯文本格式
-            var textRadio = new System.Windows.Controls.RadioButton
+            if (showText)
             {
-                Content = "📃 纯文本格式（简洁格式）",
-                Margin = new Thickness(0, 0, 0, 15),
-                FontSize = 13
-            };
-            stackPanel.Children.Add(textRadio);
+                textRadio = new System.Windows.Controls.RadioButton
+                {
+                    Content = "📃 纯文本格式（简洁格式）",
+                    IsChecked = isFirstOption,
+                    Margin = new Thickness(0, 0, 0, 15),
+                    FontSize = 13
+                };
+                stackPanel.Children.Add(textRadio);
+                isFirstOption = false;
+            }
             
-            // 分隔线
-            stackPanel.Children.Add(new System.Windows.Controls.Separator { Margin = new Thickness(0, 10, 0, 15) });
+            // 【设置模块】添加快速导出选项
+            bool showImagesOnly = exportSettings?.ShowImagesOnlyOption ?? true;
+            bool showAiOnly = exportSettings?.ShowExportAiOnlyOption ?? true;
+            bool showUserOnly = exportSettings?.ShowExportUserOnlyOption ?? true;
             
-            // 仅导出图片选项
-            var imagesOnlyCheckBox = new CheckBox
+            CheckBox imagesOnlyCheckBox = null;
+            CheckBox aiOnlyCheckBox = null;
+            CheckBox userOnlyCheckBox = null;
+            
+            if (showImagesOnly || showAiOnly || showUserOnly)
             {
-                Content = "📷 仅导出图片（将所有图片保存到文件夹）",
-                Margin = new Thickness(0, 0, 0, 20),
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 107, 53))
-            };
-            stackPanel.Children.Add(imagesOnlyCheckBox);
+                // 分隔线
+                stackPanel.Children.Add(new System.Windows.Controls.Separator { Margin = new Thickness(0, 10, 0, 15) });
+                
+                // 仅导出图片选项
+                if (showImagesOnly)
+                {
+                    imagesOnlyCheckBox = new CheckBox
+                    {
+                        Content = "📷 仅导出图片（将所有图片保存到文件夹）",
+                        Margin = new Thickness(0, 0, 0, 10),
+                        FontSize = 13,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 107, 53))
+                    };
+                    stackPanel.Children.Add(imagesOnlyCheckBox);
+                }
+                
+                // 【设置模块】仅导出AI回复选项
+                if (showAiOnly)
+                {
+                    aiOnlyCheckBox = new CheckBox
+                    {
+                        Content = "🤖 仅导出AI回复（不包含用户问题）",
+                        Margin = new Thickness(0, 0, 0, 10),
+                        FontSize = 13,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(102, 126, 234))
+                    };
+                    stackPanel.Children.Add(aiOnlyCheckBox);
+                }
+                
+                // 【设置模块】仅导出用户问题选项
+                if (showUserOnly)
+                {
+                    userOnlyCheckBox = new CheckBox
+                    {
+                        Content = "👤 仅导出用户问题（不包含AI回复）",
+                        Margin = new Thickness(0, 0, 0, 20),
+                        FontSize = 13,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 139, 34))
+                    };
+                    stackPanel.Children.Add(userOnlyCheckBox);
+                }
+            }
 
             var buttonPanel = new StackPanel
             {
@@ -1850,30 +1953,45 @@ namespace AiCallPlatform
 
             if (exportDialog.ShowDialog() == true)
             {
-                if (imagesOnlyCheckBox.IsChecked == true)
+                // 【设置模块】判断是否选择了"仅导出图片"
+                if (imagesOnlyCheckBox != null && imagesOnlyCheckBox.IsChecked == true)
                 {
                     // 仅导出图片
                     ExportImagesOnly(conversationsToExport);
                 }
                 else
                 {
-                    // 使用新的导出服务
+                    // 【设置模块】判断是否仅导出AI回复或用户问题
+                    bool isAiOnly = aiOnlyCheckBox != null && aiOnlyCheckBox.IsChecked == true;
+                    bool isUserOnly = userOnlyCheckBox != null && userOnlyCheckBox.IsChecked == true;
+                    
+                    // 【设置模块】使用新的导出服务，传递各格式的选中状态和过滤选项
                     ExportUsingNewService(conversationsToExport, 
-                        pdfRadio.IsChecked == true, 
-                        wordRadio.IsChecked == true,
-                        pptRadio.IsChecked == true,
-                        htmlRadio.IsChecked == true,
-                        markdownRadio.IsChecked == true,
-                        textRadio.IsChecked == true);
+                        pdfRadio?.IsChecked == true, 
+                        wordRadio?.IsChecked == true,
+                        pptRadio?.IsChecked == true,
+                        htmlRadio?.IsChecked == true,
+                        markdownRadio?.IsChecked == true,
+                        textRadio?.IsChecked == true,
+                        isAiOnly,
+                        isUserOnly);
                 }
+            }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"显示导出对话框失败：{ex.Message}", "错误", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                System.Diagnostics.Debug.WriteLine($"❌ ShowExportDialog错误: {ex}");
             }
         }
 
         /// <summary>
-        /// 使用新的导出服务导出对话
+        /// 【设置模块】使用新的导出服务导出对话
         /// </summary>
         private void ExportUsingNewService(System.Collections.Generic.List<Conversation> conversations, 
-            bool isPdf, bool isWord, bool isPpt, bool isHtml, bool isMarkdown, bool isText)
+            bool isPdf, bool isWord, bool isPpt, bool isHtml, bool isMarkdown, bool isText,
+            bool isAiOnly = false, bool isUserOnly = false)
         {
             try
             {
@@ -1988,14 +2106,47 @@ namespace AiCallPlatform
                     // （Word/浏览器可以正确打开HTML内容的.doc/.pdf文件）
                     var actualFilePath = saveDialog.FileName;
                     
+                    // 【设置模块】根据用户选择过滤对话内容
+                    var filteredConversations = conversations;
+                    if (isAiOnly || isUserOnly)
+                    {
+                        filteredConversations = new System.Collections.Generic.List<Conversation>();
+                        foreach (var conv in conversations)
+                        {
+                            var filteredConv = new Conversation
+                            {
+                                Id = conv.Id,
+                                Title = conv.Title,
+                                CreatedAt = conv.CreatedAt,
+                                Messages = new List<Message>()
+                            };
+                            
+                            foreach (var msg in conv.Messages)
+                            {
+                                // 仅导出AI回复
+                                if (isAiOnly && msg.Role == MessageRole.Assistant)
+                                {
+                                    filteredConv.Messages.Add(msg);
+                                }
+                                // 仅导出用户问题
+                                else if (isUserOnly && msg.Role == MessageRole.User)
+                                {
+                                    filteredConv.Messages.Add(msg);
+                                }
+                            }
+                            
+                            filteredConversations.Add(filteredConv);
+                        }
+                    }
+                    
                     // 创建导出选项
                     var exportOptions = new Services.ExportOptions
                     {
                         Format = format,
                         FilePath = actualFilePath,
                         IncludeImages = true,
-                        IncludeAssistantMessages = true,
-                        IncludeUserMessages = true,
+                        IncludeAssistantMessages = !isUserOnly, // 【设置模块】仅导出用户问题时排除AI回复
+                        IncludeUserMessages = !isAiOnly,         // 【设置模块】仅导出AI回复时排除用户问题
                         RenderMarkdown = true  // 除了Markdown格式外，其他格式都渲染Markdown
                     };
 
@@ -2061,8 +2212,9 @@ namespace AiCallPlatform
                     {
                         try
                         {
-                            var exportService = new Services.ExportService();
-                            exportService.Export(conversations, exportOptions);
+                            var exportService = new Services.ExportService(_viewModel.AppData);
+                            // 【设置模块】使用过滤后的对话列表
+                            exportService.Export(filteredConversations, exportOptions);
                             return true;
                         }
                         catch (Exception ex)
@@ -2219,6 +2371,56 @@ namespace AiCallPlatform
             catch (Exception ex)
             {
                 MessageBox.Show($"导出图片失败：{ex.Message}", "错误", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 【设置模块】导出单个消息
+        /// </summary>
+        private void ExportSingleMessage(string role, string content, List<MessageAttachment> attachments)
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("【设置模块】开始导出单个消息");
+                
+                // 创建临时对话对象（仅包含当前消息）
+                // 使用内容前50个字符作为标题，看起来更自然
+                string title = content.Length > 50 ? content.Substring(0, 50) + "..." : content;
+                title = title.Replace("\n", " ").Replace("\r", " ").Trim();
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    title = "文档";
+                }
+                
+                var tempConversation = new Conversation
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    Title = title,
+                    CreatedAt = DateTime.Now,
+                    Messages = new List<Message>
+                    {
+                        new Message
+                        {
+                            Id = Guid.NewGuid().ToString(),
+                            Role = role == "user" ? MessageRole.User : MessageRole.Assistant,
+                            Content = content,
+                            Timestamp = DateTime.Now,
+                            Attachments = attachments
+                        }
+                    }
+                };
+                
+                // 创建对话列表
+                var conversationsToExport = new System.Collections.Generic.List<Conversation> { tempConversation };
+                
+                // 直接调用现有的导出逻辑（与对话列表导出一致）
+                ShowExportDialog(conversationsToExport);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 导出单条消息失败: {ex.Message}");
+                MessageBox.Show($"导出失败：{ex.Message}", "错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -5062,6 +5264,43 @@ namespace AiCallPlatform
                                     _viewModel.SaveData();
                                     System.Diagnostics.Debug.WriteLine($"✅ 快捷短语使用次数+1：{phrase.Title}（{phrase.UseCount}次）");
                                 }
+                            }
+                            break;
+                            
+                        case "exportSingleMessage":
+                            // 【设置模块】导出单个消息
+                            System.Diagnostics.Debug.WriteLine("📥 收到单条消息导出请求");
+                            
+                            if (message.TryGetValue("role", out var msgRole) &&
+                                message.TryGetValue("content", out var msgContent))
+                            {
+                                string role = msgRole.ToString();
+                                string content = msgContent.ToString();
+                                
+                                // 获取附件（如果有）
+                                List<MessageAttachment> attachments = new List<MessageAttachment>();
+                                if (message.TryGetValue("attachments", out var attachmentsObj) && 
+                                    attachmentsObj is System.Text.Json.JsonElement attachmentsJson &&
+                                    attachmentsJson.ValueKind == System.Text.Json.JsonValueKind.Array)
+                                {
+                                    foreach (var attJson in attachmentsJson.EnumerateArray())
+                                    {
+                                        try
+                                        {
+                                            var attachment = System.Text.Json.JsonSerializer.Deserialize<MessageAttachment>(attJson.GetRawText());
+                                            if (attachment != null)
+                                            {
+                                                attachments.Add(attachment);
+                                            }
+                                        }
+                                        catch { }
+                                    }
+                                }
+                                
+                                System.Diagnostics.Debug.WriteLine($"📤 导出消息 - 角色: {role}, 内容长度: {content.Length}, 附件: {attachments.Count}");
+                                
+                                // 调用导出方法
+                                ExportSingleMessage(role, content, attachments);
                             }
                             break;
                     }

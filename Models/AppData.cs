@@ -241,6 +241,51 @@ namespace AiCallPlatform.Models
         /// </summary>
         public string FileNameTemplate { get; set; }
         
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示 PDF 格式
+        /// </summary>
+        public bool ShowPdfFormat { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示 Word 格式
+        /// </summary>
+        public bool ShowWordFormat { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示 PowerPoint 格式
+        /// </summary>
+        public bool ShowPowerPointFormat { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示 HTML 格式
+        /// </summary>
+        public bool ShowHtmlFormat { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示 Markdown 格式
+        /// </summary>
+        public bool ShowMarkdownFormat { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示纯文本格式
+        /// </summary>
+        public bool ShowPlainTextFormat { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示"仅导出图片"选项
+        /// </summary>
+        public bool ShowImagesOnlyOption { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示"仅导出AI回复"选项
+        /// </summary>
+        public bool ShowExportAiOnlyOption { get; set; }
+        
+        /// <summary>
+        /// 【设置模块】是否在导出对话框中显示"仅导出用户问题"选项
+        /// </summary>
+        public bool ShowExportUserOnlyOption { get; set; }
+        
         public ExportSettings()
         {
             WordTemplatePath = "";
@@ -254,6 +299,17 @@ namespace AiCallPlatform.Models
             AutoOpenAfterExport = false;
             AutoOpenFolder = true;
             FileNameTemplate = "{title}_{date}";
+            
+            // 【设置模块】默认显示所有导出格式
+            ShowPdfFormat = true;
+            ShowWordFormat = true;
+            ShowPowerPointFormat = true;
+            ShowHtmlFormat = true;
+            ShowMarkdownFormat = true;
+            ShowPlainTextFormat = true;
+            ShowImagesOnlyOption = true;
+            ShowExportAiOnlyOption = true;
+            ShowExportUserOnlyOption = true;
         }
     }
 }

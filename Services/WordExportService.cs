@@ -17,6 +17,7 @@ namespace AiCallPlatform.Services
     public class WordExportService
     {
         private readonly MarkdownPipeline _markdownPipeline;
+        private readonly PandocService _pandocService;
         
         /// <summary>
         /// 【设置模块】Word 模板路径（从外部设置）
@@ -28,6 +29,7 @@ namespace AiCallPlatform.Services
             _markdownPipeline = new MarkdownPipelineBuilder()
                 .UseAdvancedExtensions()
                 .Build();
+            _pandocService = new PandocService();
         }
 
         /// <summary>
@@ -38,12 +40,10 @@ namespace AiCallPlatform.Services
         {
             try
             {
-                var pandocService = new PandocService();
-                
                 // 【设置模块】设置模板路径 - 从 WordExportService 传递给 PandocService
                 if (!string.IsNullOrWhiteSpace(WordTemplatePath))
                 {
-                    pandocService.WordTemplatePath = WordTemplatePath;
+                    _pandocService.WordTemplatePath = WordTemplatePath;
                     System.Diagnostics.Debug.WriteLine($"✅ [WordExport] 使用模板: {WordTemplatePath}");
                 }
                 else
@@ -51,10 +51,10 @@ namespace AiCallPlatform.Services
                     System.Diagnostics.Debug.WriteLine($"⚠️ [WordExport] 未设置模板路径");
                 }
                 
-                if (pandocService.IsPandocInstalled())
+                if (_pandocService.IsPandocInstalled())
                 {
                     // 方案1：使用Pandoc转换Markdown到DOCX
-                    ExportViaPandoc(conversations, options, pandocService);
+                    ExportViaPandoc(conversations, options, _pandocService);
                 }
                 else
                 {
@@ -144,14 +144,7 @@ namespace AiCallPlatform.Services
 
                 foreach (var message in conversation.Messages)
                 {
-                    var cssClass = message.Role == MessageRole.User ? "user-message" : "assistant-message";
-                    var roleText = message.Role == MessageRole.User ? "用户" : "回复";
-                    var roleIcon = message.Role == MessageRole.User ? "👤" : "💬";
-
-                    html.AppendLine($"    <div class='message {cssClass}'>");
-                    html.AppendLine($"        <div class='message-header'>");
-                    html.AppendLine($"            <span class='role-badge'>{roleIcon} {roleText}</span>");
-                    html.AppendLine($"        </div>");
+                    html.AppendLine($"    <div class='message'>");
 
                     // 图片附件
                     if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)
@@ -304,31 +297,11 @@ body {
 }
 .message {
     margin: 20px 0;
-    padding: 15px;
-    border-radius: 8px;
+    padding: 0;
+    border-radius: 0;
     page-break-inside: avoid;
-}
-.user-message {
-    background-color: #e3f2fd;
-    border-left: 4px solid #2196f3;
-    margin-left: 40px;
-}
-.assistant-message {
-    background-color: #f5f5f5;
-    border-left: 4px solid #667eea;
-    margin-right: 40px;
-}
-.message-header {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #ddd;
-}
-.role-badge {
-    font-weight: bold;
-    font-size: 11pt;
-    color: #2c3e50;
+    background-color: transparent;
+    border: none;
 }
 .timestamp {
     font-size: 10pt;
@@ -437,9 +410,7 @@ body {
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
-                    md.AppendLine($"## {roleText}");
-                    md.AppendLine();
+                    // 不显示角色标记，直接显示内容
 
                     // 图片附件
                     if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)

@@ -14,6 +14,7 @@ namespace AiCallPlatform.Services
     public class PowerPointExportService
     {
         private readonly MarkdownPipeline _markdownPipeline;
+        private readonly PandocService _pandocService;
         
         /// <summary>
         /// 【设置模块】PowerPoint 模板路径（从外部设置）
@@ -25,6 +26,7 @@ namespace AiCallPlatform.Services
             _markdownPipeline = new MarkdownPipelineBuilder()
                 .UseAdvancedExtensions()
                 .Build();
+            _pandocService = new PandocService();
         }
 
         /// <summary>
@@ -35,12 +37,10 @@ namespace AiCallPlatform.Services
         {
             try
             {
-                var pandocService = new PandocService();
-                
                 // 【设置模块】设置模板路径 - 从 PowerPointExportService 传递给 PandocService
                 if (!string.IsNullOrWhiteSpace(PowerPointTemplatePath))
                 {
-                    pandocService.PowerPointTemplatePath = PowerPointTemplatePath;
+                    _pandocService.PowerPointTemplatePath = PowerPointTemplatePath;
                     System.Diagnostics.Debug.WriteLine($"✅ [PowerPointExport] 使用模板: {PowerPointTemplatePath}");
                 }
                 else
@@ -48,10 +48,10 @@ namespace AiCallPlatform.Services
                     System.Diagnostics.Debug.WriteLine($"⚠️ [PowerPointExport] 未设置模板路径");
                 }
                 
-                if (pandocService.IsPandocInstalled())
+                if (_pandocService.IsPandocInstalled())
                 {
                     // 方案1：使用Pandoc转换Markdown到PPTX
-                    ExportViaPandoc(conversations, options, pandocService);
+                    ExportViaPandoc(conversations, options, _pandocService);
                 }
                 else
                 {
@@ -142,15 +142,7 @@ namespace AiCallPlatform.Services
                     
                     foreach (var message in slideMessages)
                     {
-                        var cssClass = message.Role == MessageRole.User ? "user-bubble" : "ai-bubble";
-                        var icon = message.Role == MessageRole.User ? "👤" : "💬";
-                        var roleText = message.Role == MessageRole.User ? "用户" : "回复";
-                        
-                        html.AppendLine($"        <div class='message-bubble {cssClass}'>");
-                        html.AppendLine($"            <div class='bubble-header'>");
-                        html.AppendLine($"                <span class='bubble-icon'>{icon}</span>");
-                        html.AppendLine($"                <span class='bubble-role'>{roleText}</span>");
-                        html.AppendLine($"            </div>");
+                        html.AppendLine($"        <div class='message-bubble'>");
                         
                         // 图片
                         if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)
@@ -402,34 +394,11 @@ body {
 }
 .message-bubble {
     background: white;
-    border-radius: 16px;
-    padding: 20px;
+    border-radius: 0;
+    padding: 20px 0;
     margin-bottom: 20px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-}
-.user-bubble {
-    border-left: 5px solid #667eea;
-}
-.ai-bubble {
-    border-left: 5px solid #f5576c;
-}
-.bubble-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #ecf0f1;
-}
-.bubble-icon {
-    font-size: 24px;
-}
-.bubble-role {
-    font-weight: 600;
-    font-size: 18px;
-}
-.bubble-time {
-    margin-left: auto;
+    box-shadow: none;
+    border: none;
     color: #95a5a6;
     font-size: 14px;
 }
@@ -614,9 +583,7 @@ showSlide(0);
                     
                     foreach (var message in slideMessages)
                     {
-                        var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
-                        md.AppendLine($"**{roleText}**");
-                        md.AppendLine();
+                        // 不显示角色标记，直接显示内容
 
                         // 图片
                         if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)

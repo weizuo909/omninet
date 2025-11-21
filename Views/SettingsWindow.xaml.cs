@@ -7101,6 +7101,17 @@ namespace AiCallPlatform.Views
                 TxtDefaultExportPath.Text = settings.DefaultExportPath ?? "";
                 ChkAutoOpenFile.IsChecked = settings.AutoOpenAfterExport;
                 ChkAutoOpenFolder.IsChecked = settings.AutoOpenFolder;
+                
+                // 【设置模块】加载导出格式显示控制选项
+                ChkShowPdfFormat.IsChecked = settings.ShowPdfFormat;
+                ChkShowWordFormat.IsChecked = settings.ShowWordFormat;
+                ChkShowPowerPointFormat.IsChecked = settings.ShowPowerPointFormat;
+                ChkShowHtmlFormat.IsChecked = settings.ShowHtmlFormat;
+                ChkShowMarkdownFormat.IsChecked = settings.ShowMarkdownFormat;
+                ChkShowPlainTextFormat.IsChecked = settings.ShowPlainTextFormat;
+                ChkShowImagesOnlyOption.IsChecked = settings.ShowImagesOnlyOption;
+                ChkShowExportAiOnly.IsChecked = settings.ShowExportAiOnlyOption;
+                ChkShowExportUserOnly.IsChecked = settings.ShowExportUserOnlyOption;
             }
             catch (Exception ex)
             {
@@ -7337,6 +7348,27 @@ namespace AiCallPlatform.Views
                     : TxtDefaultExportPath.Text;
                 settings.AutoOpenAfterExport = ChkAutoOpenFile.IsChecked ?? true;
                 settings.AutoOpenFolder = ChkAutoOpenFolder.IsChecked ?? false;
+                
+                // 【设置模块】保存导出格式显示控制选项
+                settings.ShowPdfFormat = ChkShowPdfFormat.IsChecked ?? true;
+                settings.ShowWordFormat = ChkShowWordFormat.IsChecked ?? true;
+                settings.ShowPowerPointFormat = ChkShowPowerPointFormat.IsChecked ?? true;
+                settings.ShowHtmlFormat = ChkShowHtmlFormat.IsChecked ?? true;
+                settings.ShowMarkdownFormat = ChkShowMarkdownFormat.IsChecked ?? true;
+                settings.ShowPlainTextFormat = ChkShowPlainTextFormat.IsChecked ?? true;
+                settings.ShowImagesOnlyOption = ChkShowImagesOnlyOption.IsChecked ?? true;
+                settings.ShowExportAiOnlyOption = ChkShowExportAiOnly.IsChecked ?? true;
+                settings.ShowExportUserOnlyOption = ChkShowExportUserOnly.IsChecked ?? true;
+                
+                // 【设置模块】验证至少有一种格式被选中
+                if (!settings.ShowPdfFormat && !settings.ShowWordFormat && 
+                    !settings.ShowPowerPointFormat && !settings.ShowHtmlFormat && 
+                    !settings.ShowMarkdownFormat && !settings.ShowPlainTextFormat)
+                {
+                    MessageBox.Show("至少需要保留一种导出格式！", "提示", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
 
                 // 保存到文件
                 var dataService = new DataService();

@@ -777,11 +777,60 @@
             margin-bottom: 20px;
             animation: fadeIn 0.3s ease-in;
             min-height: 0;
+            position: relative; /* 【设置模块】为导出按钮定位 */
         }
         
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* 【设置模块】消息导出按钮 */
+        .msg-export-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+        
+        .msg:hover .msg-export-btn {
+            opacity: 1;
+        }
+        
+        .msg-export-btn:hover {
+            background: var(--border-hover);
+            color: white;
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .msg-export-btn:active {
+            transform: scale(0.95);
+        }
+        
+        /* 【设置模块】暗色主题适配 */
+        body.dark .msg-export-btn {
+            background: rgba(40, 40, 40, 0.95);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #aaa;
+        }
+        
+        body.dark .msg-export-btn:hover {
+            background: var(--border-hover);
+            color: white;
         }
         
         .msg.user {
@@ -1687,6 +1736,19 @@
                 msgDiv.appendChild(contentDiv);
             }
             
+            // 【设置模块】添加导出按钮（用户和助手消息显示，系统消息不显示）
+            if (role !== 'system') {
+                const exportBtn = document.createElement('button');
+                exportBtn.className = 'msg-export-btn';
+                exportBtn.innerHTML = '📥';
+                exportBtn.title = '导出此消息';
+                exportBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    this.exportSingleMessage(role, markdownText, attachments);
+                };
+                msgDiv.appendChild(exportBtn);
+            }
+            
             chatEl.appendChild(msgDiv);
             
             // ⭐ 渲染数学公式（MathJax）
@@ -1973,6 +2035,33 @@
             clearChat() {
                 chatEl.innerHTML = '';
                 currentStreamingMsg = null;
+            },
+            
+            /**
+             * 【设置模块】导出单个消息
+             * @param {string} role - 消息角色（user/assistant）
+             * @param {string} text - 消息文本（Markdown格式）
+             * @param {Array} attachments - 附件数组
+             */
+            exportSingleMessage(role, text, attachments = []) {
+                if (!window.chrome || !window.chrome.webview) {
+                    console.warn('⚠️ WebView2 不可用，无法导出消息');
+                    return;
+                }
+                
+                // 构建消息数据
+                const messageData = {
+                    type: 'exportSingleMessage',
+                    role: role,
+                    content: text || '',
+                    attachments: attachments || [],
+                    timestamp: new Date().toISOString()
+                };
+                
+                console.log('📤 [导出单条消息]', messageData);
+                
+                // 发送到 C# 端
+                window.chrome.webview.postMessage(messageData);
             },
             
             /**

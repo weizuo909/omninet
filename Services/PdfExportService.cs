@@ -149,14 +149,7 @@ namespace AiCallPlatform.Services
                 // 消息列表
                 foreach (var message in conversation.Messages)
                 {
-                    var messageClass = message.Role == MessageRole.User ? "user-message" : "ai-message";
-                    var roleIcon = message.Role == MessageRole.User ? "👤" : "💬";
-                    var roleText = message.Role == MessageRole.User ? "用户" : "回复";
-
-                    html.AppendLine($"    <div class='message {messageClass}'>");
-                    html.AppendLine($"        <div class='message-header'>");
-                    html.AppendLine($"            <span class='message-role'>{roleIcon} {roleText}</span>");
-                    html.AppendLine($"        </div>");
+                    html.AppendLine($"    <div class='message'>");
 
                     // 图片
                     if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)
@@ -369,29 +362,9 @@ body {
     page-break-inside: avoid;
     break-inside: avoid;
 }
-.user-message {
-    background: #e3f2fd;
-    border-left: 4px solid #2196f3;
-}
-.ai-message {
-    background: #f5f5f5;
-    border-left: 4px solid #667eea;
-}
-.message-header {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
-}
-.message-role {
-    font-weight: 600;
-    font-size: 13px;
-    color: #2c3e50;
-}
-.message-time {
-    font-size: 11px;
-    color: #95a5a6;
+.message {
+    background: transparent;
+    border: none;
 }
 .message-image {
     margin: 20px 0;
@@ -688,9 +661,7 @@ body {
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
-                    md.AppendLine($"## {roleText}");
-                    md.AppendLine();
+                    // 不显示角色标记，直接显示内容
 
                     // 图片附件
                     if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)

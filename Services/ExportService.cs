@@ -70,6 +70,9 @@ namespace AiCallPlatform.Services
     public class ExportService
     {
         private readonly MarkdownPipeline _markdownPipeline;
+        private readonly WordExportService _wordExportService;
+        private readonly PowerPointExportService _powerPointExportService;
+        private readonly PdfExportService _pdfExportService;
         
         /// <summary>
         /// 【设置模块】应用数据（用于读取导出设置）
@@ -82,27 +85,30 @@ namespace AiCallPlatform.Services
             _markdownPipeline = new MarkdownPipelineBuilder()
                 .UseAdvancedExtensions()
                 .Build();
-            
-            // 【设置模块】尝试加载 AppData
-            TryLoadAppData();
+                
+            // 初始化导出服务（只创建一次）
+            _wordExportService = new WordExportService();
+            _powerPointExportService = new PowerPointExportService();
+            _pdfExportService = new PdfExportService();
         }
         
         /// <summary>
-        /// 【设置模块】尝试加载 AppData（用于读取导出设置）
+        /// 【设置模块】构造函数（使用已有的 AppData）
         /// </summary>
-        private void TryLoadAppData()
+        public ExportService(AppData appData)
         {
-            try
-            {
-                var dataService = new DataService();
-                _appData = dataService.LoadData();
-                System.Diagnostics.Debug.WriteLine($"✅ [ExportService] 成功加载 AppData");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"⚠️ [ExportService] 无法加载 AppData: {ex.Message}");
-                _appData = null;
-            }
+            // 配置Markdown管道，支持高级特性
+            _markdownPipeline = new MarkdownPipelineBuilder()
+                .UseAdvancedExtensions()
+                .Build();
+                
+            // 初始化导出服务（只创建一次）
+            _wordExportService = new WordExportService();
+            _powerPointExportService = new PowerPointExportService();
+            _pdfExportService = new PdfExportService();
+            
+            _appData = appData;
+            System.Diagnostics.Debug.WriteLine($"✅ [ExportService] 使用传入的 AppData 实例");
         }
 
         /// <summary>
@@ -229,22 +235,9 @@ namespace AiCallPlatform.Services
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "👤 用户" : "💬 回复";
-                    md.AppendLine($"## {roleText}");
-                    md.AppendLine();
+                    // 不显示角色标记，直接显示内容
 
-                    // 图片附件
-                    if (message.Attachments != null && message.Attachments.Count > 0)
-                    {
-                        foreach (var attachment in message.Attachments)
-                        {
-                            if (attachment.Type == ContentType.Image)
-                            {
-                                md.AppendLine($"📷 *图片附件：{attachment.FileName}*");
-                                md.AppendLine();
-                            }
-                        }
-                    }
+                    // 图片在内容中自然显示，不额外标记
 
                     // 内容（保持原始Markdown格式）
                     md.AppendLine(message.Content);
@@ -284,22 +277,9 @@ namespace AiCallPlatform.Services
 
                 foreach (var message in conversation.Messages)
                 {
-                    var roleText = message.Role == MessageRole.User ? "【用户】" : "【回复】";
-                    txt.AppendLine(roleText);
-                    txt.AppendLine();
+                    // 不显示角色标记，直接显示内容
 
-                    // 图片附件
-                    if (message.Attachments != null && message.Attachments.Count > 0)
-                    {
-                        foreach (var attachment in message.Attachments)
-                        {
-                            if (attachment.Type == ContentType.Image)
-                            {
-                                txt.AppendLine($"[图片附件：{attachment.FileName}]");
-                                txt.AppendLine();
-                            }
-                        }
-                    }
+                    // 图片在内容中自然显示，不额外标记
 
                     // 内容（如果需要渲染Markdown，则转为纯文本）
                     string content = message.Content;
@@ -372,14 +352,7 @@ namespace AiCallPlatform.Services
 
                 foreach (var message in conversation.Messages)
                 {
-                    var cssClass = message.Role == MessageRole.User ? "user" : "assistant";
-                    var roleIcon = message.Role == MessageRole.User ? "👤" : "💬";
-                    var roleText = message.Role == MessageRole.User ? "用户" : "回复";
-
-                    html.AppendLine($"            <div class='message {cssClass}'>");
-                    html.AppendLine($"                <div class='message-header'>");
-                    html.AppendLine($"                    <span class='role'>{roleIcon} {roleText}</span>");
-                    html.AppendLine($"                </div>");
+                    html.AppendLine($"            <div class='message'>");
 
                     // 图片
                     if (options.IncludeImages && message.Attachments != null && message.Attachments.Count > 0)
@@ -397,8 +370,7 @@ namespace AiCallPlatform.Services
                                                    ext == ".gif" ? "image/gif" : 
                                                    ext == ".webp" ? "image/webp" : "image/jpeg";
                                     html.AppendLine($"                <div class='image-container'>");
-                                    html.AppendLine($"                    <img src='data:{mimeType};base64,{base64}' alt='{HtmlEncode(attachment.FileName)}' />");
-                                    html.AppendLine($"                    <p class='image-caption'>📷 {HtmlEncode(attachment.FileName)}</p>");
+                                    html.AppendLine($"                    <img src='data:{mimeType};base64,{base64}' alt='' />");
                                     html.AppendLine($"                </div>");
                                 }
                                 catch { }
@@ -507,55 +479,21 @@ namespace AiCallPlatform.Services
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .message.user {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            margin-left: 60px;
-            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-        }
-        .message.assistant {
-            background: #f8f9fa;
-            margin-right: 60px;
-            border-left: 4px solid #667eea;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-        }
-        .message-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-            padding-bottom: 8px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-        }
-        .message.assistant .message-header {
-            border-bottom-color: #e0e0e0;
-        }
-        .role {
-            font-weight: 600;
-            font-size: 14px;
-        }
-        .time {
-            font-size: 12px;
-            opacity: 0.8;
+        .message {
+            background: #ffffff;
+            margin: 0;
+            box-shadow: none;
+            border: none;
         }
         .message-content {
             line-height: 1.8;
-        }
-        .message.user .message-content {
-            color: white;
-        }
-        .message.assistant .message-content {
             color: #2c3e50;
         }
         .message-content h1, .message-content h2, .message-content h3,
         .message-content h4, .message-content h5, .message-content h6 {
             margin: 16px 0 8px 0;
             font-weight: 600;
-        }
-        .message.user .message-content h1,
-        .message.user .message-content h2,
-        .message.user .message-content h3 {
-            color: white;
+            color: #2c3e50;
         }
         .message-content p {
             margin: 8px 0;
@@ -566,9 +504,6 @@ namespace AiCallPlatform.Services
             border-radius: 4px;
             font-family: 'Consolas', 'Monaco', monospace;
             font-size: 0.9em;
-        }
-        .message.user .message-content code {
-            background: rgba(255, 255, 255, 0.2);
         }
         .message-content pre {
             background: #2c3e50;
@@ -596,10 +531,6 @@ namespace AiCallPlatform.Services
             margin: 12px 0;
             color: #7f8c8d;
             font-style: italic;
-        }
-        .message.user .message-content blockquote {
-            border-left-color: rgba(255, 255, 255, 0.6);
-            color: rgba(255, 255, 255, 0.9);
         }
         .image-container {
             margin: 15px 0;
@@ -690,8 +621,7 @@ namespace AiCallPlatform.Services
         /// </summary>
         private void ExportToPDF(List<Conversation> conversations, ExportOptions options)
         {
-            var pdfService = new PdfExportService();
-            pdfService.ExportToPDF(conversations, options);
+            _pdfExportService.ExportToPDF(conversations, options);
         }
 
         #endregion
@@ -703,12 +633,10 @@ namespace AiCallPlatform.Services
         /// </summary>
         private void ExportToWord(List<Conversation> conversations, ExportOptions options)
         {
-            var wordService = new WordExportService();
-            
             // 【设置模块】从 AppData 读取并设置 Word 模板路径
             if (_appData?.ExportSettings != null && !string.IsNullOrWhiteSpace(_appData.ExportSettings.WordTemplatePath))
             {
-                wordService.WordTemplatePath = _appData.ExportSettings.WordTemplatePath;
+                _wordExportService.WordTemplatePath = _appData.ExportSettings.WordTemplatePath;
                 System.Diagnostics.Debug.WriteLine($"✅ [ExportService] 应用 Word 模板: {_appData.ExportSettings.WordTemplatePath}");
             }
             else
@@ -716,7 +644,7 @@ namespace AiCallPlatform.Services
                 System.Diagnostics.Debug.WriteLine($"⚠️ [ExportService] Word 模板未设置，将使用 Pandoc 默认样式");
             }
             
-            wordService.ExportToWord(conversations, options);
+            _wordExportService.ExportToWord(conversations, options);
         }
 
         #endregion
@@ -728,12 +656,10 @@ namespace AiCallPlatform.Services
         /// </summary>
         private void ExportToPowerPoint(List<Conversation> conversations, ExportOptions options)
         {
-            var pptService = new PowerPointExportService();
-            
             // 【设置模块】从 AppData 读取并设置 PowerPoint 模板路径
             if (_appData?.ExportSettings != null && !string.IsNullOrWhiteSpace(_appData.ExportSettings.PowerPointTemplatePath))
             {
-                pptService.PowerPointTemplatePath = _appData.ExportSettings.PowerPointTemplatePath;
+                _powerPointExportService.PowerPointTemplatePath = _appData.ExportSettings.PowerPointTemplatePath;
                 System.Diagnostics.Debug.WriteLine($"✅ [ExportService] 应用 PowerPoint 模板: {_appData.ExportSettings.PowerPointTemplatePath}");
             }
             else
@@ -741,7 +667,7 @@ namespace AiCallPlatform.Services
                 System.Diagnostics.Debug.WriteLine($"⚠️ [ExportService] PowerPoint 模板未设置，将使用 Pandoc 默认样式");
             }
             
-            pptService.ExportToPowerPoint(conversations, options);
+            _powerPointExportService.ExportToPowerPoint(conversations, options);
         }
 
         #endregion
