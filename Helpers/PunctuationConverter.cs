@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace AiCallPlatform.Helpers
 {
@@ -85,11 +86,83 @@ namespace AiCallPlatform.Helpers
 
             try
             {
+                // 【调试】输出转换前的文本（前100字符）
+                System.Diagnostics.Debug.WriteLine($"【标点转换-开始】模式={mode}, 文本长度={text.Length}");
+                System.Diagnostics.Debug.WriteLine($"【标点转换-内容预览】{text.Substring(0, Math.Min(100, text.Length)).Replace("\n", "\\n").Replace("\r", "\\r")}");
+                
+                // 【关键优化】使用正则表达式预先标记所有需要保护的位置
+                HashSet<int> protectedPositions = new HashSet<int>();
+
+                // 1. 标记列表/目录编号中的点号位置
+                //    匹配模式1：行首或换行后 + 可选空白 + 数字 + 点号 + (空白或非数字)
+                //    示例：\n1. 文本、\n1.文本、\n  10. 文本
+                Regex listNumberPattern1 = new Regex(@"(?:^|\n)(\s*)(\d+)(\.)(?=\s|\D)", RegexOptions.Multiline);
+                var matches1 = listNumberPattern1.Matches(text);
+                System.Diagnostics.Debug.WriteLine($"【列表编号匹配1】找到 {matches1.Count} 个匹配");
+                foreach (Match match in matches1)
+                {
+                    // 保护点号的位置（第3个捕获组）
+                    int dotPosition = match.Groups[3].Index;
+                    protectedPositions.Add(dotPosition);
+                    
+                    System.Diagnostics.Debug.WriteLine($"【列表编号保护1】位置 {dotPosition}: '{ExtractContext(text, dotPosition, 5, 10)}' | 完整匹配: '{match.Value.Replace("\n", "\\n")}'");
+                }
+                
+                // 匹配模式2：专门处理目录格式（如果有中文标点在前面）
+                //    示例：二、研发活动实质性判断\n1. 创新目标分析
+                Regex listNumberPattern2 = new Regex(@"([、，。；！？])\s*\n+\s*(\d+)(\.)(?=\s|\D)", RegexOptions.Multiline);
+                foreach (Match match in listNumberPattern2.Matches(text))
+                {
+                    int dotPosition = match.Groups[3].Index;
+                    protectedPositions.Add(dotPosition);
+                    
+                    System.Diagnostics.Debug.WriteLine($"【列表编号保护2】位置 {dotPosition}: {ExtractContext(text, dotPosition, 5, 10)}");
+                }
+                
+                // 匹配模式3：单独一行的数字+点号（常见于 Word 生成的格式）
+                //    示例：\n1.\n、\n10.\n
+                Regex listNumberPattern3 = new Regex(@"(?:^|\n)(\s*)(\d+)(\.)(\s*)(?=\n|$)", RegexOptions.Multiline);
+                foreach (Match match in listNumberPattern3.Matches(text))
+                {
+                    int dotPosition = match.Groups[3].Index;
+                    protectedPositions.Add(dotPosition);
+                    
+                    System.Diagnostics.Debug.WriteLine($"【列表编号保护3】位置 {dotPosition}: {ExtractContext(text, dotPosition, 5, 10)}");
+                }
+                
+                // 【新增】匹配模式4：最宽松的列表编号模式
+                //    只要是数字+点号，都保护（避免漏掉任何情况）
+                Regex listNumberPattern4 = new Regex(@"(\d+)(\.)", RegexOptions.Multiline);
+                var matches4 = listNumberPattern4.Matches(text);
+                System.Diagnostics.Debug.WriteLine($"【列表编号匹配4-最宽松】找到 {matches4.Count} 个匹配");
+                foreach (Match match in matches4)
+                {
+                    int dotPosition = match.Groups[2].Index;
+                    // 检查是否真的是列表（后面不是数字）
+                    if (dotPosition + 1 < text.Length)
+                    {
+                        char nextChar = text[dotPosition + 1];
+                        if (!char.IsDigit(nextChar))
+                        {
+                            protectedPositions.Add(dotPosition);
+                            System.Diagnostics.Debug.WriteLine($"【列表编号保护4】位置 {dotPosition}: '{ExtractContext(text, dotPosition, 5, 10)}' | 后一字符: '{nextChar}'");
+                        }
+                    }
+                }
+
+                // 2. 标记数字之间的标点位置（如 1.5、3,000、2:30）
+                Regex numberPunctuationPattern = new Regex(@"(\d)([.,:]|，|。|：)(\d)");
+                foreach (Match match in numberPunctuationPattern.Matches(text))
+                {
+                    // 保护标点的位置（第2个捕获组）
+                    int punctuationPosition = match.Groups[2].Index;
+                    protectedPositions.Add(punctuationPosition);
+                }
+
                 // 【性能优化】使用 StringBuilder 避免频繁字符串拼接
                 var sb = new StringBuilder(text.Length);
                 bool inCodeBlock = false;  // 是否在代码块中（不转换代码块内容）
                 bool inInlineCode = false; // 是否在行内代码中
-                int lastBacktickCount = 0; // 上一次连续反引号的数量
 
                 for (int i = 0; i < text.Length; i++)
                 {
@@ -131,9 +204,35 @@ namespace AiCallPlatform.Helpers
                         continue;
                     }
 
+                    // 【关键保护】如果当前位置在保护列表中，不转换
+                    if (protectedPositions.Contains(i))
+                    {
+                        sb.Append(c);
+                        System.Diagnostics.Debug.WriteLine($"【保护】位置 {i} 的字符 '{c}' 被保护，不转换");
+                        continue;
+                    }
+
                     // 根据模式转换标点符号
                     if (mode == PunctuationMode.ToChinese)
                     {
+                        // 【额外保护】如果是点号，检查前面是否是数字（最后的保护措施）
+                        if (c == '.' && i > 0 && char.IsDigit(text[i - 1]))
+                        {
+                            // 检查后面是否不是数字
+                            bool isListNumber = true;
+                            if (i + 1 < text.Length && char.IsDigit(text[i + 1]))
+                            {
+                                isListNumber = false; // 是小数，不是列表
+                            }
+                            
+                            if (isListNumber)
+                            {
+                                sb.Append(c); // 保持原样
+                                System.Diagnostics.Debug.WriteLine($"【额外保护】位置 {i} 的列表编号点号 '.' 被保护 | 前:{text[i-1]} 后:{(i+1<text.Length ? text[i+1].ToString() : "EOF")}");
+                                continue;
+                            }
+                        }
+                        
                         if (EnglishToChineseMap.TryGetValue(c, out char chineseChar))
                         {
                             // 【特殊处理】英文引号配对转换
@@ -150,6 +249,11 @@ namespace AiCallPlatform.Helpers
                             }
                             else
                             {
+                                // 【调试】检查点号转换
+                                if (c == '.' && chineseChar == '。')
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"【转换】位置 {i} 的点号 '.' → '。' | 上下文: '{ExtractContext(text, i, 10, 10)}'");
+                                }
                                 sb.Append(chineseChar);
                             }
                         }
@@ -180,7 +284,13 @@ namespace AiCallPlatform.Helpers
                     }
                 }
 
-                return sb.ToString();
+                var result = sb.ToString();
+                
+                // 【调试】输出转换结果（前100字符）
+                System.Diagnostics.Debug.WriteLine($"【标点转换-完成】保护了 {protectedPositions.Count} 个位置");
+                System.Diagnostics.Debug.WriteLine($"【标点转换-结果预览】{result.Substring(0, Math.Min(100, result.Length)).Replace("\n", "\\n").Replace("\r", "\\r")}");
+                
+                return result;
             }
             catch (Exception ex)
             {
@@ -203,6 +313,27 @@ namespace AiCallPlatform.Helpers
             }
             return count;
         }
+
+        /// <summary>
+        /// 【辅助方法】提取指定位置的上下文（用于调试日志）
+        /// </summary>
+        private static string ExtractContext(string text, int position, int beforeChars, int afterChars)
+        {
+            try
+            {
+                int start = Math.Max(0, position - beforeChars);
+                int end = Math.Min(text.Length, position + afterChars + 1);
+                string context = text.Substring(start, end - start);
+                // 替换换行符为可见字符
+                context = context.Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+                return context;
+            }
+            catch
+            {
+                return "[无法提取上下文]";
+            }
+        }
+
 
         /// <summary>
         /// 【快速检测】判断文本中是否包含需要转换的标点符号
