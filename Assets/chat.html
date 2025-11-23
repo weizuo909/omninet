@@ -271,6 +271,22 @@
             border-color: var(--emoji-tab-active);
         }
         
+        /* ⭐ Home/End 按钮特殊样式 */
+        #homeBtn, #endBtn {
+            font-size: 16px;
+            min-width: 36px;
+        }
+        
+        #homeBtn:hover, #endBtn:hover {
+            background: var(--emoji-tab-active);
+            color: white;
+            transform: scale(1.05);
+        }
+        
+        #homeBtn:active, #endBtn:active {
+            transform: scale(0.95);
+        }
+        
         /* 图片预览区 - 现代化设计 */
         #imagePreview {
             display: flex;
@@ -1245,6 +1261,8 @@
             <button id="quickPhraseBtn" class="tool-btn" title="快捷短语">💬</button>
             <button id="imageBtn" class="tool-btn" title="图片">📷</button>
             <button id="clearBtn" class="tool-btn" title="清空">🗑️</button>
+            <button id="homeBtn" class="tool-btn" title="跳转到开始位置 (Home)">⏫</button>
+            <button id="endBtn" class="tool-btn" title="跳转到末尾位置 (End)">⏬</button>
         </div>
         
         <!-- 图片预览区 -->
@@ -2659,6 +2677,54 @@
             imagePreviewEl.innerHTML = '';
             pendingImages = [];
             inputEl.focus();
+        });
+        
+        // ⭐ 跳转到开始位置按钮（模拟 Home 键）
+        const homeBtn = document.getElementById('homeBtn');
+        homeBtn.addEventListener('click', () => {
+            inputEl.focus();
+            
+            // 创建一个范围并设置到开始位置
+            const range = document.createRange();
+            const selection = window.getSelection();
+            
+            // 如果输入框有内容，移动光标到第一个字符前
+            if (inputEl.firstChild) {
+                range.setStart(inputEl.firstChild, 0);
+                range.collapse(true);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+            
+            // 滚动到顶部
+            inputEl.scrollTop = 0;
+        });
+        
+        // ⭐ 跳转到末尾位置按钮（模拟 End 键）
+        const endBtn = document.getElementById('endBtn');
+        endBtn.addEventListener('click', () => {
+            inputEl.focus();
+            
+            // 创建一个范围并设置到末尾位置
+            const range = document.createRange();
+            const selection = window.getSelection();
+            
+            // 移动光标到最后一个字符后
+            if (inputEl.lastChild) {
+                // 如果最后一个节点是文本节点
+                if (inputEl.lastChild.nodeType === Node.TEXT_NODE) {
+                    range.setStart(inputEl.lastChild, inputEl.lastChild.length);
+                } else {
+                    // 如果是元素节点（如 br），在它后面插入
+                    range.setStartAfter(inputEl.lastChild);
+                }
+                range.collapse(true);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+            
+            // 滚动到底部
+            inputEl.scrollTop = inputEl.scrollHeight;
         });
         
         // 修改拖放和粘贴处理，添加预览
