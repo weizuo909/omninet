@@ -562,6 +562,55 @@ namespace AiCallPlatform
         }
         
         /// <summary>
+        /// ⭐ 公共方法：同步字体设置到 WebView2（供 SettingsWindow 等外部调用）
+        /// 按照用户要求，字体设置在最后执行，不影响中间处理过程
+        /// </summary>
+        public async System.Threading.Tasks.Task SyncFontSettingsToWebView()
+        {
+            if (!_isWebViewInitialized) return;
+            
+            try
+            {
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    if (_viewModel?.AppData?.ThemeSettings != null)
+                    {
+                        // ⭐ 字体大小
+                        var fontSize = _viewModel.AppData.ThemeSettings.FontSize;
+                        if (fontSize > 0)
+                        {
+                            await ChatView.CoreWebView2.ExecuteScriptAsync($@"
+                                if (window.chatApi && window.chatApi.setFontSize) {{
+                                    window.chatApi.setFontSize({fontSize});
+                                }}
+                            ");
+                            System.Diagnostics.Debug.WriteLine($"✅ [字体同步] 字体大小: {fontSize}px");
+                        }
+                        
+                        // ⭐⭐ 字体系列（在最后设置）
+                        var fontFamily = _viewModel.AppData.ThemeSettings.FontFamily;
+                        if (!string.IsNullOrEmpty(fontFamily))
+                        {
+                            // 转义单引号和特殊字符，防止JS注入
+                            var escapedFontFamily = fontFamily.Replace("'", "\\'").Replace("\"", "\\\"");
+                            
+                            await ChatView.CoreWebView2.ExecuteScriptAsync($@"
+                                if (window.chatApi && window.chatApi.setFontFamily) {{
+                                    window.chatApi.setFontFamily('{escapedFontFamily}');
+                                }}
+                            ");
+                            System.Diagnostics.Debug.WriteLine($"✅ [字体同步] 字体系列: {fontFamily}");
+                        }
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步字体设置到 WebView2 失败：{ex.Message}");
+            }
+        }
+        
+        /// <summary>
         /// 强制刷新对话消息列表 - 异步版本
         /// </summary>
         private async System.Threading.Tasks.Task RefreshMessageListAsync()
@@ -609,7 +658,7 @@ namespace AiCallPlatform
                 
                 await ChatView.CoreWebView2.ExecuteScriptAsync($"window.chatApi.setTheme('{theme}')");
                 
-                // ⭐ 同步字体大小设置
+                // ⭐ 同步主题设置（字体大小、透明度等 - 字体系列除外）
                 if (_viewModel?.AppData?.ThemeSettings != null)
                 {
                     var fontSize = _viewModel.AppData.ThemeSettings.FontSize;
@@ -643,6 +692,21 @@ namespace AiCallPlatform
                         }}
                     ");
                     System.Diagnostics.Debug.WriteLine($"✅ 透明度已同步: {windowOpacity:P0}, 壁纸模式: {useWallpaper}");
+                    
+                    // ⭐⭐⭐ 最后设置字体系列（用户要求：WebView2字体设置在最后，不影响中间处理过程）
+                    var fontFamily = _viewModel.AppData.ThemeSettings.FontFamily;
+                    if (!string.IsNullOrEmpty(fontFamily))
+                    {
+                        // 转义单引号和特殊字符，防止JS注入
+                        var escapedFontFamily = fontFamily.Replace("'", "\\'").Replace("\"", "\\\"");
+                        
+                        await ChatView.CoreWebView2.ExecuteScriptAsync($@"
+                            if (window.chatApi && window.chatApi.setFontFamily) {{
+                                window.chatApi.setFontFamily('{escapedFontFamily}');
+                            }}
+                        ");
+                        System.Diagnostics.Debug.WriteLine($"✅ WebView2 字体系列已设置为: {fontFamily}");
+                    }
                 }
                 
                 System.Diagnostics.Debug.WriteLine($"✅ WebView2 主题已切换到: {theme}");

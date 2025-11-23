@@ -1490,6 +1490,41 @@
         },
         
         /**
+         * 设置字体系列
+         * @param {string} fontFamily - 字体系列名称
+         */
+        setFontFamily(fontFamily) {
+            console.log('Setting font family:', fontFamily);
+            if (fontFamily && fontFamily.trim() !== '') {
+                // 设置全局字体
+                document.body.style.fontFamily = fontFamily + ', system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+                
+                // 更新输入框字体
+                const messageInput = document.querySelector('#messageInput');
+                if (messageInput) {
+                    messageInput.style.fontFamily = fontFamily + ', system-ui, sans-serif';
+                }
+                
+                // 更新所有消息内容的字体
+                document.querySelectorAll('.msg-content').forEach(el => {
+                    el.style.fontFamily = fontFamily + ', system-ui, sans-serif';
+                });
+                
+                // 更新消息头部字体
+                document.querySelectorAll('.msg-header').forEach(el => {
+                    el.style.fontFamily = fontFamily + ', system-ui, sans-serif';
+                });
+                
+                // 更新其他UI元素字体
+                document.querySelectorAll('.quick-phrase-item-title, .emoji-tab').forEach(el => {
+                    el.style.fontFamily = fontFamily + ', system-ui, sans-serif';
+                });
+                
+                console.log('✅ WebView2 字体系列已更新:', fontFamily);
+            }
+        },
+        
+        /**
          * 添加消息到聊天区
          * @param {string} role - 'user' | 'assistant' | 'system'
          * @param {string} markdownText - Markdown 格式的消息内容

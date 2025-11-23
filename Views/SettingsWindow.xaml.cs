@@ -7026,7 +7026,7 @@ namespace AiCallPlatform.Views
         /// <summary>
         /// 应用主题设置到主窗口和设置窗口
         /// </summary>
-        private void ApplyThemeSettingsToMainWindow()
+        private async void ApplyThemeSettingsToMainWindow()
         {
             try
             {
@@ -7058,6 +7058,10 @@ namespace AiCallPlatform.Views
                 if (mainWindow is MainWindow mw)
                 {
                     mw.ApplyThemeMode(themeMode);
+                    
+                    // ⭐⭐⭐ 最后同步字体设置到 WebView2（在所有其他操作完成后）
+                    await System.Threading.Tasks.Task.Delay(300); // 等待主题模式应用完成
+                    await mw.SyncFontSettingsToWebView();
                 }
                 
                 // ⭐⭐⭐ 重要：同步应用主题到设置窗口！（字体和背景都会应用）
