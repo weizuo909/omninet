@@ -748,6 +748,11 @@ namespace AiCallPlatform.Views
                     bool insertBefore = mousePos.X < targetItem.ActualWidth / 2;
                     ShowDropIndicator(targetItem, insertBefore);
                 }
+                else
+                {
+                    // ⭐ 优化：即使没有直接悬停在模型上，也尝试显示插入指示器
+                    ShowDropIndicatorByPosition(e);
+                }
             }
             else
             {
@@ -755,6 +760,64 @@ namespace AiCallPlatform.Views
                 ClearDropIndicator();
             }
             e.Handled = true;
+        }
+        
+        /// <summary>
+        /// ⭐ 根据鼠标位置显示插入指示器（用于空白区域）
+        /// </summary>
+        private void ShowDropIndicatorByPosition(DragEventArgs e)
+        {
+            if (_currentCategoryModels.Count == 0)
+            {
+                ClearDropIndicator();
+                return;
+            }
+            
+            var mousePos = e.GetPosition(ModelsListBox);
+            
+            // 找到最接近的模型项
+            ListBoxItem closestItem = null;
+            double minDistance = double.MaxValue;
+            bool shouldInsertBefore = false;
+            
+            for (int i = 0; i < _currentCategoryModels.Count; i++)
+            {
+                var model = _currentCategoryModels[i];
+                var container = ModelsListBox.ItemContainerGenerator.ContainerFromItem(model) as ListBoxItem;
+                
+                if (container != null)
+                {
+                    var itemPos = container.TransformToAncestor(ModelsListBox).Transform(new Point(0, 0));
+                    var itemCenter = new Point(
+                        itemPos.X + container.ActualWidth / 2,
+                        itemPos.Y + container.ActualHeight / 2
+                    );
+                    
+                    // 计算鼠标到项中心的距离
+                    double distance = Math.Sqrt(
+                        Math.Pow(mousePos.X - itemCenter.X, 2) +
+                        Math.Pow(mousePos.Y - itemCenter.Y, 2)
+                    );
+                    
+                    if (distance < minDistance)
+                    {
+                        minDistance = distance;
+                        closestItem = container;
+                        // 根据鼠标相对于项中心的位置决定插入方向
+                        shouldInsertBefore = mousePos.X < itemCenter.X;
+                    }
+                }
+            }
+            
+            // 显示指示器
+            if (closestItem != null)
+            {
+                ShowDropIndicator(closestItem, shouldInsertBefore);
+            }
+            else
+            {
+                ClearDropIndicator();
+            }
         }
 
         private void ModelsListBox_Drop(object sender, DragEventArgs e)
@@ -765,28 +828,117 @@ namespace AiCallPlatform.Views
             
             if (_draggedItem is ModelInfo draggedModel)
             {
-                var targetModel = GetTargetItem<ModelInfo>(e);
+                int targetIndex = -1;
+                
+                // ⭐ 优化1：尝试获取目标模型
+                var targetListBoxItem = GetTargetListBoxItem(e, ModelsListBox);
+                var targetModel = targetListBoxItem?.DataContext as ModelInfo;
+                
                 if (targetModel != null && targetModel != draggedModel)
                 {
-                    int draggedIndex = _currentCategoryModels.IndexOf(draggedModel);
-                    int targetIndex = _currentCategoryModels.IndexOf(targetModel);
-
-                    _currentCategoryModels.RemoveAt(draggedIndex);
-                    _currentCategoryModels.Insert(targetIndex, draggedModel);
-
-                    // ⭐ 更新所有模型的SortOrder（同一分类内）
-                    UpdateModelSortOrder();
-
-                    ModelsListBox.SelectedItem = draggedModel;
-
-                    System.Diagnostics.Debug.WriteLine($"✅ 模型拖动排序：{draggedModel.DisplayName} 从位置 {draggedIndex} 移至 {targetIndex}");
+                    // 有明确的目标模型，根据鼠标位置决定插入到前面还是后面
+                    var mousePos = e.GetPosition(targetListBoxItem);
+                    bool insertBefore = mousePos.X < targetListBoxItem.ActualWidth / 2;
                     
-                    // ⭐ 触发模型库更新事件，同步到设置窗口
-                    OnModelLibraryUpdated();
+                    targetIndex = _currentCategoryModels.IndexOf(targetModel);
+                    if (!insertBefore && targetIndex < _currentCategoryModels.Count - 1)
+                    {
+                        targetIndex++; // 插入到后面
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine($"🎯 拖到目标模型 {targetModel.DisplayName}，插入位置: {(insertBefore ? "前" : "后")}, 索引={targetIndex}");
+                }
+                else
+                {
+                    // ⭐ 优化2：没有明确目标模型，根据鼠标位置智能计算插入位置
+                    targetIndex = CalculateDropIndex(e);
+                    System.Diagnostics.Debug.WriteLine($"🎯 拖到空白区域，智能计算插入索引={targetIndex}");
+                }
+                
+                // 执行插入操作
+                if (targetIndex >= 0 && targetIndex < _currentCategoryModels.Count)
+                {
+                    int draggedIndex = _currentCategoryModels.IndexOf(draggedModel);
+                    
+                    // 如果拖动位置和目标位置不同，才执行移动
+                    if (draggedIndex != targetIndex)
+                    {
+                        _currentCategoryModels.RemoveAt(draggedIndex);
+                        
+                        // 如果目标位置在拖动位置之后，需要调整索引
+                        if (targetIndex > draggedIndex)
+                        {
+                            targetIndex--;
+                        }
+                        
+                        _currentCategoryModels.Insert(targetIndex, draggedModel);
+
+                        // ⭐ 更新所有模型的SortOrder（同一分类内）
+                        UpdateModelSortOrder();
+
+                        ModelsListBox.SelectedItem = draggedModel;
+
+                        System.Diagnostics.Debug.WriteLine($"✅ 模型拖动排序：{draggedModel.DisplayName} 从位置 {draggedIndex} 移至 {targetIndex}");
+                        
+                        // ⭐ 触发模型库更新事件，同步到设置窗口
+                        OnModelLibraryUpdated();
+                    }
                 }
             }
 
             _draggedItem = null;
+        }
+        
+        /// <summary>
+        /// ⭐ 根据鼠标位置智能计算插入索引（用于拖到空白区域）
+        /// </summary>
+        private int CalculateDropIndex(DragEventArgs e)
+        {
+            if (_currentCategoryModels.Count == 0)
+                return 0;
+            
+            // 获取鼠标在ListBox中的位置
+            var mousePos = e.GetPosition(ModelsListBox);
+            
+            // 遍历所有模型项，找到最接近的插入位置
+            int closestIndex = -1;
+            double minDistance = double.MaxValue;
+            
+            for (int i = 0; i < _currentCategoryModels.Count; i++)
+            {
+                var model = _currentCategoryModels[i];
+                var container = ModelsListBox.ItemContainerGenerator.ContainerFromItem(model) as ListBoxItem;
+                
+                if (container != null)
+                {
+                    var itemPos = container.TransformToAncestor(ModelsListBox).Transform(new Point(0, 0));
+                    var itemCenter = new Point(
+                        itemPos.X + container.ActualWidth / 2,
+                        itemPos.Y + container.ActualHeight / 2
+                    );
+                    
+                    // 计算鼠标到项中心的距离
+                    double distance = Math.Sqrt(
+                        Math.Pow(mousePos.X - itemCenter.X, 2) +
+                        Math.Pow(mousePos.Y - itemCenter.Y, 2)
+                    );
+                    
+                    if (distance < minDistance)
+                    {
+                        minDistance = distance;
+                        closestIndex = i;
+                        
+                        // 如果鼠标在项的右侧，插入到后面
+                        if (mousePos.X > itemCenter.X)
+                        {
+                            closestIndex = Math.Min(i + 1, _currentCategoryModels.Count - 1);
+                        }
+                    }
+                }
+            }
+            
+            // 如果没有找到合适的位置，插入到末尾
+            return closestIndex >= 0 ? closestIndex : _currentCategoryModels.Count - 1;
         }
         
         /// <summary>
