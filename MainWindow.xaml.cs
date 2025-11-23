@@ -511,10 +511,16 @@ namespace AiCallPlatform
             Helpers.ThemeManager.ApplyTheme(this, mode);
             UpdateThemeButton(mode);
             
-            // ⭐ 保存主题设置到配置文件
+            // ⭐ 保存主题设置到配置文件（同时更新 TraySettings 和 ThemeSettings）
             if (_viewModel?.AppData?.TraySettings != null)
             {
                 _viewModel.AppData.TraySettings.ThemeMode = (int)mode;
+                
+                // ⭐ 同时更新 ThemeSettings 中的主题模式，保证与设置窗口同步
+                if (_viewModel.AppData.ThemeSettings != null)
+                {
+                    _viewModel.AppData.ThemeSettings.ThemeMode = (int)mode;
+                }
                 
                 // 异步保存，不阻塞UI
                 _ = System.Threading.Tasks.Task.Run(() =>

@@ -6391,13 +6391,22 @@ namespace AiCallPlatform.Views
 
                 var settings = _appData.ThemeSettings;
                 
+                // ⭐ 主题模式优先从 TraySettings 读取（这是主窗口实际使用的数据源）
+                int themeMode = settings.ThemeMode;
+                if (_appData?.TraySettings != null)
+                {
+                    themeMode = _appData.TraySettings.ThemeMode;
+                    // 同时同步到 ThemeSettings，保持数据一致性
+                    settings.ThemeMode = themeMode;
+                }
+                
                 System.Diagnostics.Debug.WriteLine("========== 开始加载主题设置 ==========");
-                System.Diagnostics.Debug.WriteLine($"📝 [LoadThemeSettings] 主题模式: {settings.ThemeMode}");
+                System.Diagnostics.Debug.WriteLine($"📝 [LoadThemeSettings] 主题模式: {themeMode}");
                 System.Diagnostics.Debug.WriteLine($"📝 [LoadThemeSettings] 字体系列: {settings.FontFamily}");
                 System.Diagnostics.Debug.WriteLine($"📝 [LoadThemeSettings] 字体大小: {settings.FontSize}");
 
                 // 主题模式
-                switch (settings.ThemeMode)
+                switch (themeMode)
                 {
                     case 0: RbLightMode.IsChecked = true; break;
                     case 1: RbDarkMode.IsChecked = true; break;
@@ -6847,10 +6856,19 @@ namespace AiCallPlatform.Views
 
                 var settings = _appData.ThemeSettings;
 
-                // 保存主题模式
-                if (RbLightMode.IsChecked == true) settings.ThemeMode = 0;
-                else if (RbDarkMode.IsChecked == true) settings.ThemeMode = 1;
-                else if (RbAutoMode.IsChecked == true) settings.ThemeMode = 2;
+                // 保存主题模式（同时更新 TraySettings 和 ThemeSettings）
+                int themeMode = 2; // 默认跟随系统
+                if (RbLightMode.IsChecked == true) themeMode = 0;
+                else if (RbDarkMode.IsChecked == true) themeMode = 1;
+                else if (RbAutoMode.IsChecked == true) themeMode = 2;
+                
+                settings.ThemeMode = themeMode;
+                
+                // ⭐ 同时更新 TraySettings 中的主题模式，保证与主窗口同步
+                if (_appData?.TraySettings != null)
+                {
+                    _appData.TraySettings.ThemeMode = themeMode;
+                }
 
                 // 保存字体设置
                 var selectedFontItem = CmbFontFamily.SelectedItem as ComboBoxItem;
