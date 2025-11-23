@@ -417,6 +417,9 @@ namespace AiCallPlatform.ViewModels
         /// </summary>
         private void LoadConversations()
         {
+            // ⭐ 保存当前对话的ID，避免重新加载后丢失
+            var currentConvId = CurrentConversation?.Id;
+            
             Conversations.Clear();
             if (SelectedGroup != null)
             {
@@ -429,10 +432,20 @@ namespace AiCallPlatform.ViewModels
                     Conversations.Add(conv);
                 }
                 
-                // 🔥 修复：加载对话后，如果当前对话不在列表中，清空当前对话
-                if (CurrentConversation != null && !Conversations.Contains(CurrentConversation))
+                // ⭐ 修复：根据ID恢复当前对话，而不是用对象引用比较
+                if (currentConvId != null)
                 {
-                    CurrentConversation = null;
+                    var restoredConv = Conversations.FirstOrDefault(c => c.Id == currentConvId);
+                    if (restoredConv != null)
+                    {
+                        // 恢复当前对话（不触发属性变更事件，避免界面闪烁）
+                        _currentConversation = restoredConv;
+                    }
+                    else
+                    {
+                        // 当前对话不在新列表中，才清空
+                        CurrentConversation = null;
+                    }
                 }
             }
             else
@@ -1075,18 +1088,23 @@ namespace AiCallPlatform.ViewModels
             var settingsWindow = new SettingsWindow(_appData);
             // 设置 Owner 以便居中显示在主窗口上
             settingsWindow.Owner = Application.Current.MainWindow;
-            if (settingsWindow.ShowDialog() == true)
+            
+            var result = settingsWindow.ShowDialog();
+            
+            // ⭐ 无论如何都保存数据和刷新API配置
+            SaveData();
+            RefreshApiConfigs();
+            // 重新加载当前API配置
+            CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
+                ?? _appData.ApiConfigs.FirstOrDefault();
+            
+            // ⭐ 只有在 DialogResult == true 时才刷新对话列表（表示进行了导入等需要刷新的操作）
+            if (result == true)
             {
-                SaveData();
-                RefreshApiConfigs();
-                // 重新加载当前API配置
-                CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
-                    ?? _appData.ApiConfigs.FirstOrDefault();
-                
-                // ⭐ 刷新对话列表（导入聊天记录后需要刷新界面）
+                // 刷新对话列表（导入聊天记录后需要刷新界面）
                 LoadConversations();
                 
-                // ⭐ 重新计算当前分组总费用
+                // 重新计算当前分组总费用
                 CalculateCurrentGroupTotalCost();
             }
         }

@@ -2545,13 +2545,14 @@ namespace AiCallPlatform.Views
 
         private void CloseWindow_Click(object sender, RoutedEventArgs e)
         {
-            DialogResult = true;
+            // ⭐ 修复：普通关闭不设置DialogResult，避免触发不必要的对话列表刷新
+            // DialogResult不设置（null）表示普通关闭，不需要刷新对话列表
             Close();
         }
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
-            DialogResult = true;
+            // ⭐ 修复：普通关闭不设置DialogResult，避免触发不必要的对话列表刷新
             Close();
         }
 
