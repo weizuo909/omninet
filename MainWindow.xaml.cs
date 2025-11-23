@@ -5146,6 +5146,33 @@ namespace AiCallPlatform
                             {
                                 _viewModel.InputText = text.ToString();
                                 
+                                // ⭐ 处理引用信息
+                                Models.QuoteInfo quoteInfo = null;
+                                if (message.TryGetValue("quote", out var quote) && quote is System.Text.Json.JsonElement quoteJson)
+                                {
+                                    if (quoteJson.ValueKind == System.Text.Json.JsonValueKind.Object)
+                                    {
+                                        var quoteText = quoteJson.TryGetProperty("text", out var textProp) ? textProp.GetString() : "";
+                                        
+                                        // ⚠️ 验证引用文本不为空
+                                        if (!string.IsNullOrWhiteSpace(quoteText))
+                                        {
+                                            quoteInfo = new Models.QuoteInfo
+                                            {
+                                                Text = quoteText,
+                                                FullText = quoteJson.TryGetProperty("fullText", out var fullTextProp) ? fullTextProp.GetString() : quoteText,
+                                                IsPartial = quoteJson.TryGetProperty("isPartial", out var isPartialProp) ? isPartialProp.GetBoolean() : false
+                                            };
+                                            
+                                            System.Diagnostics.Debug.WriteLine($"📝 接收到引用: {(quoteInfo.IsPartial ? "部分引用" : "完整引用")}, 长度: {quoteInfo.Text.Length}");
+                                        }
+                                        else
+                                        {
+                                            System.Diagnostics.Debug.WriteLine($"⚠️ 引用文本为空，忽略引用");
+                                        }
+                                    }
+                                }
+                                
                                 // 处理图片
                                 if (message.TryGetValue("images", out var images) && images is System.Text.Json.JsonElement imagesJson)
                                 {
@@ -5165,6 +5192,16 @@ namespace AiCallPlatform
                                             }
                                         }
                                     }
+                                }
+                                
+                                // ⭐ 将引用信息传递给ViewModel（需要扩展SendMessage方法）
+                                if (quoteInfo != null && !string.IsNullOrWhiteSpace(quoteInfo.Text))
+                                {
+                                    _viewModel.CurrentQuote = quoteInfo;
+                                }
+                                else
+                                {
+                                    _viewModel.CurrentQuote = null;
                                 }
                                 
                                 _viewModel.SendMessageCommand.Execute(null);
@@ -5508,8 +5545,21 @@ namespace AiCallPlatform
                                 System.Diagnostics.Debug.WriteLine($"📦 附件JSON长度: {attachmentsJson.Length}");
                             }
                             
+                            // ⭐ 序列化引用信息
+                            string quoteJson = "null";
+                            if (msg.Quote != null)
+                            {
+                                quoteJson = System.Text.Json.JsonSerializer.Serialize(new
+                                {
+                                    Text = msg.Quote.Text,
+                                    FullText = msg.Quote.FullText,
+                                    IsPartial = msg.Quote.IsPartial
+                                });
+                                System.Diagnostics.Debug.WriteLine($"📑 消息包含引用: {(msg.Quote.IsPartial ? "部分" : "完整")}");
+                            }
+                            
                             var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
-                            var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson})";
+                            var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson})";
                             var scriptLength = script.Length;
                             
                             System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {scriptLength} ({scriptLength / 1024:F1} KB)");
@@ -5532,7 +5582,13 @@ namespace AiCallPlatform
                                             FilePath = att.FilePath,
                                             Type = (int)att.Type,
                                             DataUrl = GetImageDataUrl(att)
-                                        }).ToList()
+                                        }).ToList(),
+                                        quote = msg.Quote != null ? new
+                                        {
+                                            Text = msg.Quote.Text,
+                                            FullText = msg.Quote.FullText,
+                                            IsPartial = msg.Quote.IsPartial
+                                        } : null
                                     };
                                     
                                     var json = System.Text.Json.JsonSerializer.Serialize(messageData);
@@ -5716,7 +5772,20 @@ namespace AiCallPlatform
                         System.Diagnostics.Debug.WriteLine($"📦 附件JSON内容: {attachmentsJson}");
                     }
                     
-                    var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson})";
+                    // ⭐ 序列化引用信息
+                    string quoteJson = "null";
+                    if (msg.Quote != null)
+                    {
+                        quoteJson = System.Text.Json.JsonSerializer.Serialize(new
+                        {
+                            Text = msg.Quote.Text,
+                            FullText = msg.Quote.FullText,
+                            IsPartial = msg.Quote.IsPartial
+                        });
+                        System.Diagnostics.Debug.WriteLine($"📑 历史消息包含引用: {(msg.Quote.IsPartial ? "部分" : "完整")}");
+                    }
+                    
+                    var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson})";
                     System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}");
                     
                     try

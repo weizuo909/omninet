@@ -285,6 +285,9 @@ namespace AiCallPlatform.ViewModels
             set => SetProperty(ref _quotedMessage, value);
         }
 
+        // ⭐ 当前引用信息（来自WebView2的引用）
+        public Models.QuoteInfo CurrentQuote { get; set; }
+
         #endregion
 
         #region 命令
@@ -514,7 +517,30 @@ namespace AiCallPlatform.ViewModels
 
             // ⭐ 如果有引用消息，添加引用前缀
             string messageContent = string.IsNullOrEmpty(InputText) ? "" : InputText.Trim();
-            if (QuotedMessage != null)
+            Models.QuoteInfo quoteToSave = null;
+            
+            // 优先处理来自WebView2的引用
+            if (CurrentQuote != null && !string.IsNullOrWhiteSpace(CurrentQuote.Text))
+            {
+                quoteToSave = CurrentQuote;
+                
+                // 格式化引用内容发送给AI
+                var quotePrefix = CurrentQuote.IsPartial ? "【部分引用】" : "【完整引用】";
+                var formattedQuote = $"{quotePrefix}\n> {CurrentQuote.Text.Replace("\n", "\n> ")}";
+                
+                messageContent = string.IsNullOrWhiteSpace(messageContent) 
+                    ? formattedQuote 
+                    : $"{formattedQuote}\n\n{messageContent}";
+                
+                System.Diagnostics.Debug.WriteLine($"📝 处理引用: {quotePrefix}, 长度: {CurrentQuote.Text.Length}");
+            }
+            else if (CurrentQuote != null && string.IsNullOrWhiteSpace(CurrentQuote.Text))
+            {
+                // ⚠️ 引用文本为空，记录警告并忽略引用
+                System.Diagnostics.Debug.WriteLine($"⚠️ 引用文本为空，忽略引用");
+                CurrentQuote = null;
+            }
+            else if (QuotedMessage != null)
             {
                 var roleText = QuotedMessage.Role == MessageRole.User ? "用户" : "AI助手";
                 
@@ -543,12 +569,22 @@ namespace AiCallPlatform.ViewModels
                     ? "[图片]" 
                     : $"[{_pendingAttachments.Count}张图片]";
             }
+            
+            // ⚠️ 最终验证：确保消息内容不为空
+            if (string.IsNullOrWhiteSpace(messageContent))
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 消息内容为空，无法发送");
+                MessageBox.Show("消息内容不能为空，请输入文字或添加图片。", "提示", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
             var userMessage = new Message
             {
                 Role = MessageRole.User,
                 Content = messageContent,
-                Attachments = new List<MessageAttachment>(_pendingAttachments) // 添加附件
+                Attachments = new List<MessageAttachment>(_pendingAttachments), // 添加附件
+                Quote = quoteToSave // ⭐ 保存引用信息
             };
 
             CurrentConversation.Messages.Add(userMessage);
@@ -559,6 +595,7 @@ namespace AiCallPlatform.ViewModels
             _pendingAttachments.Clear(); // 清空临时附件
             PreviewImages.Clear(); // 清空预览图
             QuotedMessage = null; // ⭐ 清空引用消息
+            CurrentQuote = null; // ⭐ 清空当前引用
             
             // ⭐ 创建新的取消令牌
             _cancellationTokenSource?.Dispose();
@@ -1448,6 +1485,14 @@ namespace AiCallPlatform.ViewModels
             for (int i = 0; i < recentMessages.Count; i++)
             {
                 var msg = recentMessages[i];
+                
+                // ⚠️ 跳过空消息内容（Claude API 要求所有消息必须有非空内容）
+                if (string.IsNullOrWhiteSpace(msg.Content))
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 跳过空消息: Role={msg.Role}, Index={i}");
+                    continue;
+                }
+                
                 var messageCopy = new Message
                 {
                     Role = msg.Role,

@@ -38,6 +38,27 @@ namespace AiCallPlatform.Models
     }
 
     /// <summary>
+    /// 引用信息
+    /// </summary>
+    public class QuoteInfo
+    {
+        /// <summary>
+        /// 引用的文本内容
+        /// </summary>
+        public string Text { get; set; }
+        
+        /// <summary>
+        /// 完整的原文本
+        /// </summary>
+        public string FullText { get; set; }
+        
+        /// <summary>
+        /// 是否为部分引用
+        /// </summary>
+        public bool IsPartial { get; set; }
+    }
+
+    /// <summary>
     /// 对话消息
     /// </summary>
     public class Message : ViewModelBase
@@ -68,12 +89,18 @@ namespace AiCallPlatform.Models
         /// </summary>
         public int? ActualTokenCount { get; set; }
 
+        /// <summary>
+        /// ⭐ 引用信息（引用了之前的哪条消息）
+        /// </summary>
+        public QuoteInfo Quote { get; set; }
+
         public Message()
         {
             Id = Guid.NewGuid().ToString();
             Timestamp = DateTime.Now;
             Attachments = new List<MessageAttachment>();
             ActualTokenCount = null;
+            Quote = null;
         }
     }
 }

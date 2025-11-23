@@ -1045,6 +1045,43 @@
             overflow: visible;
         }
         
+        /* ⭐ 引用标注样式 */
+        .msg-quote-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            margin: -6px -8px 10px -8px; /* 向上扩展到气泡边缘 */
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 8px 8px 0 0;
+            font-size: 11px;
+            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+        }
+        
+        .dark .msg-quote-badge {
+            background: rgba(102, 126, 234, 0.15);
+            border-bottom-color: rgba(102, 126, 234, 0.3);
+        }
+        
+        .msg-quote-badge .quote-icon {
+            font-size: 14px;
+            line-height: 1;
+        }
+        
+        .msg-quote-badge .quote-type {
+            color: var(--btn-primary-bg);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        
+        .msg-quote-badge .quote-text {
+            color: var(--text-secondary);
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
         /* 确保最后一条消息有额外的间距 */
         .msg:last-child {
             margin-bottom: 80px;
@@ -1851,14 +1888,28 @@
          * @param {string} role - 'user' | 'assistant' | 'system'
          * @param {string} markdownText - Markdown 格式的消息内容
          * @param {Array} attachments - 附件数组（可选）
+         * @param {Object} quote - 引用信息（可选）
          */
-        appendMessage(role, markdownText, attachments = null) {
+        appendMessage(role, markdownText, attachments = null, quote = null) {
             const msgDiv = document.createElement('div');
             msgDiv.className = `msg ${role}`;
             
             // 创建消息内容容器
             const contentDiv = document.createElement('div');
             contentDiv.className = 'msg-content';
+            
+            // ⭐ 如果有引用信息，在消息顶部显示引用标注
+            if (quote && quote.Text) {
+                const quoteBadge = document.createElement('div');
+                quoteBadge.className = 'msg-quote-badge';
+                quoteBadge.innerHTML = `
+                    <span class="quote-icon">📑</span>
+                    <span class="quote-type">${quote.IsPartial ? '部分引用' : '完整引用'}</span>
+                    <span class="quote-text">${escapeHtml(truncateText(quote.Text, 80))}</span>
+                `;
+                contentDiv.appendChild(quoteBadge);
+                console.log('✅ 已添加引用标注:', quote);
+            }
             
             // ⭐ 调试：输出附件信息
             if (attachments) {
@@ -2921,6 +2972,17 @@
          * @param {number} maxLength - 最大长度
          * @returns {string} 截断后的文本
          */
+        /**
+         * HTML转义函数（防止XSS攻击）
+         * @param {string} text - 要转义的文本
+         * @returns {string} 转义后的文本
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
         function truncateText(text, maxLength = 100) {
             if (text.length <= maxLength) {
                 return text;
@@ -2941,19 +3003,30 @@
          * @param {string} fullText - 完整的消息文本
          */
         function setQuote(text, fullText) {
+            // ⚠️ 验证引用文本不为空
+            if (!text || text.trim().length === 0) {
+                console.warn('⚠️ 引用文本为空，忽略引用');
+                return;
+            }
+            
             currentQuote = {
-                text: text,
-                fullText: fullText,
+                text: text.trim(),
+                fullText: fullText || text,
                 isPartial: text !== fullText
             };
             
             // 更新UI
             quoteTypeEl.textContent = currentQuote.isPartial ? '📝 部分引用' : '📄 完整引用';
-            quoteTextEl.textContent = truncateText(text, 100);
+            quoteTextEl.textContent = truncateText(currentQuote.text, 100);
             quotePreviewEl.classList.remove('hidden');
             
             // 聚焦输入框
             inputEl.focus();
+            
+            console.log('✅ 已设置引用:', {
+                text: currentQuote.text.substring(0, 50) + '...',
+                isPartial: currentQuote.isPartial
+            });
         }
         
         /**
@@ -3152,8 +3225,17 @@
                 return;
             }
             
-            if (!text && pendingImages.length === 0) {
+            // ⚠️ 验证是否有内容可以发送（文本、图片或引用）
+            const hasValidQuote = currentQuote && currentQuote.text && currentQuote.text.trim().length > 0;
+            if (!text && pendingImages.length === 0 && !hasValidQuote) {
+                console.warn('⚠️ 没有可发送的内容');
                 return;
+            }
+            
+            // ⚠️ 如果引用文本为空，清除引用
+            if (currentQuote && (!currentQuote.text || currentQuote.text.trim().length === 0)) {
+                console.warn('⚠️ 引用文本为空，清除引用');
+                clearQuote();
             }
             
             // 设置发送按钮为加载状态
@@ -3168,7 +3250,7 @@
                     type: 'sendMessage',
                     text: text,
                     images: pendingImages,
-                    quote: currentQuote // ⭐ 包含引用信息
+                    quote: currentQuote // ⭐ 包含引用信息（已验证不为空）
                 });
                 
                 // 清空输入和预览
