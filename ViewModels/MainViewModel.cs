@@ -586,12 +586,28 @@ namespace AiCallPlatform.ViewModels
                 Attachments = new List<MessageAttachment>(_pendingAttachments), // 添加附件
                 Quote = quoteToSave // ⭐ 保存引用信息
             };
+            
+            // ⚠️ 调试：记录用户消息的附件信息
+            System.Diagnostics.Debug.WriteLine($"📨 创建用户消息：");
+            System.Diagnostics.Debug.WriteLine($"   内容: {(messageContent.Length > 50 ? messageContent.Substring(0, 50) + "..." : messageContent)}");
+            System.Diagnostics.Debug.WriteLine($"   附件数量: {userMessage.Attachments?.Count ?? 0}");
+            if (userMessage.Attachments != null && userMessage.Attachments.Count > 0)
+            {
+                foreach (var att in userMessage.Attachments)
+                {
+                    System.Diagnostics.Debug.WriteLine($"   - {att.FileName}: {att.FilePath}");
+                    System.Diagnostics.Debug.WriteLine($"     文件存在: {File.Exists(att.FilePath)}");
+                }
+            }
 
             CurrentConversation.Messages.Add(userMessage);
             Messages.Add(userMessage);
             
             var userInput = InputText;
             InputText = string.Empty;
+            
+            System.Diagnostics.Debug.WriteLine($"🧹 清空待发送附件：{_pendingAttachments.Count} 个");
+            
             _pendingAttachments.Clear(); // 清空临时附件
             PreviewImages.Clear(); // 清空预览图
             QuotedMessage = null; // ⭐ 清空引用消息
@@ -1050,11 +1066,22 @@ namespace AiCallPlatform.ViewModels
         /// </summary>
         public void AddAttachment(string filePath)
         {
-            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+            if (string.IsNullOrEmpty(filePath))
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ AddAttachment失败：文件路径为空");
                 return;
+            }
+            
+            if (!File.Exists(filePath))
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ AddAttachment失败：文件不存在 - {filePath}");
+                return;
+            }
 
             try
             {
+                System.Diagnostics.Debug.WriteLine($"📎 AddAttachment开始：{filePath}");
+                
                 // 检查是否是临时文件，如果是则直接使用，否则复制到应用目录
                 var destPath = filePath;
                 var fileName = Path.GetFileName(filePath);
@@ -1065,6 +1092,7 @@ namespace AiCallPlatform.ViewModels
                 {
                     destPath = Path.Combine(attachmentFolder, $"{Guid.NewGuid()}_{fileName}");
                     File.Copy(filePath, destPath);
+                    System.Diagnostics.Debug.WriteLine($"   📋 文件已复制到：{destPath}");
                 }
 
                 // 添加到临时附件列表
@@ -1076,6 +1104,9 @@ namespace AiCallPlatform.ViewModels
                     FileSize = new FileInfo(destPath).Length
                 };
                 _pendingAttachments.Add(attachment);
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 附件已添加：{fileName}, 大小: {attachment.FileSize} bytes");
+                System.Diagnostics.Debug.WriteLine($"   📊 当前待发送附件数: {_pendingAttachments.Count}");
 
                 // 添加到预览列表
                 PreviewImages.Add(destPath);
@@ -1505,14 +1536,26 @@ namespace AiCallPlatform.ViewModels
                 if (msg.Role == MessageRole.User && i == recentMessages.Count - 1 && msg.Attachments != null)
                 {
                     messageCopy.Attachments = msg.Attachments;
+                    System.Diagnostics.Debug.WriteLine($"   ✅ 保留最新用户消息的附件: {msg.Attachments.Count} 个");
                 }
                 else
                 {
                     messageCopy.Attachments = new List<MessageAttachment>(); // 空附件列表
+                    if (msg.Attachments != null && msg.Attachments.Count > 0)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"   ⚠️ 移除历史消息的附件: {msg.Attachments.Count} 个 (Role={msg.Role}, Index={i})");
+                    }
                 }
 
                 messagesToSend.Add(messageCopy);
             }
+            
+            // ⚠️ 调试：统计最终发送的消息
+            System.Diagnostics.Debug.WriteLine($"📤 PrepareMessagesForApi完成：");
+            System.Diagnostics.Debug.WriteLine($"   输入消息数: {allMessages.Count}");
+            System.Diagnostics.Debug.WriteLine($"   输出消息数: {messagesToSend.Count}");
+            var messagesWithAttachments = messagesToSend.Count(m => m.Attachments != null && m.Attachments.Count > 0);
+            System.Diagnostics.Debug.WriteLine($"   包含附件的消息数: {messagesWithAttachments}");
 
             return messagesToSend;
         }

@@ -11,6 +11,8 @@ using AiCallPlatform.ViewModels;
 using AiCallPlatform.Models;
 using AiCallPlatform.Views;
 using AiCallPlatform.Helpers;
+using DrawingImage = System.Drawing.Image;
+using DrawingImaging = System.Drawing.Imaging;
 
 namespace AiCallPlatform
 {
@@ -5923,8 +5925,16 @@ namespace AiCallPlatform
         {
             try
             {
+                // ⚠️ 调试：检查base64字符串
+                if (string.IsNullOrEmpty(base64))
+                {
+                    System.Diagnostics.Debug.WriteLine($"❌ 保存图片失败：base64字符串为空");
+                    return null;
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"📸 正在保存图片，base64长度: {base64.Length}");
+                
                 var bytes = Convert.FromBase64String(base64);
-                var fileName = $"{Guid.NewGuid()}.png";
                 var attachmentFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Attachments");
                 
                 if (!System.IO.Directory.Exists(attachmentFolder))
@@ -5932,16 +5942,125 @@ namespace AiCallPlatform
                     System.IO.Directory.CreateDirectory(attachmentFolder);
                 }
                 
+                // ⚠️ 检查图片大小，如果超过5MB则压缩
+                const long MAX_SIZE = 5 * 1024 * 1024; // 5MB
+                System.Diagnostics.Debug.WriteLine($"   原始大小: {bytes.Length / 1024.0:F2} KB ({bytes.Length / 1024.0 / 1024.0:F2} MB)");
+                
+                if (bytes.Length > MAX_SIZE)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 图片过大，正在压缩...");
+                    bytes = CompressImage(bytes, MAX_SIZE);
+                    System.Diagnostics.Debug.WriteLine($"   压缩后大小: {bytes.Length / 1024.0:F2} KB ({bytes.Length / 1024.0 / 1024.0:F2} MB)");
+                }
+                
+                var fileName = $"{Guid.NewGuid()}.jpg"; // 使用jpg格式以获得更好的压缩
                 var filePath = System.IO.Path.Combine(attachmentFolder, fileName);
                 System.IO.File.WriteAllBytes(filePath, bytes);
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 图片已保存: {filePath}, 最终大小: {bytes.Length} bytes");
                 
                 return filePath;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"⚠️ 保存图片失败：{ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"❌ 保存图片失败：{ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"   堆栈跟踪: {ex.StackTrace}");
                 return null;
             }
+        }
+        
+        /// <summary>
+        /// 压缩图片到指定大小以下
+        /// </summary>
+        private byte[] CompressImage(byte[] imageBytes, long maxSizeBytes)
+        {
+            try
+            {
+                using (var ms = new System.IO.MemoryStream(imageBytes))
+                using (var image = DrawingImage.FromStream(ms))
+                {
+                    // 计算缩放比例
+                    int maxDimension = 2048; // 最大边长
+                    int width = image.Width;
+                    int height = image.Height;
+                    
+                    if (width > maxDimension || height > maxDimension)
+                    {
+                        double scale = Math.Min((double)maxDimension / width, (double)maxDimension / height);
+                        width = (int)(width * scale);
+                        height = (int)(height * scale);
+                        System.Diagnostics.Debug.WriteLine($"   缩放尺寸: {image.Width}x{image.Height} → {width}x{height}");
+                    }
+                    
+                    // 尝试不同的质量级别
+                    for (int quality = 85; quality >= 30; quality -= 10)
+                    {
+                        var compressed = CompressImageWithQuality(image, width, height, quality);
+                        System.Diagnostics.Debug.WriteLine($"   尝试质量 {quality}%: {compressed.Length / 1024.0:F2} KB");
+                        
+                        if (compressed.Length <= maxSizeBytes || quality <= 30)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"   ✅ 使用质量 {quality}%");
+                            return compressed;
+                        }
+                    }
+                    
+                    // 如果还是太大，进一步缩小尺寸
+                    width = width * 2 / 3;
+                    height = height * 2 / 3;
+                    System.Diagnostics.Debug.WriteLine($"   进一步缩小到: {width}x{height}");
+                    return CompressImageWithQuality(image, width, height, 70);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 压缩图片失败: {ex.Message}");
+                return imageBytes; // 返回原始数据
+            }
+        }
+        
+        /// <summary>
+        /// 使用指定质量压缩图片
+        /// </summary>
+        private byte[] CompressImageWithQuality(DrawingImage originalImage, int width, int height, int quality)
+        {
+            using (var bitmap = new System.Drawing.Bitmap(width, height))
+            {
+                using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+                    graphics.DrawImage(originalImage, 0, 0, width, height);
+                }
+                
+                var jpegEncoder = GetJpegEncoder();
+                var encoderParams = new System.Drawing.Imaging.EncoderParameters(1);
+                encoderParams.Param[0] = new System.Drawing.Imaging.EncoderParameter(
+                    System.Drawing.Imaging.Encoder.Quality, (long)quality);
+                
+                using (var ms = new System.IO.MemoryStream())
+                {
+                    bitmap.Save(ms, jpegEncoder, encoderParams);
+                    return ms.ToArray();
+                }
+            }
+        }
+        
+        /// <summary>
+        /// 获取JPEG编码器
+        /// </summary>
+        private System.Drawing.Imaging.ImageCodecInfo GetJpegEncoder()
+        {
+            var codecs = System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders();
+            foreach (var codec in codecs)
+            {
+                if (codec.FormatID == System.Drawing.Imaging.ImageFormat.Jpeg.Guid)
+                {
+                    return codec;
+                }
+            }
+            return null;
         }
 
         /// <summary>

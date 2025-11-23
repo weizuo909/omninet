@@ -415,8 +415,9 @@ namespace AiCallPlatform.Views
 
             try
             {
-                // 找到当前模型在列表中的索引
-                int targetModelIndex = ModelsListBox.Items.IndexOf(ModelsListBox.ItemContainerGenerator.ItemFromContainer(targetItem));
+                // ⚠️ 修复：使用DataContext获取数据项，然后查找索引
+                var targetData = targetItem.DataContext;
+                int targetModelIndex = ModelsListBox.Items.IndexOf(targetData);
                 if (targetModelIndex == -1)
                     return;
 
@@ -556,12 +557,19 @@ namespace AiCallPlatform.Views
                     var listBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
                     if (listBoxItem != null)
                     {
-                        _draggedItem = CategoryListBox.ItemContainerGenerator.ItemFromContainer(listBoxItem);
+                        // ⚠️ 修复：使用DataContext而不是ItemFromContainer
+                        _draggedItem = listBoxItem.DataContext as CategoryItem;
                         if (_draggedItem != null && _draggedItem is CategoryItem)
                         {
                             _isDragging = true;
+                            
+                            System.Diagnostics.Debug.WriteLine($"🎯 开始拖动分类: {(_draggedItem as CategoryItem)?.Category}");
+                            
                             DragDrop.DoDragDrop(listBoxItem, _draggedItem, DragDropEffects.Move);
                             _isDragging = false;
+                            
+                            // ⚠️ 清空_draggedItem，为下次拖动做准备
+                            _draggedItem = null;
                         }
                     }
                 }
@@ -594,8 +602,8 @@ namespace AiCallPlatform.Views
                 {
                     HighlightItem(targetItem);
                     
-                    // 显示提示信息
-                    var targetCategory = CategoryListBox.ItemContainerGenerator.ItemFromContainer(targetItem) as CategoryItem;
+                    // ⚠️ 修复：使用DataContext而不是ItemFromContainer
+                    var targetCategory = targetItem.DataContext as CategoryItem;
                     if (targetCategory != null && targetCategory.Category != draggedModel.Category)
                     {
                         System.Diagnostics.Debug.WriteLine($"💡 将移动到分类: {targetCategory.Category}");
@@ -690,7 +698,8 @@ namespace AiCallPlatform.Views
                     var listBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
                     if (listBoxItem != null)
                     {
-                        _draggedItem = ModelsListBox.ItemContainerGenerator.ItemFromContainer(listBoxItem);
+                        // ⚠️ 修复：使用DataContext而不是ItemFromContainer，避免容器重新生成导致的问题
+                        _draggedItem = listBoxItem.DataContext as ModelInfo;
                         if (_draggedItem != null && _draggedItem is ModelInfo)
                         {
                             // ⭐ 保存被拖动项的引用和原始透明度
@@ -701,8 +710,13 @@ namespace AiCallPlatform.Views
                             listBoxItem.Opacity = 0.5;
                             
                             _isDragging = true;
+                            
+                            System.Diagnostics.Debug.WriteLine($"🎯 开始拖动模型: {(_draggedItem as ModelInfo)?.DisplayName}");
+                            
                             DragDrop.DoDragDrop(listBoxItem, _draggedItem, DragDropEffects.Move);
                             _isDragging = false;
+                            
+                            System.Diagnostics.Debug.WriteLine($"🎯 拖动操作完成，_draggedItem={_draggedItem?.GetType().Name}");
                             
                             // ⭐ 恢复透明度
                             if (_draggedListBoxItem != null)
@@ -710,6 +724,9 @@ namespace AiCallPlatform.Views
                                 _draggedListBoxItem.Opacity = _originalOpacity;
                                 _draggedListBoxItem = null;
                             }
+                            
+                            // ⚠️ 重要：清空_draggedItem，为下次拖动做准备
+                            _draggedItem = null;
                         }
                     }
                 }
@@ -871,15 +888,8 @@ namespace AiCallPlatform.Views
             var listBoxItem = FindAncestor<ListBoxItem>(element);
             if (listBoxItem == null) return null;
 
-            ListBox parentListBox = null;
-            if (typeof(T) == typeof(CategoryItem))
-                parentListBox = CategoryListBox;
-            else if (typeof(T) == typeof(ModelInfo))
-                parentListBox = ModelsListBox;
-
-            if (parentListBox == null) return null;
-
-            return parentListBox.ItemContainerGenerator.ItemFromContainer(listBoxItem) as T;
+            // ⚠️ 修复：使用DataContext而不是ItemFromContainer，避免容器重新生成导致的问题
+            return listBoxItem.DataContext as T;
         }
 
         private static T FindAncestor<T>(DependencyObject current) where T : DependencyObject

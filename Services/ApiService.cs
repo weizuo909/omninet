@@ -303,12 +303,18 @@ namespace AiCallPlatform.Services
         private string BuildRequestBody(ApiConfig config, List<Message> messages, bool includeStreamOptions = false, bool enableWebSearch = false)
         {
             var messagesArray = new List<object>();
+            
+            System.Diagnostics.Debug.WriteLine($"🔨 BuildRequestBody开始：");
+            System.Diagnostics.Debug.WriteLine($"   消息数量: {messages.Count}");
+            
             foreach (var msg in messages)
             {
                 var role = msg.Role.ToString().ToLower();
                 
                 // 检查是否有图片附件
                 bool hasImages = msg.Attachments != null && msg.Attachments.Any(a => a.Type == ContentType.Image);
+                
+                System.Diagnostics.Debug.WriteLine($"   消息 [{role}]: 附件数={msg.Attachments?.Count ?? 0}, 有图片={hasImages}");
 
                 if (hasImages)
                 {
@@ -320,10 +326,15 @@ namespace AiCallPlatform.Services
                     contentArray.Add(new { type = "text", text = textContent });
 
                     // 添加图片内容
+                    int imageCount = 0;
                     foreach (var attachment in msg.Attachments)
                     {
                         if (attachment.Type == ContentType.Image)
                         {
+                            System.Diagnostics.Debug.WriteLine($"     🖼️ 处理图片: {attachment.FileName}");
+                            System.Diagnostics.Debug.WriteLine($"       路径: {attachment.FilePath}");
+                            System.Diagnostics.Debug.WriteLine($"       文件存在: {File.Exists(attachment.FilePath)}");
+                            
                             var base64 = ConvertImageToBase64(attachment.FilePath);
                             if (!string.IsNullOrEmpty(base64))
                             {
@@ -332,10 +343,17 @@ namespace AiCallPlatform.Services
                                     type = "image_url",
                                     image_url = new { url = $"data:image/jpeg;base64,{base64}" }
                                 });
+                                imageCount++;
+                                System.Diagnostics.Debug.WriteLine($"       ✅ Base64长度: {base64.Length}");
+                            }
+                            else
+                            {
+                                System.Diagnostics.Debug.WriteLine($"       ❌ Base64转换失败");
                             }
                         }
                     }
                     
+                    System.Diagnostics.Debug.WriteLine($"     📦 添加到消息数组：文本 + {imageCount}张图片");
                     messagesArray.Add(new { role, content = contentArray });
                 }
                 else
@@ -457,11 +475,28 @@ namespace AiCallPlatform.Services
         {
             try
             {
+                if (string.IsNullOrEmpty(imagePath))
+                {
+                    System.Diagnostics.Debug.WriteLine($"         ❌ ConvertImageToBase64失败：路径为空");
+                    return "";
+                }
+                
+                if (!File.Exists(imagePath))
+                {
+                    System.Diagnostics.Debug.WriteLine($"         ❌ ConvertImageToBase64失败：文件不存在 - {imagePath}");
+                    return "";
+                }
+                
                 var bytes = File.ReadAllBytes(imagePath);
-                return Convert.ToBase64String(bytes);
+                var base64 = Convert.ToBase64String(bytes);
+                
+                System.Diagnostics.Debug.WriteLine($"         ✅ 图片转Base64成功：{bytes.Length} bytes → {base64.Length} 字符");
+                
+                return base64;
             }
-            catch
+            catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"         ❌ ConvertImageToBase64异常：{ex.Message}");
                 return "";
             }
         }
