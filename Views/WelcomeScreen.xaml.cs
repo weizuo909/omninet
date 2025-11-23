@@ -1302,7 +1302,7 @@ namespace AiCallPlatform.Views
             UpdateTextBlockColor("OMNINET", Colors.Black, 0.95);
             UpdateTextBlockColor("万智天网", Color.FromRgb(50, 100, 180), 0.8);
             UpdateTextBlockColor("只为你能走的更远", Color.FromRgb(33, 33, 33), 0.85);
-            UpdateTextBlockColor("v3.9.2", Color.FromRgb(90, 140, 200), 0.7);
+            UpdateTextBlockColor("v3.9.4", Color.FromRgb(90, 140, 200), 0.7);
             
             // Slogan 边框（明亮模式）
             var sloganBorder = FindSloganBorder();

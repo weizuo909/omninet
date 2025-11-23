@@ -1,8 +1,8 @@
-# OMNINET（万智天网） v3.9.2
+# OMNINET（万智天网） v3.9.4
 
 一个功能强大、界面美观的现代化 AI 对话平台，支持 50+ AI 模型，完整的主题系统和数据管理！
 
-![Version](https://img.shields.io/badge/version-3.9.2-blue)
+![Version](https://img.shields.io/badge/version-3.9.4-blue)
 ![.NET](https://img.shields.io/badge/.NET-4.7.2-purple)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -187,6 +187,6 @@ A: C:\Users\[用户名]\AppData\Roaming\OMNINET\
 
 ---
 
-**版本**: v3.9.2  
-**发布日期**: 2024-11-18  
-**代号**: 主题系统全面升级与数据管理完善
+**版本**: v3.9.4  
+**发布日期**: 2024-11-23  
+**代号**: 交互优化与多模态增强
