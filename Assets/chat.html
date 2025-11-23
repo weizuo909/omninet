@@ -237,6 +237,8 @@
         /* 工具栏 */
         #toolbar {
             display: flex;
+            flex-wrap: wrap; /* ⭐ 允许换行（小屏幕） */
+            align-items: center; /* ⭐ 垂直居中 */
             gap: 8px;
             padding: 8px 16px;
             border-bottom: 1px solid var(--toolbar-border);
@@ -244,6 +246,16 @@
             pointer-events: auto; /* ⭐ 确保可以接收鼠标事件 */
             position: relative;
             z-index: 1; /* ⭐ 确保工具栏在inputPanel内部的最上层 */
+            flex-shrink: 0; /* ⭐ 工具栏不压缩 */
+            min-height: 46px; /* ⭐ 确保工具栏最小高度 */
+        }
+        
+        /* ⭐ 工具栏左侧按钮组 */
+        .toolbar-left {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0; /* ⭐ 不压缩 */
+            flex-wrap: wrap; /* ⭐ 允许按钮换行 */
         }
         
         .tool-btn {
@@ -288,6 +300,7 @@
         }
         
         /* 图片预览区 - 现代化设计 */
+        /* ⭐ 图片预览区（移到面板上方） */
         #imagePreview {
             display: flex;
             flex-wrap: wrap;
@@ -296,7 +309,9 @@
             max-height: 140px;
             overflow-y: auto;
             background: transparent; /* ⭐⭐ 完全透明，和聊天区域一致 */
-            border-bottom: 1px solid var(--border-primary);
+            border-bottom: 1px solid var(--border-color);
+            order: -1; /* ⭐ 确保显示在最前面 */
+            flex-shrink: 0; /* ⭐ 图片预览区不压缩 */
         }
         
         #imagePreview:empty {
@@ -373,6 +388,107 @@
             border-color: rgba(255, 255, 255, 0.15);
         }
         
+        /* ⭐ 引用预览区样式（工具栏内） */
+        #quotePreview {
+            flex: 1; /* ⭐ 占据剩余空间 */
+            margin-left: 8px;
+            padding: 6px 12px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-left: 3px solid var(--border-hover);
+            border-radius: 6px;
+            animation: slideInRight 0.2s ease-out;
+            min-width: 250px; /* ⭐ 最小宽度 */
+            max-width: 100%; /* ⭐ 不超过父容器 */
+            overflow: hidden; /* ⭐ 防止内容溢出 */
+        }
+        
+        #quotePreview.hidden {
+            display: none;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .quote-content {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 30px; /* ⭐ 固定高度，与按钮对齐 */
+        }
+        
+        .quote-type {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            white-space: nowrap;
+            flex-shrink: 0; /* ⭐ 不压缩 */
+        }
+        
+        .quote-text {
+            flex: 1;
+            font-size: 13px;
+            color: var(--text-primary);
+            line-height: 1.5;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap; /* ⭐ 单行显示 */
+        }
+        
+        .quote-close {
+            background: transparent;
+            border: none;
+            color: var(--text-tertiary);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 4px 8px;
+            line-height: 1;
+            border-radius: 4px;
+            transition: all 0.2s;
+            flex-shrink: 0; /* ⭐ 不压缩 */
+        }
+        
+        .quote-close:hover {
+            background: var(--emoji-item-hover);
+            color: var(--text-primary);
+        }
+        
+        /* 暗色主题 */
+        body.dark #quotePreview {
+            background: rgba(50, 50, 50, 0.8);
+            border-color: rgba(255, 255, 255, 0.1);
+            border-left-color: var(--border-hover);
+        }
+        
+        /* ⭐ 右键菜单样式（动态创建，需要全局样式） */
+        #contextMenu {
+            animation: fadeIn 0.15s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+        
+        body.dark #contextMenu {
+            background: rgba(40, 40, 40, 0.95) !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+        
         /* 输入区域 */
         #inputArea {
             display: flex;
@@ -382,6 +498,7 @@
             padding: 12px 16px;
             background: transparent; /* ⭐⭐ 完全透明，和聊天区域一致 */
             flex: 1; /* ⭐ 占据剩余空间 */
+            min-height: 68px; /* ⭐ 确保输入框最小高度 */
             overflow: hidden; /* ⭐ 防止溢出 */
         }
         
@@ -1232,6 +1349,9 @@
         <!-- ⭐ 可拖动的分隔线（调整输入框大小） -->
         <div id="resizeHandle" title="拖动调整输入框高度"></div>
         
+        <!-- ⭐ 图片预览区（移到面板上方） -->
+        <div id="imagePreview"></div>
+        
         <!-- Emoji 选择面板（从上方弹出） -->
         <div id="emojiPanel" class="hidden">
             <div class="emoji-tabs">
@@ -1257,16 +1377,24 @@
         
         <!-- 工具栏 -->
         <div id="toolbar">
-            <button id="emojiBtn" class="tool-btn" title="表情">😊</button>
-            <button id="quickPhraseBtn" class="tool-btn" title="快捷短语">💬</button>
-            <button id="imageBtn" class="tool-btn" title="图片">📷</button>
-            <button id="clearBtn" class="tool-btn" title="清空">🗑️</button>
-            <button id="homeBtn" class="tool-btn" title="跳转到开始位置 (Home)">⏫</button>
-            <button id="endBtn" class="tool-btn" title="跳转到末尾位置 (End)">⏬</button>
+            <div class="toolbar-left">
+                <button id="emojiBtn" class="tool-btn" title="表情">😊</button>
+                <button id="quickPhraseBtn" class="tool-btn" title="快捷短语">💬</button>
+                <button id="imageBtn" class="tool-btn" title="图片">📷</button>
+                <button id="clearBtn" class="tool-btn" title="清空">🗑️</button>
+                <button id="homeBtn" class="tool-btn" title="跳转到开始位置 (Home)">⏫</button>
+                <button id="endBtn" class="tool-btn" title="跳转到末尾位置 (End)">⏬</button>
+            </div>
+            
+            <!-- ⭐ 引用预览区（移到工具栏右侧） -->
+            <div id="quotePreview" class="hidden">
+                <div class="quote-content">
+                    <span class="quote-type">📝 部分引用</span>
+                    <div class="quote-text"></div>
+                    <button class="quote-close">✕</button>
+                </div>
+            </div>
         </div>
-        
-        <!-- 图片预览区 -->
-        <div id="imagePreview"></div>
         
         <!-- 输入框 -->
         <div id="inputArea">
@@ -1506,9 +1634,15 @@
                 resizeHandle.classList.remove('dragging');
                 document.body.style.userSelect = '';
                 
-                // 保存高度到 localStorage
+                // ⭐ 计算新的基础高度（排除图片预览区高度）
+                const imagePreviewHeight = imagePreviewEl.offsetHeight || 0;
+                const newTotalHeight = inputPanel.offsetHeight;
+                baseInputPanelHeight = Math.max(120, newTotalHeight - imagePreviewHeight);
+                
+                // 保存基础高度到 localStorage
                 try {
-                    localStorage.setItem('inputPanelHeight', inputPanel.offsetHeight);
+                    localStorage.setItem('inputPanelHeight', baseInputPanelHeight);
+                    console.log(`💾 保存基础高度: ${baseInputPanelHeight}px`);
                 } catch (e) {
                     console.warn('无法保存输入框高度:', e);
                 }
@@ -1516,11 +1650,13 @@
         });
         
         // 从 localStorage 恢复高度
+        let baseInputPanelHeight = 180; // 默认基础高度
         try {
             const savedHeight = localStorage.getItem('inputPanelHeight');
             if (savedHeight) {
                 const height = parseInt(savedHeight);
                 if (height >= 120 && height <= window.innerHeight * 0.7) {
+                    baseInputPanelHeight = height;
                     inputPanel.style.height = height + 'px';
                     chatEl.style.bottom = height + 'px';
                 }
@@ -1529,8 +1665,49 @@
             console.warn('无法恢复输入框高度:', e);
         }
         
+        // ⭐ 动态调整输入面板高度（根据图片预览区）
+        function adjustInputPanelHeight() {
+            const imagePreviewHeight = imagePreviewEl.offsetHeight || 0;
+            
+            // ⭐ 计算总高度，但确保有足够空间
+            let totalHeight = baseInputPanelHeight + imagePreviewHeight;
+            
+            // 限制最大高度
+            const maxHeight = window.innerHeight * 0.7;
+            totalHeight = Math.min(totalHeight, maxHeight);
+            
+            // ⭐ 确保最小高度（即使有图片也要保证）
+            const minHeight = 120;
+            const finalHeight = Math.max(minHeight, totalHeight);
+            
+            inputPanel.style.height = finalHeight + 'px';
+            chatEl.style.bottom = finalHeight + 'px';
+            
+            // ⭐ 如果图片太多导致超出，让图片预览区可以滚动
+            if (imagePreviewHeight > 0 && totalHeight >= maxHeight) {
+                // 计算图片预览区应该的最大高度
+                const maxImageHeight = maxHeight - 150; // 预留150px给工具栏和输入框
+                if (imagePreviewHeight > maxImageHeight) {
+                    imagePreviewEl.style.maxHeight = maxImageHeight + 'px';
+                    imagePreviewEl.style.overflowY = 'auto';
+                } else {
+                    imagePreviewEl.style.maxHeight = '140px';
+                    imagePreviewEl.style.overflowY = 'auto';
+                }
+            }
+            
+            console.log(`📐 调整输入面板高度: 基础=${baseInputPanelHeight}px, 图片=${imagePreviewHeight}px, 总计=${finalHeight}px`);
+        }
+        
         // 存储待发送的图片
         let pendingImages = [];
+        
+        // ⭐ 引用相关变量
+        let currentQuote = null; // 当前引用的内容
+        const quotePreviewEl = document.getElementById('quotePreview');
+        const quoteTextEl = quotePreviewEl.querySelector('.quote-text');
+        const quoteTypeEl = quotePreviewEl.querySelector('.quote-type');
+        const quoteCloseBtn = quotePreviewEl.querySelector('.quote-close');
         
         // 当前流式输出的消息元素
         let currentStreamingMsg = null;
@@ -2664,11 +2841,17 @@
                     pendingImages.splice(index, 1);
                 }
                 previewItem.remove();
+                
+                // ⭐ 移除图片后调整高度
+                setTimeout(() => adjustInputPanelHeight(), 50);
             });
             
             previewItem.appendChild(img);
             previewItem.appendChild(removeBtn);
             imagePreviewEl.appendChild(previewItem);
+            
+            // ⭐ 添加图片后调整高度（延迟以确保DOM更新）
+            setTimeout(() => adjustInputPanelHeight(), 50);
         }
         
         // 清空按钮
@@ -2677,6 +2860,9 @@
             imagePreviewEl.innerHTML = '';
             pendingImages = [];
             inputEl.focus();
+            
+            // ⭐ 清空后恢复高度
+            setTimeout(() => adjustInputPanelHeight(), 50);
         });
         
         // ⭐ 跳转到开始位置按钮（模拟 Home 键）
@@ -2725,6 +2911,165 @@
             
             // 滚动到底部
             inputEl.scrollTop = inputEl.scrollHeight;
+        });
+        
+        // ============ ⭐ 引用功能 ============
+        
+        /**
+         * 截断文本，保留开头和结尾
+         * @param {string} text - 原始文本
+         * @param {number} maxLength - 最大长度
+         * @returns {string} 截断后的文本
+         */
+        function truncateText(text, maxLength = 100) {
+            if (text.length <= maxLength) {
+                return text;
+            }
+            
+            const startLength = Math.floor(maxLength * 0.4); // 40%给开头
+            const endLength = Math.floor(maxLength * 0.4);   // 40%给结尾
+            
+            const start = text.substring(0, startLength);
+            const end = text.substring(text.length - endLength);
+            
+            return start + ' ... ' + end;
+        }
+        
+        /**
+         * 设置引用内容
+         * @param {string} text - 引用的文本
+         * @param {string} fullText - 完整的消息文本
+         */
+        function setQuote(text, fullText) {
+            currentQuote = {
+                text: text,
+                fullText: fullText,
+                isPartial: text !== fullText
+            };
+            
+            // 更新UI
+            quoteTypeEl.textContent = currentQuote.isPartial ? '📝 部分引用' : '📄 完整引用';
+            quoteTextEl.textContent = truncateText(text, 100);
+            quotePreviewEl.classList.remove('hidden');
+            
+            // 聚焦输入框
+            inputEl.focus();
+        }
+        
+        /**
+         * 清除引用
+         */
+        function clearQuote() {
+            currentQuote = null;
+            quotePreviewEl.classList.add('hidden');
+        }
+        
+        // 关闭引用按钮
+        quoteCloseBtn.addEventListener('click', clearQuote);
+        
+        /**
+         * 获取选中的文本
+         */
+        function getSelectedText() {
+            const selection = window.getSelection();
+            return selection.toString().trim();
+        }
+        
+        /**
+         * 为消息添加右键菜单
+         */
+        chatEl.addEventListener('contextmenu', (e) => {
+            // 查找最近的消息元素
+            const msgElement = e.target.closest('.msg');
+            if (!msgElement) return;
+            
+            e.preventDefault();
+            
+            // 获取消息内容
+            const contentEl = msgElement.querySelector('.msg-content');
+            if (!contentEl) return;
+            
+            // 获取完整文本（移除HTML标签）
+            const fullText = contentEl.innerText || contentEl.textContent;
+            
+            // 获取选中的文本
+            const selectedText = getSelectedText();
+            
+            // 创建右键菜单
+            const existingMenu = document.getElementById('contextMenu');
+            if (existingMenu) {
+                existingMenu.remove();
+            }
+            
+            const menu = document.createElement('div');
+            menu.id = 'contextMenu';
+            menu.style.cssText = `
+                position: fixed;
+                left: ${e.clientX}px;
+                top: ${e.clientY}px;
+                background: var(--bg-secondary);
+                border: 1px solid var(--border-color);
+                border-radius: 8px;
+                box-shadow: var(--shadow-md);
+                z-index: 10002;
+                min-width: 150px;
+                overflow: hidden;
+            `;
+            
+            // 添加菜单项
+            const menuItems = [];
+            
+            if (selectedText && selectedText.length > 0) {
+                menuItems.push({
+                    text: '📝 引用选中内容',
+                    action: () => setQuote(selectedText, fullText)
+                });
+            }
+            
+            menuItems.push({
+                text: '📄 引用完整消息',
+                action: () => setQuote(fullText, fullText)
+            });
+            
+            menuItems.forEach(item => {
+                const menuItem = document.createElement('div');
+                menuItem.textContent = item.text;
+                menuItem.style.cssText = `
+                    padding: 10px 16px;
+                    cursor: pointer;
+                    color: var(--text-primary);
+                    font-size: 14px;
+                    transition: background 0.2s;
+                `;
+                
+                menuItem.addEventListener('mouseenter', () => {
+                    menuItem.style.background = 'var(--emoji-item-hover)';
+                });
+                
+                menuItem.addEventListener('mouseleave', () => {
+                    menuItem.style.background = 'transparent';
+                });
+                
+                menuItem.addEventListener('click', () => {
+                    item.action();
+                    menu.remove();
+                });
+                
+                menu.appendChild(menuItem);
+            });
+            
+            document.body.appendChild(menu);
+            
+            // 点击其他地方关闭菜单
+            setTimeout(() => {
+                const closeMenu = (e) => {
+                    if (!menu.contains(e.target)) {
+                        menu.remove();
+                        document.removeEventListener('click', closeMenu);
+                    }
+                };
+                document.addEventListener('click', closeMenu);
+            }, 100);
         });
         
         // 修改拖放和粘贴处理，添加预览
@@ -2822,13 +3167,18 @@
                 window.chrome.webview.postMessage({
                     type: 'sendMessage',
                     text: text,
-                    images: pendingImages
+                    images: pendingImages,
+                    quote: currentQuote // ⭐ 包含引用信息
                 });
                 
                 // 清空输入和预览
                 window.chatApi.clearInput();
                 imagePreviewEl.innerHTML = '';
                 pendingImages = [];
+                clearQuote(); // ⭐ 清除引用
+                
+                // ⭐ 发送后恢复高度
+                setTimeout(() => adjustInputPanelHeight(), 50);
             }
         }
         
