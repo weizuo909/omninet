@@ -89,14 +89,53 @@ namespace AiCallPlatform.Views
                 // 提取所有分类并统计每个分类的模型数量
                 var categoryGroups = _allModels
                     .GroupBy(m => m.Category)
-                    .Select((g, index) => new CategoryItem 
+                    .Select(g => new CategoryItem 
                     { 
                         Category = g.Key, 
                         Count = g.Count(),
-                        SortOrder = index
+                        SortOrder = 0
                     })
-                    .OrderBy(c => c.SortOrder)
                     .ToList();
+                
+                // ⭐ 应用保存的分类排序
+                if (_appData?.ModelCategorySortOrder != null && _appData.ModelCategorySortOrder.Count > 0)
+                {
+                    // 按保存的顺序排序
+                    var sortedCategories = new List<CategoryItem>();
+                    
+                    // 先添加已保存顺序的分类
+                    foreach (var categoryName in _appData.ModelCategorySortOrder)
+                    {
+                        var category = categoryGroups.FirstOrDefault(c => c.Category == categoryName);
+                        if (category != null)
+                        {
+                            category.SortOrder = sortedCategories.Count;
+                            sortedCategories.Add(category);
+                        }
+                    }
+                    
+                    // 再添加新增的分类（不在保存列表中的）
+                    foreach (var category in categoryGroups)
+                    {
+                        if (!sortedCategories.Contains(category))
+                        {
+                            category.SortOrder = sortedCategories.Count;
+                            sortedCategories.Add(category);
+                        }
+                    }
+                    
+                    categoryGroups = sortedCategories;
+                    System.Diagnostics.Debug.WriteLine($"✅ 已应用保存的分类排序: {string.Join(", ", _appData.ModelCategorySortOrder)}");
+                }
+                else
+                {
+                    // 没有保存的排序，使用默认顺序（按字母排序）
+                    categoryGroups = categoryGroups.OrderBy(c => c.Category).ToList();
+                    for (int i = 0; i < categoryGroups.Count; i++)
+                    {
+                        categoryGroups[i].SortOrder = i;
+                    }
+                }
                 
                 _categories = new ObservableCollection<CategoryItem>(categoryGroups);
                 CategoryListBox.ItemsSource = _categories;
@@ -1069,6 +1108,9 @@ namespace AiCallPlatform.Views
                 // 保存模型配置
                 ModelConfigRepository.SaveModels(_allModels.ToList());
                 
+                // ⭐ 保存分类排序
+                SaveCategorySortOrder();
+                
                 // 通知模型库已更新，触发其他窗口刷新
                 OnModelLibraryUpdated();
                 
@@ -1081,6 +1123,31 @@ namespace AiCallPlatform.Views
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 保存模型配置失败: {ex.Message}");
                 MessageBox.Show($"保存失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 保存分类排序到 AppData
+        /// </summary>
+        private void SaveCategorySortOrder()
+        {
+            try
+            {
+                if (_appData != null && _categories != null)
+                {
+                    // 按当前显示顺序保存分类名称列表
+                    _appData.ModelCategorySortOrder = _categories.Select(c => c.Category).ToList();
+                    
+                    // 保存到文件
+                    var dataService = new DataService();
+                    dataService.SaveData(_appData);
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ 已保存分类排序: {string.Join(", ", _appData.ModelCategorySortOrder)}");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 保存分类排序失败: {ex.Message}");
             }
         }
 

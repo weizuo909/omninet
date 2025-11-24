@@ -31,6 +31,9 @@ namespace AiCallPlatform.Models
         
         // ⭐ 导出设置（Word模板等）
         public ExportSettings ExportSettings { get; set; }
+        
+        // ⭐ 模型分类排序（分类名称列表，按显示顺序）
+        public List<string> ModelCategorySortOrder { get; set; }
 
         public AppData()
         {
@@ -44,6 +47,7 @@ namespace AiCallPlatform.Models
             UiLayout = new UiLayoutSettings();
             ThemeSettings = new ThemeSettings();
             ExportSettings = new ExportSettings();
+            ModelCategorySortOrder = new List<string>();
         }
     }
 

@@ -633,8 +633,39 @@ namespace AiCallPlatform.Views
                 var categories = _allModels
                     .Select(m => m.Category)
                     .Distinct()
-                    .OrderBy(c => c)
                     .ToList();
+                
+                // ⭐ 应用保存的分类排序（与模型库管理完全同步）
+                if (_appData?.ModelCategorySortOrder != null && _appData.ModelCategorySortOrder.Count > 0)
+                {
+                    // 按保存的顺序排序
+                    var sortedCategories = new List<string>();
+                    
+                    // 先添加已保存顺序的分类
+                    foreach (var categoryName in _appData.ModelCategorySortOrder)
+                    {
+                        if (categories.Contains(categoryName))
+                        {
+                            sortedCategories.Add(categoryName);
+                        }
+                    }
+                    
+                    // 再添加新增的分类（不在保存列表中的）
+                    foreach (var category in categories)
+                    {
+                        if (!sortedCategories.Contains(category))
+                        {
+                            sortedCategories.Add(category);
+                        }
+                    }
+                    
+                    categories = sortedCategories;
+                }
+                else
+                {
+                    // 没有保存的排序，使用默认顺序（按字母排序）
+                    categories = categories.OrderBy(c => c).ToList();
+                }
 
                 // 添加分类项
                 foreach (var category in categories)
