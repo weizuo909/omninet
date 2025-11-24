@@ -2752,8 +2752,8 @@ namespace AiCallPlatform
                                     RenderMarkdown = format != Services.ExportFormat.Markdown
                                 };
 
-                                // 执行导出
-                                var exportService = new Services.ExportService();
+                                // 执行导出（传入 AppData 以应用模板设置）
+                                var exportService = new Services.ExportService(_viewModel.AppData);
                                 exportService.Export(tempConversations, exportOptions);
                             });
 
