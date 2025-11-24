@@ -295,6 +295,16 @@ namespace AiCallPlatform.Models
         /// </summary>
         public int PunctuationMode { get; set; }
         
+        /// <summary>
+        /// ⭐ 是否显示"单个导出"选项（每个对话单独导出一个文件）
+        /// </summary>
+        public bool ShowSeparateExportOption { get; set; }
+        
+        /// <summary>
+        /// ⭐ 是否显示"合并导出"选项（所有对话合并到一个文件）
+        /// </summary>
+        public bool ShowMergedExportOption { get; set; }
+        
         public ExportSettings()
         {
             WordTemplatePath = "";
@@ -319,6 +329,10 @@ namespace AiCallPlatform.Models
             ShowImagesOnlyOption = true;
             ShowExportAiOnlyOption = true;
             ShowExportUserOnlyOption = true;
+            
+            // ⭐ 默认显示两种导出方式
+            ShowSeparateExportOption = true;
+            ShowMergedExportOption = true;
             
             // 【设置模块】默认保持原样
             PunctuationMode = 0;

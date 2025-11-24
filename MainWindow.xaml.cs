@@ -1878,15 +1878,25 @@ namespace AiCallPlatform
                 var exportDialog = new Window
             {
                 Title = "🎨 专业导出工具 - 导出对话",
-                Width = 550,
-                Height = 480,
+                Width = 580,
+                Height = 650,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
-                ResizeMode = ResizeMode.NoResize,
+                ResizeMode = ResizeMode.CanResize,
+                MinWidth = 500,
+                MinHeight = 500,
                 Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248, 249, 250))
             };
 
-            var stackPanel = new StackPanel { Margin = new Thickness(25) };
+            // ⭐ 使用 ScrollViewer 包裹内容，支持滚动
+            var scrollViewer = new System.Windows.Controls.ScrollViewer
+            {
+                VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled,
+                Padding = new Thickness(5)
+            };
+            
+            var stackPanel = new StackPanel { Margin = new Thickness(25, 20, 25, 20) };
             
             // 标题和导出数量
             stackPanel.Children.Add(new TextBlock
@@ -1924,6 +1934,9 @@ namespace AiCallPlatform
             System.Windows.Controls.RadioButton markdownRadio = null;
             System.Windows.Controls.RadioButton textRadio = null;
             
+            // ⭐ 创建格式选项分组名称（确保只能选择一个格式）
+            string formatGroupName = "ExportFormatGroup";
+            
             bool isFirstOption = true; // 用于设置第一个显示的选项为默认选中
             
             // PDF格式
@@ -1931,6 +1944,7 @@ namespace AiCallPlatform
             {
                 pdfRadio = new System.Windows.Controls.RadioButton
                 {
+                    GroupName = formatGroupName,
                     Content = "📄 PDF格式（专业文档，支持打印）",
                     IsChecked = isFirstOption,
                     Margin = new Thickness(0, 0, 0, 10),
@@ -1945,6 +1959,7 @@ namespace AiCallPlatform
             {
                 wordRadio = new System.Windows.Controls.RadioButton
                 {
+                    GroupName = formatGroupName,
                     Content = "📝 Word格式（可编辑文档，支持Markdown渲染）",
                     IsChecked = isFirstOption,
                     Margin = new Thickness(0, 0, 0, 10),
@@ -1959,6 +1974,7 @@ namespace AiCallPlatform
             {
                 pptRadio = new System.Windows.Controls.RadioButton
                 {
+                    GroupName = formatGroupName,
                     Content = "🎨 PowerPoint格式（精美演示文稿）",
                     IsChecked = isFirstOption,
                     Margin = new Thickness(0, 0, 0, 10),
@@ -1973,6 +1989,7 @@ namespace AiCallPlatform
             {
                 htmlRadio = new System.Windows.Controls.RadioButton
                 {
+                    GroupName = formatGroupName,
                     Content = "🌐 HTML格式（网页格式，可在浏览器打开）",
                     IsChecked = isFirstOption,
                     Margin = new Thickness(0, 0, 0, 10),
@@ -1987,6 +2004,7 @@ namespace AiCallPlatform
             {
                 markdownRadio = new System.Windows.Controls.RadioButton
                 {
+                    GroupName = formatGroupName,
                     Content = "📑 Markdown格式（纯文本，兼容性最好）",
                     IsChecked = isFirstOption,
                     Margin = new Thickness(0, 0, 0, 10),
@@ -2001,6 +2019,7 @@ namespace AiCallPlatform
             {
                 textRadio = new System.Windows.Controls.RadioButton
                 {
+                    GroupName = formatGroupName,
                     Content = "📃 纯文本格式（简洁格式）",
                     IsChecked = isFirstOption,
                     Margin = new Thickness(0, 0, 0, 15),
@@ -2008,6 +2027,61 @@ namespace AiCallPlatform
                 };
                 stackPanel.Children.Add(textRadio);
                 isFirstOption = false;
+            }
+            
+            // ⭐ 添加导出方式选择（仅当有多个对话时显示）
+            System.Windows.Controls.RadioButton separateExportRadio = null;
+            System.Windows.Controls.RadioButton mergedExportRadio = null;
+            
+            bool showSeparateExport = exportSettings?.ShowSeparateExportOption ?? true;
+            bool showMergedExport = exportSettings?.ShowMergedExportOption ?? true;
+            
+            if (conversationsToExport.Count > 1 && (showSeparateExport || showMergedExport))
+            {
+                // 分隔线
+                stackPanel.Children.Add(new System.Windows.Controls.Separator { Margin = new Thickness(0, 10, 0, 15) });
+                
+                stackPanel.Children.Add(new TextBlock
+                {
+                    Text = "选择导出方式：",
+                    FontSize = 14,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 73, 94)),
+                    Margin = new Thickness(0, 0, 0, 12)
+                });
+                
+                // ⭐ 创建导出方式分组名称（确保只能选择一个方式）
+                string exportModeGroupName = "ExportModeGroup";
+                bool isFirstExportOption = true;
+                
+                // 单个导出选项
+                if (showSeparateExport)
+                {
+                    separateExportRadio = new System.Windows.Controls.RadioButton
+                    {
+                        GroupName = exportModeGroupName,
+                        Content = $"📁 单个导出（每个对话单独导出为一个文件，共{conversationsToExport.Count}个文件）",
+                        IsChecked = isFirstExportOption,
+                        Margin = new Thickness(0, 0, 0, 10),
+                        FontSize = 13
+                    };
+                    stackPanel.Children.Add(separateExportRadio);
+                    isFirstExportOption = false;
+                }
+                
+                // 合并导出选项
+                if (showMergedExport)
+                {
+                    mergedExportRadio = new System.Windows.Controls.RadioButton
+                    {
+                        GroupName = exportModeGroupName,
+                        Content = $"📄 合并导出（将{conversationsToExport.Count}个对话合并到一个文件）",
+                        IsChecked = isFirstExportOption,
+                        Margin = new Thickness(0, 0, 0, 10),
+                        FontSize = 13
+                    };
+                    stackPanel.Children.Add(mergedExportRadio);
+                }
             }
             
             // 【设置模块】添加快速导出选项
@@ -2100,7 +2174,9 @@ namespace AiCallPlatform
             buttonPanel.Children.Add(cancelBtn);
             stackPanel.Children.Add(buttonPanel);
 
-            exportDialog.Content = stackPanel;
+            // ⭐ 将 stackPanel 放入 scrollViewer
+            scrollViewer.Content = stackPanel;
+            exportDialog.Content = scrollViewer;
 
             if (exportDialog.ShowDialog() == true)
             {
@@ -2116,16 +2192,35 @@ namespace AiCallPlatform
                     bool isAiOnly = aiOnlyCheckBox != null && aiOnlyCheckBox.IsChecked == true;
                     bool isUserOnly = userOnlyCheckBox != null && userOnlyCheckBox.IsChecked == true;
                     
-                    // 【设置模块】使用新的导出服务，传递各格式的选中状态和过滤选项
-                    ExportUsingNewService(conversationsToExport, 
-                        pdfRadio?.IsChecked == true, 
-                        wordRadio?.IsChecked == true,
-                        pptRadio?.IsChecked == true,
-                        htmlRadio?.IsChecked == true,
-                        markdownRadio?.IsChecked == true,
-                        textRadio?.IsChecked == true,
-                        isAiOnly,
-                        isUserOnly);
+                    // ⭐ 判断导出方式：单个导出 or 合并导出
+                    bool isSeparateExport = separateExportRadio != null && separateExportRadio.IsChecked == true;
+                    
+                    if (isSeparateExport && conversationsToExport.Count > 1)
+                    {
+                        // ⭐ 单个导出：每个对话单独导出
+                        ExportConversationsSeparately(conversationsToExport,
+                            pdfRadio?.IsChecked == true,
+                            wordRadio?.IsChecked == true,
+                            pptRadio?.IsChecked == true,
+                            htmlRadio?.IsChecked == true,
+                            markdownRadio?.IsChecked == true,
+                            textRadio?.IsChecked == true,
+                            isAiOnly,
+                            isUserOnly);
+                    }
+                    else
+                    {
+                        // 合并导出（默认行为）
+                        ExportUsingNewService(conversationsToExport, 
+                            pdfRadio?.IsChecked == true, 
+                            wordRadio?.IsChecked == true,
+                            pptRadio?.IsChecked == true,
+                            htmlRadio?.IsChecked == true,
+                            markdownRadio?.IsChecked == true,
+                            textRadio?.IsChecked == true,
+                            isAiOnly,
+                            isUserOnly);
+                    }
                 }
             }
             }
@@ -2485,6 +2580,238 @@ namespace AiCallPlatform
             {
                 MessageBox.Show($"导出失败：{ex.Message}", "错误", 
                     MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 单个导出：每个对话单独导出为一个文件
+        /// </summary>
+        private void ExportConversationsSeparately(System.Collections.Generic.List<Conversation> conversations,
+            bool isPdf, bool isWord, bool isPpt, bool isHtml, bool isMarkdown, bool isText,
+            bool isAiOnly = false, bool isUserOnly = false)
+        {
+            try
+            {
+                // ⭐ 让用户输入文件夹名称
+                var folderNameDialog = new Views.InputDialog("请输入导出文件夹名称", 
+                    $"对话导出_{DateTime.Now:yyyyMMdd_HHmmss}");
+                
+                if (folderNameDialog.ShowDialog() != true || string.IsNullOrWhiteSpace(folderNameDialog.InputText))
+                {
+                    return;
+                }
+                
+                string folderName = FileNameHelper.MakeSafeFileName(folderNameDialog.InputText, "");
+                
+                // 选择父文件夹位置
+                var folderDialog = new System.Windows.Forms.FolderBrowserDialog
+                {
+                    Description = $"选择导出位置（将创建文件夹\"{folderName}\"并导出 {conversations.Count} 个文件）",
+                    ShowNewFolderButton = true
+                };
+
+                if (folderDialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                {
+                    return;
+                }
+
+                // ⭐ 创建导出文件夹
+                string exportFolder = System.IO.Path.Combine(folderDialog.SelectedPath, folderName);
+                
+                if (!System.IO.Directory.Exists(exportFolder))
+                {
+                    System.IO.Directory.CreateDirectory(exportFolder);
+                }
+                
+                // 确定文件扩展名
+                string extension = "";
+                if (isPdf) extension = ".pdf";
+                else if (isWord) extension = ".docx";
+                else if (isPpt) extension = ".pptx";
+                else if (isHtml) extension = ".html";
+                else if (isMarkdown) extension = ".md";
+                else extension = ".txt";
+
+                // 显示进度窗口
+                var progressWindow = new Window
+                {
+                    Title = "批量导出中",
+                    Width = 450,
+                    Height = 200,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = this,
+                    ResizeMode = ResizeMode.NoResize,
+                    WindowStyle = WindowStyle.ToolWindow
+                };
+
+                var progressPanel = new StackPanel { Margin = new Thickness(20) };
+                var progressText = new TextBlock
+                {
+                    Text = $"正在导出第 1/{conversations.Count} 个对话...",
+                    FontSize = 14,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(0, 0, 0, 15)
+                };
+                var currentFileText = new TextBlock
+                {
+                    Text = "",
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.Gray)
+                };
+                
+                progressPanel.Children.Add(progressText);
+                progressPanel.Children.Add(currentFileText);
+                progressWindow.Content = progressPanel;
+
+                progressWindow.Show();
+
+                // 异步导出每个对话
+                System.Threading.Tasks.Task.Run(async () =>
+                {
+                    int successCount = 0;
+                    int failCount = 0;
+                    var failedFiles = new System.Collections.Generic.List<string>();
+
+                    for (int i = 0; i < conversations.Count; i++)
+                    {
+                        var conversation = conversations[i];
+                        
+                        // 更新进度
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            progressText.Text = $"正在导出第 {i + 1}/{conversations.Count} 个对话...";
+                            currentFileText.Text = $"文件名：{conversation.Title}{extension}";
+                        });
+
+                        try
+                        {
+                            // ⭐ 使用对话标题作为文件名
+                            var safeFileName = FileNameHelper.MakeSafeFileName(conversation.Title, extension);
+                            var filePath = System.IO.Path.Combine(exportFolder, safeFileName);
+
+                            // 确保文件名唯一（如果存在则添加序号）
+                            int counter = 1;
+                            while (System.IO.File.Exists(filePath))
+                            {
+                                var fileNameWithoutExt = System.IO.Path.GetFileNameWithoutExtension(safeFileName);
+                                filePath = System.IO.Path.Combine(exportFolder, 
+                                    $"{fileNameWithoutExt}_{counter}{extension}");
+                                counter++;
+                            }
+
+                            // 导出单个对话
+                            var singleConversation = new System.Collections.Generic.List<Conversation> { conversation };
+                            
+                            // 创建导出请求
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                var tempConversations = singleConversation;
+                                
+                                // 过滤消息（如果需要）
+                                if (isAiOnly || isUserOnly)
+                                {
+                                    tempConversations = new System.Collections.Generic.List<Conversation>();
+                                    var filteredConv = new Conversation
+                                    {
+                                        Id = conversation.Id,
+                                        Title = conversation.Title,
+                                        CreatedAt = conversation.CreatedAt,
+                                        Messages = new List<Message>()
+                                    };
+                                    
+                                    foreach (var msg in conversation.Messages)
+                                    {
+                                        if ((isAiOnly && msg.Role == MessageRole.Assistant) ||
+                                            (isUserOnly && msg.Role == MessageRole.User))
+                                        {
+                                            filteredConv.Messages.Add(msg);
+                                        }
+                                    }
+                                    
+                                    tempConversations.Add(filteredConv);
+                                }
+
+                                // 确定格式
+                                Services.ExportFormat format;
+                                if (isPdf) format = Services.ExportFormat.PDF;
+                                else if (isWord) format = Services.ExportFormat.Word;
+                                else if (isPpt) format = Services.ExportFormat.PowerPoint;
+                                else if (isHtml) format = Services.ExportFormat.HTML;
+                                else if (isMarkdown) format = Services.ExportFormat.Markdown;
+                                else format = Services.ExportFormat.PlainText;
+
+                                // 创建导出选项
+                                var exportOptions = new Services.ExportOptions
+                                {
+                                    Format = format,
+                                    FilePath = filePath,
+                                    IncludeImages = true,
+                                    IncludeAssistantMessages = !isUserOnly,
+                                    IncludeUserMessages = !isAiOnly,
+                                    RenderMarkdown = format != Services.ExportFormat.Markdown
+                                };
+
+                                // 执行导出
+                                var exportService = new Services.ExportService();
+                                exportService.Export(tempConversations, exportOptions);
+                            });
+
+                            successCount++;
+                        }
+                        catch (Exception ex)
+                        {
+                            failCount++;
+                            failedFiles.Add($"{conversation.Title}: {ex.Message}");
+                            System.Diagnostics.Debug.WriteLine($"❌ 导出失败: {conversation.Title} - {ex.Message}");
+                        }
+                    }
+
+                    // 导出完成，显示结果
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        progressWindow.Close();
+
+                        string resultMessage = $"✅ 导出完成！\n\n" +
+                            $"成功：{successCount} 个文件\n" +
+                            $"失败：{failCount} 个文件\n\n" +
+                            $"导出位置：{exportFolder}";
+
+                        if (failedFiles.Count > 0)
+                        {
+                            resultMessage += "\n\n失败的文件：\n" + string.Join("\n", failedFiles.Take(5));
+                            if (failedFiles.Count > 5)
+                            {
+                                resultMessage += $"\n... 还有 {failedFiles.Count - 5} 个";
+                            }
+                        }
+
+                        MessageBox.Show(resultMessage, "导出完成", 
+                            MessageBoxButton.OK, 
+                            failCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+
+                        // 打开导出文件夹
+                        if (successCount > 0)
+                        {
+                            var openFolderResult = MessageBox.Show(
+                                "是否打开导出文件夹？",
+                                "提示",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Question);
+
+                            if (openFolderResult == MessageBoxResult.Yes)
+                            {
+                                System.Diagnostics.Process.Start("explorer.exe", exportFolder);
+                            }
+                        }
+                    });
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"批量导出失败：{ex.Message}", "错误",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                System.Diagnostics.Debug.WriteLine($"❌ ExportConversationsSeparately错误: {ex}");
             }
         }
 

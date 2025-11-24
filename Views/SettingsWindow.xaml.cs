@@ -7169,6 +7169,10 @@ namespace AiCallPlatform.Views
                 
                 // 【设置模块】加载标点符号模式
                 CmbPunctuationMode.SelectedIndex = settings.PunctuationMode;
+                
+                // ⭐ 加载导出方式选项
+                ChkShowSeparateExport.IsChecked = settings.ShowSeparateExportOption;
+                ChkShowMergedExport.IsChecked = settings.ShowMergedExportOption;
             }
             catch (Exception ex)
             {
@@ -7419,6 +7423,10 @@ namespace AiCallPlatform.Views
                 
                 // 【设置模块】保存标点符号模式
                 settings.PunctuationMode = CmbPunctuationMode.SelectedIndex;
+                
+                // ⭐ 保存导出方式选项
+                settings.ShowSeparateExportOption = ChkShowSeparateExport.IsChecked ?? true;
+                settings.ShowMergedExportOption = ChkShowMergedExport.IsChecked ?? true;
                 
                 // 【设置模块】验证至少有一种格式被选中
                 if (!settings.ShowPdfFormat && !settings.ShowWordFormat && 

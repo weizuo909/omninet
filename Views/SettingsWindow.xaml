@@ -3301,6 +3301,32 @@
                                                   ToolTip="在导出对话框中显示'仅导出用户问题'选项"
                                                   Margin="0,0,0,15"/>
                                         
+                                        <!-- ⭐ 导出方式选项 -->
+                                        <TextBlock Text="导出方式选项：" 
+                                                   FontWeight="SemiBold" 
+                                                   Foreground="{DynamicResource TextBrush}" 
+                                                   Margin="0,0,0,8"/>
+                                        
+                                        <CheckBox Content="📁 显示 单个导出 选项" 
+                                                  x:Name="ChkShowSeparateExport"
+                                                  IsChecked="True"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  ToolTip="在导出对话框中显示'单个导出'选项（每个对话单独导出为一个文件）"
+                                                  Margin="0,0,0,10"/>
+                                        
+                                        <CheckBox Content="📄 显示 合并导出 选项" 
+                                                  x:Name="ChkShowMergedExport"
+                                                  IsChecked="True"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  ToolTip="在导出对话框中显示'合并导出'选项（将多个对话合并到一个文件）"
+                                                  Margin="0,0,0,8"/>
+                                        
+                                        <TextBlock Text="💡 提示：导出方式选项仅在选择多个对话导出时显示"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,15"/>
+                                        
                                         <!-- 【设置模块】标点符号转换 -->
                                         <TextBlock Text="标点符号模式：" 
                                                    FontWeight="SemiBold" 
