@@ -24,6 +24,9 @@ namespace AiCallPlatform.ViewModels
         
         // 🔔 流式输出被暂停事件（通知MainWindow添加暂停标记）
         public event EventHandler<Message> StreamingPaused;
+
+        // ⭐ 对话切换事件（用于通知UI更新WebView2输入框）
+        public event EventHandler<Conversation> ConversationSwitched;
         
         private readonly DataService _dataService;
         private readonly ApiService _apiService;
@@ -76,6 +79,12 @@ namespace AiCallPlatform.ViewModels
                             CurrentApiConfig = matchedConfig;
                         }
                     }
+                    
+                    // ⭐ 触发对话切换事件，通知UI更新WebView2输入框
+                    // WebView2 会根据 value.PendingInput 自动恢复或清空
+                    ConversationSwitched?.Invoke(this, value);
+                    
+                    System.Diagnostics.Debug.WriteLine($"🔄 切换到对话: {value?.Title}");
 
                     // 重新计算当前对话的费用
                     CalculateCurrentConversationCost();
@@ -434,11 +443,19 @@ namespace AiCallPlatform.ViewModels
             Conversations.Clear();
             if (SelectedGroup != null)
             {
+                // ⭐ 优先按 SortOrder 排序（支持自定义拖拽排序），如果 SortOrder 都是 0 则按时间排序
                 var groupConversations = _appData.Conversations
                     .Where(c => c.GroupId == SelectedGroup.Id)
-                    .OrderByDescending(c => c.UpdatedAt);
+                    .ToList();
+                
+                // 检查是否有自定义排序（SortOrder 不全为 0）
+                bool hasCustomSort = groupConversations.Any(c => c.SortOrder > 0);
+                
+                var sortedConversations = hasCustomSort
+                    ? groupConversations.OrderBy(c => c.SortOrder).ToList()
+                    : groupConversations.OrderByDescending(c => c.UpdatedAt).ToList();
 
-                foreach (var conv in groupConversations)
+                foreach (var conv in sortedConversations)
                 {
                     Conversations.Add(conv);
                 }
@@ -919,14 +936,12 @@ namespace AiCallPlatform.ViewModels
 
             _appData.Conversations.Add(conversation);
             Conversations.Insert(0, conversation);
+            
             CurrentConversation = conversation;
+            
             SaveData();
             
-            // 确保界面更新并滚动到新对话
-            Application.Current.Dispatcher.InvokeAsync(() =>
-            {
-                OnPropertyChanged(nameof(CurrentConversation));
-            }, System.Windows.Threading.DispatcherPriority.Background);
+            System.Diagnostics.Debug.WriteLine($"✨ 创建新对话: {conversation.Title}");
         }
 
         /// <summary>

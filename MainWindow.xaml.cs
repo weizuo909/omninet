@@ -34,6 +34,12 @@ namespace AiCallPlatform
         private Window _shortcutsWindow = null; // 快捷键列表窗口实例
         private SettingsWindow _preloadedSettingsWindow = null; // ⭐ 预加载的设置窗口实例
         // private System.Windows.Threading.DispatcherTimer _focusTrackingTimer; // 智能焦点跟随定时器 - 已禁用
+        
+        
+        // ⭐ 对话列表拖拽排序相关
+        private Point _conversationDragStartPoint;
+        private Conversation _draggedConversation;
+        private List<string> _conversationCustomSortOrder; // 保存用户的自定义拖动排序（保存对话ID列表）
 
         public MainWindow()
         {
@@ -82,6 +88,9 @@ namespace AiCallPlatform
             
             // 🔔 监听流式输出暂停事件
             _viewModel.StreamingPaused += OnStreamingPaused;
+
+            // ⭐ 监听对话切换事件
+            _viewModel.ConversationSwitched += OnConversationSwitched;
             
             // ⭐ 先初始化托盘图标（在窗口显示前）
             InitializeTrayIcon();
@@ -244,9 +253,271 @@ namespace AiCallPlatform
             if (sender is ListBox listBox && !listBox.IsFocused)
             {
                 listBox.Focus();
-                System.Diagnostics.Debug.WriteLine("✅ 对话列表已获得焦点");
             }
         }
+
+        #region 对话列表拖拽排序
+
+        /// <summary>
+        /// ⭐ 记录拖放起始点
+        /// </summary>
+        private void ConversationListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _conversationDragStartPoint = e.GetPosition(null);
+            
+            // 隐藏指示线
+            if (ConversationDropIndicator != null)
+                ConversationDropIndicator.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// ⭐ 开始拖放操作
+        /// </summary>
+        private void ConversationListBox_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton == MouseButtonState.Pressed)
+            {
+                Point currentPosition = e.GetPosition(null);
+                Vector diff = _conversationDragStartPoint - currentPosition;
+
+                // 检查是否移动足够远以启动拖放
+                if (Math.Abs(diff.X) > SystemParameters.MinimumHorizontalDragDistance ||
+                    Math.Abs(diff.Y) > SystemParameters.MinimumVerticalDragDistance)
+                {
+                    // 获取拖动的项
+                    var listBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
+                    if (listBoxItem != null)
+                    {
+                        _draggedConversation = (Conversation)ConversationListBox.ItemContainerGenerator.ItemFromContainer(listBoxItem);
+                        if (_draggedConversation != null)
+                        {
+                            DragDrop.DoDragDrop(listBoxItem, _draggedConversation, DragDropEffects.Move);
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 拖放悬停效果 - 显示插入位置指示线
+        /// </summary>
+        private void ConversationListBox_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = DragDropEffects.Move;
+            e.Handled = true;
+            
+            // 获取鼠标悬停的ListBoxItem
+            var targetListBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
+            if (targetListBoxItem != null && ConversationDropIndicator != null)
+            {
+                try
+                {
+                    // 获取 ListBox 的父容器 Grid
+                    var parentGrid = ConversationListBox.Parent as Grid;
+                    if (parentGrid == null) return;
+                    
+                    // 获取ListBoxItem相对于父Grid的位置
+                    var position = targetListBoxItem.TransformToAncestor(parentGrid).Transform(new Point(0, 0));
+                    var mousePos = e.GetPosition(targetListBoxItem);
+                    
+                    // 判断鼠标在项的上半部分还是下半部分
+                    double itemHeight = targetListBoxItem.ActualHeight;
+                    bool isUpperHalf = mousePos.Y < itemHeight / 2;
+                    
+                    // 设置指示线位置（相对于 Grid）
+                    double indicatorY = isUpperHalf ? position.Y : position.Y + itemHeight;
+                    
+                    // 显示指示线并设置位置
+                    ConversationDropIndicator.Visibility = Visibility.Visible;
+                    ConversationDropIndicator.Margin = new Thickness(8, indicatorY - 1.5, 8, 0);
+                }
+                catch
+                {
+                    ConversationDropIndicator.Visibility = Visibility.Collapsed;
+                }
+            }
+            else
+            {
+                if (ConversationDropIndicator != null)
+                    ConversationDropIndicator.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 拖放离开 - 隐藏指示线
+        /// </summary>
+        private void ConversationListBox_DragLeave(object sender, DragEventArgs e)
+        {
+            if (ConversationDropIndicator != null)
+                ConversationDropIndicator.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// ⭐ 完成拖放操作，重新排序
+        /// </summary>
+        private void ConversationListBox_Drop(object sender, DragEventArgs e)
+        {
+            // 隐藏指示线
+            if (ConversationDropIndicator != null)
+                ConversationDropIndicator.Visibility = Visibility.Collapsed;
+            
+            if (_draggedConversation == null) return;
+
+            // 获取目标位置的项
+            var targetListBoxItem = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
+            if (targetListBoxItem != null)
+            {
+                var targetItem = (Conversation)ConversationListBox.ItemContainerGenerator.ItemFromContainer(targetListBoxItem);
+                if (targetItem != null && targetItem != _draggedConversation)
+                {
+                    int draggedIndex = _viewModel.Conversations.IndexOf(_draggedConversation);
+                    int targetIndex = _viewModel.Conversations.IndexOf(targetItem);
+
+                    // 移动项
+                    _viewModel.Conversations.RemoveAt(draggedIndex);
+                    _viewModel.Conversations.Insert(targetIndex, _draggedConversation);
+
+                    // 更新所有项的SortOrder
+                    UpdateConversationSortOrder();
+                    
+                    // ⭐ 保存自定义排序
+                    SaveConversationCustomSortOrder();
+                    
+                    // ⭐ 保存到JSON文件
+                    _viewModel.SaveData();
+
+                    // 保持选中状态
+                    ConversationListBox.SelectedItem = _draggedConversation;
+
+                    System.Diagnostics.Debug.WriteLine($"✅ 对话拖放排序：{_draggedConversation.Title} 从位置 {draggedIndex} 移至 {targetIndex}");
+                }
+            }
+
+            _draggedConversation = null;
+        }
+
+        /// <summary>
+        /// ⭐ 更新所有对话的排序顺序
+        /// </summary>
+        private void UpdateConversationSortOrder()
+        {
+            for (int i = 0; i < _viewModel.Conversations.Count; i++)
+            {
+                _viewModel.Conversations[i].SortOrder = i;
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 保存当前的自定义排序（保存对话ID列表）
+        /// </summary>
+        private void SaveConversationCustomSortOrder()
+        {
+            _conversationCustomSortOrder = _viewModel.Conversations.Select(c => c.Id).ToList();
+        }
+
+        /// <summary>
+        /// ⭐ 按时间排序（右键菜单）
+        /// </summary>
+        private void SortConversationsByTime_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 在排序之前，保存当前的拖动排序（以便稍后恢复）
+                if (_conversationCustomSortOrder == null || _conversationCustomSortOrder.Count == 0)
+                {
+                    SaveConversationCustomSortOrder();
+                }
+                
+                var sortedConversations = _viewModel.Conversations
+                    .OrderByDescending(c => c.UpdatedAt)
+                    .ToList();
+
+                _viewModel.Conversations.Clear();
+                foreach (var conv in sortedConversations)
+                {
+                    _viewModel.Conversations.Add(conv);
+                }
+
+                UpdateConversationSortOrder();
+                _viewModel.SaveData();
+
+                System.Diagnostics.Debug.WriteLine("✅ 对话已按时间排序");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 排序失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 恢复自定义排序（右键菜单）
+        /// </summary>
+        private void RestoreConversationCustomSort_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_conversationCustomSortOrder == null || _conversationCustomSortOrder.Count == 0)
+                {
+                    System.Diagnostics.Debug.WriteLine("ℹ️ 没有保存的自定义排序");
+                    return;
+                }
+                
+                // 根据保存的ID列表恢复顺序
+                var sortedConversations = new List<Conversation>();
+                foreach (var convId in _conversationCustomSortOrder)
+                {
+                    var conv = _viewModel.Conversations.FirstOrDefault(c => c.Id == convId);
+                    if (conv != null)
+                    {
+                        sortedConversations.Add(conv);
+                    }
+                }
+                
+                // 处理可能新增的对话（不在保存的排序中）
+                foreach (var conv in _viewModel.Conversations)
+                {
+                    if (!sortedConversations.Contains(conv))
+                    {
+                        sortedConversations.Add(conv);
+                    }
+                }
+                
+                // 清空并重新添加
+                _viewModel.Conversations.Clear();
+                foreach (var conv in sortedConversations)
+                {
+                    _viewModel.Conversations.Add(conv);
+                }
+                
+                UpdateConversationSortOrder();
+                _viewModel.SaveData();
+
+                System.Diagnostics.Debug.WriteLine("✅ 已恢复自定义排序");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 恢复排序失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// ⭐ 辅助方法：查找父级元素
+        /// </summary>
+        private static T FindAncestor<T>(DependencyObject current) where T : DependencyObject
+        {
+            do
+            {
+                if (current is T)
+                {
+                    return (T)current;
+                }
+                current = VisualTreeHelper.GetParent(current);
+            }
+            while (current != null);
+            return null;
+        }
+
+        #endregion
 
         /// <summary>
         /// WebView2 鼠标进入事件 - 自动获得焦点
@@ -1258,69 +1529,17 @@ namespace AiCallPlatform
         /// <summary>
         /// 对话列表选择变化事件
         /// </summary>
-        private async void ConversationListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void ConversationListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            // ⭐⭐⭐ 保存旧对话的输入框内容
-            if (e.RemovedItems.Count > 0 && e.RemovedItems[0] is Conversation oldConversation)
-            {
-                // 从WebView2获取当前输入框内容
-                if (_isWebViewInitialized)
-                {
-                    try
-                    {
-                        var script = "window.chatApi ? window.chatApi.getInputText() : ''";
-                        var result = await ChatView.CoreWebView2.ExecuteScriptAsync(script);
-                        var inputText = System.Text.Json.JsonSerializer.Deserialize<string>(result);
-                        
-                        if (!string.IsNullOrWhiteSpace(inputText))
-                        {
-                            oldConversation.PendingInput = inputText;
-                            _viewModel.SaveData(); // 保存暂存内容
-                            System.Diagnostics.Debug.WriteLine($"✓ 已保存对话 {oldConversation.Title} 的输入内容: {inputText.Substring(0, Math.Min(50, inputText.Length))}...");
-                        }
-                        else
-                        {
-                            oldConversation.PendingInput = null;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"✗ 保存输入内容失败: {ex.Message}");
-                    }
-                }
-            }
-
-            // ⭐⭐⭐ 加载新对话的暂存输入内容
+            // ⭐⭐⭐ 切换对话时，如果目录面板是打开的，刷新目录
             if (e.AddedItems.Count > 0 && e.AddedItems[0] is Conversation newConversation)
             {
-                // 延迟一点加载，确保WebView2已切换到新对话
-                await Task.Delay(100);
-                
-                if (_isWebViewInitialized && !string.IsNullOrWhiteSpace(newConversation.PendingInput))
-                {
-                    try
-                    {
-                        var escapedInput = System.Text.Json.JsonSerializer.Serialize(newConversation.PendingInput);
-                        var script = $"window.chatApi && window.chatApi.setInputText({escapedInput})";
-                        await ChatView.CoreWebView2.ExecuteScriptAsync(script);
-                        System.Diagnostics.Debug.WriteLine($"✓ 已加载对话 {newConversation.Title} 的暂存输入内容");
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"✗ 加载暂存输入内容失败: {ex.Message}");
-                    }
-                }
-                
-                // ⭐⭐⭐ 如果目录面板是打开的，刷新目录
                 if (TocPanel.Visibility == Visibility.Visible)
                 {
                     GenerateTocItems();
                     System.Diagnostics.Debug.WriteLine($"✓ 已刷新对话 {newConversation.Title} 的目录");
                 }
             }
-
-            // ListBox 的 Extended 模式自动支持 Ctrl 和 Shift 多选
-            // 这里可以添加额外的逻辑，比如更新选中数量显示等
         }
 
         /// <summary>
@@ -5462,32 +5681,64 @@ namespace AiCallPlatform
                 {
                     try
                     {
+                        // ⭐ 提取标题文本（去除emoji前缀）
+                        var titleText = tocItem.Title.Replace("👤 ", "").Replace("🤖 ", "").Trim();
+                        var escapedTitle = System.Text.Json.JsonSerializer.Serialize(titleText);
+                        
                         // 使用JavaScript滚动到指定消息并高亮
                         var script = $@"
                             (function() {{
                                 var msgElement = document.getElementById('msg-{tocItem.MessageId}');
-                                if (msgElement) {{
-                                    // 滚动到消息（定位到页面中间）
-                                    msgElement.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
-                                    
-                                    // 找到消息内容区域
-                                    var contentElement = msgElement.querySelector('.msg-content');
-                                    if (contentElement) {{
-                                        // 高亮效果 - 应用到内容区域
-                                        contentElement.style.transition = 'box-shadow 0.3s, transform 0.3s';
-                                        contentElement.style.boxShadow = '0 0 20px rgba(33, 150, 243, 0.6), 0 0 40px rgba(33, 150, 243, 0.3)';
-                                        contentElement.style.transform = 'scale(1.02)';
-                                        
-                                        // 2秒后移除高亮
-                                        setTimeout(function() {{
-                                            contentElement.style.boxShadow = '';
-                                            contentElement.style.transform = '';
-                                        }}, 2000);
+                                if (!msgElement) return false;
+                                
+                                var targetElement = null;
+                                var titleText = {escapedTitle};
+                                
+                                // ⭐ 尝试查找标题元素（h1-h6）
+                                var headings = msgElement.querySelectorAll('h1, h2, h3, h4, h5, h6');
+                                for (var i = 0; i < headings.length; i++) {{
+                                    if (headings[i].textContent.includes(titleText.substring(0, 20))) {{
+                                        targetElement = headings[i];
+                                        break;
+                                    }}
+                                }}
+                                
+                                // 如果没找到标题，使用消息内容区域
+                                if (!targetElement) {{
+                                    targetElement = msgElement.querySelector('.msg-content') || msgElement;
+                                }}
+                                
+                                // 滚动到目标元素
+                                targetElement.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                                
+                                // ⭐ 黄色闪烁高亮效果
+                                var originalBg = targetElement.style.backgroundColor;
+                                var originalTransition = targetElement.style.transition;
+                                
+                                targetElement.style.transition = 'background-color 0.3s ease';
+                                targetElement.style.backgroundColor = '#FFD700';  // 金黄色
+                                
+                                // 闪烁3次
+                                var flashCount = 0;
+                                var flashInterval = setInterval(function() {{
+                                    flashCount++;
+                                    if (flashCount % 2 === 0) {{
+                                        targetElement.style.backgroundColor = '#FFD700';
+                                    }} else {{
+                                        targetElement.style.backgroundColor = originalBg || 'transparent';
                                     }}
                                     
-                                    return true;
-                                }}
-                                return false;
+                                    if (flashCount >= 6) {{
+                                        clearInterval(flashInterval);
+                                        // 恢复原始样式
+                                        setTimeout(function() {{
+                                            targetElement.style.backgroundColor = originalBg || '';
+                                            targetElement.style.transition = originalTransition || '';
+                                        }}, 300);
+                                    }}
+                                }}, 300);
+                                
+                                return true;
                             }})();
                         ";
                         
@@ -5505,6 +5756,26 @@ namespace AiCallPlatform
         /// <summary>
         /// 生成目录项（基于当前对话的消息）
         /// </summary>
+        /// <summary>
+        /// ⭐ 更新目录项（仅在目录面板可见时更新）
+        /// </summary>
+        private void UpdateTocItems()
+        {
+            try
+            {
+                // 只有在目录面板可见时才更新
+                if (TocPanel.Visibility == Visibility.Visible)
+                {
+                    GenerateTocItems();
+                    System.Diagnostics.Debug.WriteLine($"✓ 目录已实时更新");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 更新目录失败: {ex.Message}");
+            }
+        }
+
         private void GenerateTocItems()
         {
             try
@@ -6115,20 +6386,6 @@ namespace AiCallPlatform
                             }
                             break;
                         
-                        case "inputChanged":
-                            // ⭐⭐⭐ 输入框内容变化，更新当前对话的PendingInput
-                            if (message.TryGetValue("text", out var inputText))
-                            {
-                                var inputStr = inputText.ToString();
-                                if (_viewModel?.CurrentConversation != null)
-                                {
-                                    _viewModel.CurrentConversation.PendingInput = inputStr;
-                                    // 不需要立即保存，会在切换对话时自动保存
-                                    System.Diagnostics.Debug.WriteLine($"✅ 输入框内容已更新：{inputStr.Length} 字符");
-                                }
-                            }
-                            break;
-                            
                         case "exportSingleMessage":
                             // 【设置模块】导出单个消息
                             System.Diagnostics.Debug.WriteLine("📥 收到单条消息导出请求");
@@ -6344,6 +6601,24 @@ namespace AiCallPlatform
         }
 
         /// <summary>
+        /// 对话切换事件处理 - 清空WebView2输入框
+        /// </summary>
+        private async void OnConversationSwitched(object sender, Conversation conversation)
+        {
+            if (!_isWebViewInitialized || conversation == null) return;
+
+            try
+            {
+                // 切换对话时清空输入框
+                await ClearWebViewInput();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 清空 WebView2 输入框失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// 流式输出完成事件处理 - 确保最后一条消息同步到WebView
         /// </summary>
         private async void OnStreamingCompleted(object sender, Message completedMessage)
@@ -6381,6 +6656,9 @@ namespace AiCallPlatform
                 await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.endStreaming()");
                 
                 System.Diagnostics.Debug.WriteLine($"✅ [MainWindow] 流式输出完成处理已完成");
+                
+                // ⭐ 步骤3：更新目录导航
+                UpdateTocItems();
                 
                 // 清理流式输出记录
                 _streamingMessageLastLength.Remove(completedMessage);
@@ -6559,6 +6837,43 @@ namespace AiCallPlatform
         public async void RefreshQuickPhrasesInChat()
         {
             await SyncQuickPhrasesToWebView();
+        }
+
+        /// <summary>
+        /// 清空 WebView2 输入框
+        /// </summary>
+        public async Task ClearWebViewInput()
+        {
+            if (_isWebViewInitialized && ChatView?.CoreWebView2 != null)
+            {
+                try
+                {
+                    await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.clearInput()");
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 清空 WebView2 输入框失败：{ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 设置 WebView2 输入框文本
+        /// </summary>
+        public async Task SetWebViewInputText(string text)
+        {
+            if (_isWebViewInitialized && ChatView?.CoreWebView2 != null)
+            {
+                try
+                {
+                    var escapedText = System.Text.Json.JsonSerializer.Serialize(text);
+                    await ChatView.CoreWebView2.ExecuteScriptAsync($"window.chatApi.setInputText({escapedText})");
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 设置 WebView2 输入框文本失败：{ex.Message}");
+                }
+            }
         }
 
         /// <summary>

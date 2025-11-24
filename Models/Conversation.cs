@@ -38,6 +38,11 @@ namespace AiCallPlatform.Models
         /// </summary>
         public int TotalCompletionTokens { get; set; }
 
+        /// <summary>
+        /// 排序顺序（用于自定义拖拽排序）
+        /// </summary>
+        public int SortOrder { get; set; }
+
         private bool _isSelected;
         /// <summary>
         /// 是否被选中（用于多选导出）
@@ -46,33 +51,6 @@ namespace AiCallPlatform.Models
         {
             get => _isSelected;
             set => SetProperty(ref _isSelected, value);
-        }
-
-        private string _pendingInput;
-        /// <summary>
-        /// 暂存的输入内容（未发送的文本）
-        /// </summary>
-        public string PendingInput
-        {
-            get => _pendingInput;
-            set
-            {
-                if (SetProperty(ref _pendingInput, value))
-                {
-                    // 更新HasPendingInput属性
-                    HasPendingInput = !string.IsNullOrWhiteSpace(value);
-                }
-            }
-        }
-
-        private bool _hasPendingInput;
-        /// <summary>
-        /// 是否有待发送内容（用于UI提示）
-        /// </summary>
-        public bool HasPendingInput
-        {
-            get => _hasPendingInput;
-            set => SetProperty(ref _hasPendingInput, value);
         }
 
         public Conversation()

@@ -2382,23 +2382,20 @@
              * 清空输入框
              */
             clearInput() {
+                isProgrammaticChange = true;
                 inputEl.innerHTML = '';
                 pendingImages = [];
-                
-                // ⭐⭐⭐ 通知C#清空PendingInput
-                if (window.chrome && window.chrome.webview) {
-                    window.chrome.webview.postMessage({
-                        type: 'inputChanged',
-                        text: ''
-                    });
-                }
+                setTimeout(() => { isProgrammaticChange = false; }, 50);
             },
             
             /**
              * 设置输入框文本
              */
             setInputText(text) {
+                isProgrammaticChange = true;
                 inputEl.innerText = text;
+                this.focusInput();
+                setTimeout(() => { isProgrammaticChange = false; }, 50);
             },
             
             /**
@@ -2606,24 +2603,8 @@
             // 不需要额外处理，contenteditable 元素默认支持 Enter 换行
         });
         
-        // ⭐⭐⭐ 监听输入框内容变化，实时同步到C#
-        let inputSyncTimeout = null;
-        inputEl.addEventListener('input', () => {
-            // 防抖：500ms后同步（避免频繁通知）
-            if (inputSyncTimeout) {
-                clearTimeout(inputSyncTimeout);
-            }
-            inputSyncTimeout = setTimeout(() => {
-                const text = inputEl.innerText.trim();
-                if (window.chrome && window.chrome.webview) {
-                    window.chrome.webview.postMessage({
-                        type: 'inputChanged',
-                        text: text
-                    });
-                    console.log('📝 输入框内容已同步到C#:', text.length + ' 字符');
-                }
-            }, 500);
-        });
+        // ⭐ 全局变量：防止程序设置内容时触发 input 事件
+        let isProgrammaticChange = false;
         
         // ============ Emoji 面板功能 ============
         const emojiBtn = document.getElementById('emojiBtn');

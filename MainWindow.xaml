@@ -1346,6 +1346,12 @@
                             SelectionChanged="ConversationListBox_SelectionChanged"
                             KeyDown="ConversationListBox_KeyDown"
                             MouseEnter="ConversationListBox_MouseEnter"
+                            PreviewMouseLeftButtonDown="ConversationListBox_PreviewMouseLeftButtonDown"
+                            PreviewMouseMove="ConversationListBox_PreviewMouseMove"
+                            DragOver="ConversationListBox_DragOver"
+                            Drop="ConversationListBox_Drop"
+                            DragLeave="ConversationListBox_DragLeave"
+                            AllowDrop="True"
                             Padding="0,4,2,4">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -1368,6 +1374,11 @@
                                             <MenuItem Header="🗑️ 删除" 
                                                      Click="DeleteConversationFromMenu_Click"
                                                      Tag="{Binding}"/>
+                                            <Separator/>
+                                            <MenuItem Header="📅 按时间排序" 
+                                                     Click="SortConversationsByTime_Click"/>
+                                            <MenuItem Header="↩️ 恢复自定义排序" 
+                                                     Click="RestoreConversationCustomSort_Click"/>
                                         </ContextMenu>
                                     </Grid.ContextMenu>
 
@@ -1385,18 +1396,6 @@
                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                   Opacity="0.7"
                                                   Margin="0,2,0,0"/>
-                                        <!-- ⭐⭐⭐ 待发送内容提示 -->
-                                        <Border Background="#FFA726"
-                                                CornerRadius="3"
-                                                Padding="4,2"
-                                                Margin="0,4,0,0"
-                                                Visibility="{Binding HasPendingInput, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <TextBlock Text="📝 有待发送内容" 
-                                                      FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.64}" 
-                                                      FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
-                                                      Foreground="White"
-                                                      FontWeight="Medium"/>
-                                        </Border>
                                     </StackPanel>
 
                                     <!-- 删除按钮 - 默认隐藏，悬停时淡入显示 -->
@@ -1481,6 +1480,25 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    
+                    <!-- ⭐ 对话列表拖拽排序指示线（放在 ListBox 之后，确保在最上层） -->
+                    <Border x:Name="ConversationDropIndicator"
+                            Grid.Row="2"
+                            Height="3"
+                            Background="#2196F3"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Top"
+                            Visibility="Collapsed"
+                            IsHitTestVisible="False"
+                            Panel.ZIndex="100"
+                            Margin="8,0">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#2196F3" 
+                                            BlurRadius="6" 
+                                            ShadowDepth="0" 
+                                            Opacity="0.8"/>
+                        </Border.Effect>
+                    </Border>
                 </Grid>
 
                 <!-- 底部按钮区域 -->
