@@ -90,6 +90,13 @@ namespace AiCallPlatform.ViewModels
             set => SetProperty(ref _messages, value);
         }
 
+        private ObservableCollection<TocItem> _tocItems;
+        public ObservableCollection<TocItem> TocItems
+        {
+            get => _tocItems;
+            set => SetProperty(ref _tocItems, value);
+        }
+
         private string _inputText;
         public string InputText
         {
@@ -313,6 +320,7 @@ namespace AiCallPlatform.ViewModels
             Groups = new ObservableCollection<ConversationGroup>();
             Conversations = new ObservableCollection<Conversation>();
             Messages = new ObservableCollection<Message>();
+            TocItems = new ObservableCollection<TocItem>();
             PreviewImages = new ObservableCollection<string>();
             ToolSteps = new ObservableCollection<Models.ToolStep>();
 
@@ -1153,11 +1161,20 @@ namespace AiCallPlatform.ViewModels
         /// </summary>
         private void OpenSettings()
         {
-            var settingsWindow = new SettingsWindow(_appData);
-            // 设置 Owner 以便居中显示在主窗口上
-            settingsWindow.Owner = Application.Current.MainWindow;
+            bool? result = null;
             
-            var result = settingsWindow.ShowDialog();
+            // ⭐⭐⭐ 使用主窗口的预加载设置窗口（提升打开速度）
+            if (Application.Current.MainWindow is MainWindow mainWindow)
+            {
+                result = mainWindow.ShowPreloadedSettings();
+            }
+            else
+            {
+                // 降级方案：如果获取主窗口失败，使用传统方式创建
+                var settingsWindow = new SettingsWindow(_appData);
+                settingsWindow.Owner = Application.Current.MainWindow;
+                result = settingsWindow.ShowDialog();
+            }
             
             // ⭐ 无论如何都保存数据和刷新API配置
             SaveData();
@@ -1736,6 +1753,37 @@ namespace AiCallPlatform.ViewModels
 
             System.Diagnostics.Debug.WriteLine($"🔍 联网搜索状态更新: {WebSearchStatusMessage}");
         }
+    }
+
+    /// <summary>
+    /// 目录导航项
+    /// </summary>
+    public class TocItem
+    {
+        /// <summary>
+        /// 目录标题
+        /// </summary>
+        public string Title { get; set; }
+
+        /// <summary>
+        /// 时间信息
+        /// </summary>
+        public string TimeInfo { get; set; }
+
+        /// <summary>
+        /// 模型信息
+        /// </summary>
+        public string ModelInfo { get; set; }
+
+        /// <summary>
+        /// 消息ID（用于定位）
+        /// </summary>
+        public string MessageId { get; set; }
+
+        /// <summary>
+        /// 标题级别（Markdown标题等级，用于缩进）
+        /// </summary>
+        public int Level { get; set; }
     }
 }
 

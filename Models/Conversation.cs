@@ -48,6 +48,33 @@ namespace AiCallPlatform.Models
             set => SetProperty(ref _isSelected, value);
         }
 
+        private string _pendingInput;
+        /// <summary>
+        /// 暂存的输入内容（未发送的文本）
+        /// </summary>
+        public string PendingInput
+        {
+            get => _pendingInput;
+            set
+            {
+                if (SetProperty(ref _pendingInput, value))
+                {
+                    // 更新HasPendingInput属性
+                    HasPendingInput = !string.IsNullOrWhiteSpace(value);
+                }
+            }
+        }
+
+        private bool _hasPendingInput;
+        /// <summary>
+        /// 是否有待发送内容（用于UI提示）
+        /// </summary>
+        public bool HasPendingInput
+        {
+            get => _hasPendingInput;
+            set => SetProperty(ref _hasPendingInput, value);
+        }
+
         public Conversation()
         {
             Id = Guid.NewGuid().ToString();

@@ -32,6 +32,7 @@ namespace AiCallPlatform
         private bool _isMinimizeButtonClicked = false; // 标记是否是点击最小化按钮触发的
         private bool _isFromCloseDialog = false; // 标记是否来自关闭确认对话框
         private Window _shortcutsWindow = null; // 快捷键列表窗口实例
+        private SettingsWindow _preloadedSettingsWindow = null; // ⭐ 预加载的设置窗口实例
         // private System.Windows.Threading.DispatcherTimer _focusTrackingTimer; // 智能焦点跟随定时器 - 已禁用
 
         public MainWindow()
@@ -835,6 +836,25 @@ namespace AiCallPlatform
                     }
                 });
             });
+            
+            // ⭐⭐⭐ 预加载设置窗口（在后台创建，提升打开速度）
+            Task.Run(async () =>
+            {
+                await Task.Delay(1000); // 等待主窗口完全初始化
+                
+                Dispatcher.Invoke(() =>
+                {
+                    try
+                    {
+                        PreloadSettingsWindow();
+                        System.Diagnostics.Debug.WriteLine("✓ 设置窗口预加载完成");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✗ 设置窗口预加载失败：{ex.Message}");
+                    }
+                });
+            });
         }
 
         /// <summary>
@@ -1238,8 +1258,67 @@ namespace AiCallPlatform
         /// <summary>
         /// 对话列表选择变化事件
         /// </summary>
-        private void ConversationListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void ConversationListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // ⭐⭐⭐ 保存旧对话的输入框内容
+            if (e.RemovedItems.Count > 0 && e.RemovedItems[0] is Conversation oldConversation)
+            {
+                // 从WebView2获取当前输入框内容
+                if (_isWebViewInitialized)
+                {
+                    try
+                    {
+                        var script = "window.chatApi ? window.chatApi.getInputText() : ''";
+                        var result = await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                        var inputText = System.Text.Json.JsonSerializer.Deserialize<string>(result);
+                        
+                        if (!string.IsNullOrWhiteSpace(inputText))
+                        {
+                            oldConversation.PendingInput = inputText;
+                            _viewModel.SaveData(); // 保存暂存内容
+                            System.Diagnostics.Debug.WriteLine($"✓ 已保存对话 {oldConversation.Title} 的输入内容: {inputText.Substring(0, Math.Min(50, inputText.Length))}...");
+                        }
+                        else
+                        {
+                            oldConversation.PendingInput = null;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✗ 保存输入内容失败: {ex.Message}");
+                    }
+                }
+            }
+
+            // ⭐⭐⭐ 加载新对话的暂存输入内容
+            if (e.AddedItems.Count > 0 && e.AddedItems[0] is Conversation newConversation)
+            {
+                // 延迟一点加载，确保WebView2已切换到新对话
+                await Task.Delay(100);
+                
+                if (_isWebViewInitialized && !string.IsNullOrWhiteSpace(newConversation.PendingInput))
+                {
+                    try
+                    {
+                        var escapedInput = System.Text.Json.JsonSerializer.Serialize(newConversation.PendingInput);
+                        var script = $"window.chatApi && window.chatApi.setInputText({escapedInput})";
+                        await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                        System.Diagnostics.Debug.WriteLine($"✓ 已加载对话 {newConversation.Title} 的暂存输入内容");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✗ 加载暂存输入内容失败: {ex.Message}");
+                    }
+                }
+                
+                // ⭐⭐⭐ 如果目录面板是打开的，刷新目录
+                if (TocPanel.Visibility == Visibility.Visible)
+                {
+                    GenerateTocItems();
+                    System.Diagnostics.Debug.WriteLine($"✓ 已刷新对话 {newConversation.Title} 的目录");
+                }
+            }
+
             // ListBox 的 Extended 模式自动支持 Ctrl 和 Shift 多选
             // 这里可以添加额外的逻辑，比如更新选中数量显示等
         }
@@ -3142,6 +3221,71 @@ namespace AiCallPlatform
         }
 
         /// <summary>
+        /// 预加载设置窗口（在后台创建，提升打开速度）
+        /// </summary>
+        private void PreloadSettingsWindow()
+        {
+            try
+            {
+                if (_preloadedSettingsWindow == null && _viewModel?.AppData != null)
+                {
+                    _preloadedSettingsWindow = new SettingsWindow(_viewModel.AppData);
+                    _preloadedSettingsWindow.Owner = this;
+                    
+                    // ⭐ 监听窗口关闭事件，改为隐藏而不是销毁
+                    _preloadedSettingsWindow.Closing += (s, e) =>
+                    {
+                        // 如果不是真正关闭，则隐藏窗口
+                        if (!_isReallyClosing)
+                        {
+                            e.Cancel = true;
+                            _preloadedSettingsWindow.Hide();
+                            System.Diagnostics.Debug.WriteLine("✓ 设置窗口已隐藏（保持实例）");
+                        }
+                    };
+                    
+                    System.Diagnostics.Debug.WriteLine("✓ 设置窗口实例已创建");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 预加载设置窗口失败：{ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 显示预加载的设置窗口（供 ViewModel 调用）
+        /// </summary>
+        public bool? ShowPreloadedSettings()
+        {
+            try
+            {
+                // 如果预加载的窗口不存在，立即创建一个
+                if (_preloadedSettingsWindow == null)
+                {
+                    PreloadSettingsWindow();
+                }
+                
+                if (_preloadedSettingsWindow != null)
+                {
+                    // 显示窗口
+                    _preloadedSettingsWindow.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                    var result = _preloadedSettingsWindow.ShowDialog();
+                    System.Diagnostics.Debug.WriteLine($"✓ 设置窗口已显示，结果：{result}");
+                    return result;
+                }
+                
+                System.Diagnostics.Debug.WriteLine("⚠️ 设置窗口实例为 null");
+                return null;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 显示设置窗口失败：{ex.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>
         /// 窗口状态变化（修复版，区分用户点击和自动触发）
         /// </summary>
         private void MainWindow_StateChanged(object sender, EventArgs e)
@@ -4954,6 +5098,202 @@ namespace AiCallPlatform
         }
 
         /// <summary>
+        /// 切换目录面板显示/隐藏
+        /// </summary>
+        private void TocToggle_Click(object sender, RoutedEventArgs e)
+        {
+            if (TocPanel.Visibility == Visibility.Visible)
+            {
+                // 隐藏目录面板
+                AnimateTocPanel(false);
+            }
+            else
+            {
+                // 显示目录面板前，先生成目录项
+                GenerateTocItems();
+                AnimateTocPanel(true);
+            }
+        }
+
+        /// <summary>
+        /// 关闭目录面板
+        /// </summary>
+        private void CloseTocPanel_Click(object sender, RoutedEventArgs e)
+        {
+            AnimateTocPanel(false);
+        }
+
+        /// <summary>
+        /// 目录项点击事件 - 定位到对应消息
+        /// </summary>
+        private async void TocItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.Tag is ViewModels.TocItem tocItem)
+            {
+                // 通过JavaScript定位到对应的消息
+                if (_isWebViewInitialized && !string.IsNullOrEmpty(tocItem.MessageId))
+                {
+                    try
+                    {
+                        // 使用JavaScript滚动到指定消息并高亮
+                        var script = $@"
+                            (function() {{
+                                var msgElement = document.getElementById('msg-{tocItem.MessageId}');
+                                if (msgElement) {{
+                                    // 滚动到消息（定位到页面中间）
+                                    msgElement.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                                    
+                                    // 找到消息内容区域
+                                    var contentElement = msgElement.querySelector('.msg-content');
+                                    if (contentElement) {{
+                                        // 高亮效果 - 应用到内容区域
+                                        contentElement.style.transition = 'box-shadow 0.3s, transform 0.3s';
+                                        contentElement.style.boxShadow = '0 0 20px rgba(33, 150, 243, 0.6), 0 0 40px rgba(33, 150, 243, 0.3)';
+                                        contentElement.style.transform = 'scale(1.02)';
+                                        
+                                        // 2秒后移除高亮
+                                        setTimeout(function() {{
+                                            contentElement.style.boxShadow = '';
+                                            contentElement.style.transform = '';
+                                        }}, 2000);
+                                    }}
+                                    
+                                    return true;
+                                }}
+                                return false;
+                            }})();
+                        ";
+                        
+                        var result = await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                        System.Diagnostics.Debug.WriteLine($"✓ 定位到目录项: {tocItem.Title}, 结果: {result}");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✗ 定位失败: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 生成目录项（基于当前对话的消息）
+        /// </summary>
+        private void GenerateTocItems()
+        {
+            try
+            {
+                _viewModel.TocItems.Clear();
+
+                if (_viewModel?.CurrentConversation == null || _viewModel.Messages == null)
+                {
+                    return;
+                }
+
+                // 获取当前模型名称
+                var currentModelName = _viewModel?.CurrentApiConfig?.Name ?? "AI";
+
+                foreach (var message in _viewModel.Messages)
+                {
+                    // 为每条消息创建一个目录项
+                    var title = "";
+                    
+                    if (message.Role == MessageRole.User)
+                    {
+                        // 用户消息：取前50个字符作为标题
+                        title = message.Content.Length > 50 
+                            ? message.Content.Substring(0, 50) + "..." 
+                            : message.Content;
+                        title = "👤 " + title;
+                    }
+                    else if (message.Role == MessageRole.Assistant)
+                    {
+                        // AI消息：尝试提取Markdown标题或取前50个字符
+                        var mdHeadings = ExtractMarkdownHeadings(message.Content);
+                        if (mdHeadings.Count > 0)
+                        {
+                            // 如果有Markdown标题，为每个标题创建一个目录项
+                            foreach (var heading in mdHeadings)
+                            {
+                                _viewModel.TocItems.Add(new ViewModels.TocItem
+                                {
+                                    Title = "🤖 " + heading.Item1,
+                                    TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
+                                    ModelInfo = currentModelName,
+                                    MessageId = message.Id,
+                                    Level = heading.Item2
+                                });
+                            }
+                            continue;
+                        }
+                        else
+                        {
+                            // 没有标题，使用前50个字符
+                            title = message.Content.Length > 50 
+                                ? message.Content.Substring(0, 50) + "..." 
+                                : message.Content;
+                            title = "🤖 " + title;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(title))
+                    {
+                        _viewModel.TocItems.Add(new ViewModels.TocItem
+                        {
+                            Title = title,
+                            TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
+                            ModelInfo = message.Role == MessageRole.User ? "User" : currentModelName,
+                            MessageId = message.Id,
+                            Level = 0
+                        });
+                    }
+                }
+
+                System.Diagnostics.Debug.WriteLine($"✓ 生成目录项: {_viewModel.TocItems.Count} 个");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 生成目录项失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 提取Markdown标题
+        /// </summary>
+        private List<Tuple<string, int>> ExtractMarkdownHeadings(string content)
+        {
+            var headings = new List<Tuple<string, int>>();
+            
+            if (string.IsNullOrEmpty(content))
+                return headings;
+
+            var lines = content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var line in lines)
+            {
+                var trimmed = line.Trim();
+                if (trimmed.StartsWith("#"))
+                {
+                    // 计算标题级别
+                    int level = 0;
+                    while (level < trimmed.Length && trimmed[level] == '#')
+                    {
+                        level++;
+                    }
+
+                    if (level > 0 && level <= 6 && trimmed.Length > level)
+                    {
+                        var title = trimmed.Substring(level).Trim();
+                        if (!string.IsNullOrEmpty(title))
+                        {
+                            headings.Add(Tuple.Create(title, level));
+                        }
+                    }
+                }
+            }
+
+            return headings;
+        }
+
+        /// <summary>
         /// 动画显示/隐藏工具步骤面板
         /// </summary>
         private void AnimateToolStepsPanel(bool show)
@@ -4992,6 +5332,33 @@ namespace AiCallPlatform
                 };
                 
                 ToolStepsColumn.BeginAnimation(ColumnDefinition.WidthProperty, animation);
+            }
+        }
+
+        /// <summary>
+        /// 动画显示/隐藏目录面板
+        /// </summary>
+        private void AnimateTocPanel(bool show)
+        {
+            if (show)
+            {
+                // 显示面板和分隔条
+                TocPanel.Visibility = Visibility.Visible;
+                TocGridSplitter.Visibility = Visibility.Visible;
+                
+                // 直接设置宽度（简单高效）
+                TocPanelColumn.Width = new GridLength(280);
+                
+                System.Diagnostics.Debug.WriteLine("✓ 目录面板已展开");
+            }
+            else
+            {
+                // 直接设置宽度为0并隐藏
+                TocPanelColumn.Width = new GridLength(0);
+                TocPanel.Visibility = Visibility.Collapsed;
+                TocGridSplitter.Visibility = Visibility.Collapsed;
+                
+                System.Diagnostics.Debug.WriteLine("✓ 目录面板已收起");
             }
         }
 
@@ -5420,6 +5787,20 @@ namespace AiCallPlatform
                                 }
                             }
                             break;
+                        
+                        case "inputChanged":
+                            // ⭐⭐⭐ 输入框内容变化，更新当前对话的PendingInput
+                            if (message.TryGetValue("text", out var inputText))
+                            {
+                                var inputStr = inputText.ToString();
+                                if (_viewModel?.CurrentConversation != null)
+                                {
+                                    _viewModel.CurrentConversation.PendingInput = inputStr;
+                                    // 不需要立即保存，会在切换对话时自动保存
+                                    System.Diagnostics.Debug.WriteLine($"✅ 输入框内容已更新：{inputStr.Length} 字符");
+                                }
+                            }
+                            break;
                             
                         case "exportSingleMessage":
                             // 【设置模块】导出单个消息
@@ -5561,7 +5942,8 @@ namespace AiCallPlatform
                             }
                             
                             var content = System.Text.Json.JsonSerializer.Serialize(msg.Content ?? "");
-                            var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson})";
+                            var messageIdJson = System.Text.Json.JsonSerializer.Serialize(msg.Id);
+                            var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson}, {messageIdJson})";
                             var scriptLength = script.Length;
                             
                             System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {scriptLength} ({scriptLength / 1024:F1} KB)");
@@ -5590,7 +5972,8 @@ namespace AiCallPlatform
                                             Text = msg.Quote.Text,
                                             FullText = msg.Quote.FullText,
                                             IsPartial = msg.Quote.IsPartial
-                                        } : null
+                                        } : null,
+                                        messageId = msg.Id
                                     };
                                     
                                     var json = System.Text.Json.JsonSerializer.Serialize(messageData);
@@ -5787,13 +6170,15 @@ namespace AiCallPlatform
                         System.Diagnostics.Debug.WriteLine($"📑 历史消息包含引用: {(msg.Quote.IsPartial ? "部分" : "完整")}");
                     }
                     
-                    var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson})";
+                    // ⭐⭐⭐ 传递消息ID，用于目录定位
+                    var messageIdJson = System.Text.Json.JsonSerializer.Serialize(msg.Id);
+                    var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson}, {messageIdJson})";
                     System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}");
                     
                     try
                     {
                         await ChatView.CoreWebView2.ExecuteScriptAsync(script);
-                        System.Diagnostics.Debug.WriteLine($"✅ 历史消息同步成功");
+                        System.Diagnostics.Debug.WriteLine($"✅ 历史消息同步成功 (ID: {msg.Id})");
                     }
                     catch (Exception ex)
                     {

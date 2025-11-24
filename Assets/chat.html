@@ -1292,7 +1292,7 @@
         
         /* 输入区域已移到 WPF 中，无需额外样式 */
         
-        /* 滚动条样式 */
+        /* 滚动条样式 - 明亮模式 */
         ::-webkit-scrollbar {
             width: 8px;
             height: 8px;
@@ -1309,6 +1309,19 @@
         
         ::-webkit-scrollbar-thumb:hover {
             background: #999;
+        }
+        
+        /* 滚动条样式 - 暗黑模式 */
+        body.dark ::-webkit-scrollbar-thumb {
+            background: #555;
+        }
+        
+        body.dark ::-webkit-scrollbar-thumb:hover {
+            background: #777;
+        }
+        
+        body.dark ::-webkit-scrollbar-track {
+            background: transparent;
         }
         
         /* 流式输出光标动画 */
@@ -1889,10 +1902,17 @@
          * @param {string} markdownText - Markdown 格式的消息内容
          * @param {Array} attachments - 附件数组（可选）
          * @param {Object} quote - 引用信息（可选）
+         * @param {string} messageId - 消息ID（可选，用于目录定位）
          */
-        appendMessage(role, markdownText, attachments = null, quote = null) {
+        appendMessage(role, markdownText, attachments = null, quote = null, messageId = null) {
             const msgDiv = document.createElement('div');
             msgDiv.className = `msg ${role}`;
+            
+            // ⭐⭐⭐ 设置消息ID，用于目录定位
+            if (messageId) {
+                msgDiv.id = `msg-${messageId}`;
+                msgDiv.setAttribute('data-message-id', messageId);
+            }
             
             // 创建消息内容容器
             const contentDiv = document.createElement('div');
@@ -2364,6 +2384,14 @@
             clearInput() {
                 inputEl.innerHTML = '';
                 pendingImages = [];
+                
+                // ⭐⭐⭐ 通知C#清空PendingInput
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage({
+                        type: 'inputChanged',
+                        text: ''
+                    });
+                }
             },
             
             /**
@@ -2576,6 +2604,25 @@
             }
             // ⭐ 普通 Enter 键允许换行（不阻止默认行为）
             // 不需要额外处理，contenteditable 元素默认支持 Enter 换行
+        });
+        
+        // ⭐⭐⭐ 监听输入框内容变化，实时同步到C#
+        let inputSyncTimeout = null;
+        inputEl.addEventListener('input', () => {
+            // 防抖：500ms后同步（避免频繁通知）
+            if (inputSyncTimeout) {
+                clearTimeout(inputSyncTimeout);
+            }
+            inputSyncTimeout = setTimeout(() => {
+                const text = inputEl.innerText.trim();
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage({
+                        type: 'inputChanged',
+                        text: text
+                    });
+                    console.log('📝 输入框内容已同步到C#:', text.length + ' 字符');
+                }
+            }, 500);
         });
         
         // ============ Emoji 面板功能 ============
@@ -3276,10 +3323,12 @@
                         const role = data.role;
                         const content = data.content;
                         const attachments = data.attachments || null;
+                        const quote = data.quote || null;
+                        const messageId = data.messageId || null;
                         
-                        console.log(`📊 处理大数据消息: Role=${role}, Content长度=${content.length}, 附件=${attachments?.length || 0}`);
+                        console.log(`📊 处理大数据消息: Role=${role}, Content长度=${content.length}, 附件=${attachments?.length || 0}, ID=${messageId}`);
                         
-                        window.chatApi.appendMessage(role, content, attachments);
+                        window.chatApi.appendMessage(role, content, attachments, quote, messageId);
                     }
                 } catch (err) {
                     console.error('❌ 处理C#消息失败:', err);
