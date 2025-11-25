@@ -42,6 +42,7 @@
         <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
         <conv:FontSizeConverter x:Key="FontSizeConverter"/>
         <conv:TocIndentConverter x:Key="TocIndentConverter"/>
+        <conv:TextEllipsisConverter x:Key="TextEllipsisConverter"/>
 
         <!-- 超细现代化滚动条样式 - 垂直 -->
         <Style TargetType="{x:Type ScrollBar}">
@@ -733,10 +734,11 @@
                                                         </Style>
                                                     </ToggleButton.Style>
                                                 </ToggleButton>
-                                                <!-- 外部显示 - 仅显示文本居中 -->
+                                                <!-- 外部显示 - 仅显示文本居中，长名称省略 -->
                                                 <TextBlock x:Name="ContentSite"
                                                           IsHitTestVisible="False"
-                                                          Text="{Binding Path=SelectedItem.Name, RelativeSource={RelativeSource TemplatedParent}}"
+                                                          Text="{Binding Path=SelectedItem.Name, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TextEllipsisConverter}, ConverterParameter='5,3,10'}"
+                                                          ToolTip="{Binding Path=SelectedItem.Name, RelativeSource={RelativeSource TemplatedParent}}"
                                                           Margin="0,0,30,0"
                                                           VerticalAlignment="Center"
                                                           HorizontalAlignment="Center"
