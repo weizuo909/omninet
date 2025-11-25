@@ -788,6 +788,13 @@ namespace OMNINET
             Helpers.ThemeManager.ApplyTheme(this, mode);
             UpdateThemeButton(mode);
             
+            // ⭐⭐ 重新应用背景设置（避免壁纸被ThemeManager覆盖）
+            if (_viewModel?.AppData?.ThemeSettings != null)
+            {
+                Helpers.ThemeApplier.ApplyThemeSettings(this, _viewModel.AppData.ThemeSettings);
+                System.Diagnostics.Debug.WriteLine($"✅ 主题切换后重新应用背景设置");
+            }
+            
             // ⭐ 保存主题设置到配置文件（同时更新 TraySettings 和 ThemeSettings）
             if (_viewModel?.AppData?.TraySettings != null)
             {
