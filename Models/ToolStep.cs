@@ -11,6 +11,10 @@ namespace AiCallPlatform.Models
         UserRequest,       // 用户请求
         WebSearchCall,     // 联网搜索调用
         WebSearchResult,   // 联网搜索结果
+        FileSearchCall,    // 文件搜索调用 (Responses API)
+        FileSearchResult,  // 文件搜索结果
+        FunctionCall,      // 函数调用 (Responses API)
+        FunctionResult,    // 函数调用结果
         ToolCall,          // 其他工具调用
         ToolResult,        // 工具结果
         LLMResponse,       // LLM 响应

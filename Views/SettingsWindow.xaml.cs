@@ -1099,6 +1099,13 @@ namespace AiCallPlatform.Views
             ChkSendTemperature.IsChecked = config.SendTemperature; // ⭐ 加载是否发送 Temperature 的设置
             TxtMaxTokens.Text = config.MaxTokens.ToString();
             ChkIsDefault.IsChecked = config.IsDefault;
+            
+            // ⭐ 加载 API 模式和高级参数
+            SetApiModeToUI(config.ApiMode);
+            if (config.AdvancedParams != null)
+            {
+                LoadAdvancedParamsToUI(config.AdvancedParams);
+            }
         }
 
         private void SaveConfigFromForm(ApiConfig config)
@@ -1151,6 +1158,10 @@ namespace AiCallPlatform.Views
             config.Temperature = SliderTemperature.Value;
             config.SendTemperature = ChkSendTemperature.IsChecked == true; // ⭐ 保存是否发送 Temperature 的设置
             config.MaxTokens = int.TryParse(TxtMaxTokens.Text, out int maxTokens) ? maxTokens : 0;  // ⭐ 默认不限制（0 表示无限制）
+
+            // ⭐ 保存 API 模式和高级参数
+            config.ApiMode = GetCurrentApiMode();
+            config.AdvancedParams = GetCurrentAdvancedParams();
 
             if (ChkIsDefault.IsChecked == true)
             {
@@ -1243,6 +1254,278 @@ namespace AiCallPlatform.Views
             }
         }
 
+        #region 高级参数面板
+
+        /// <summary>
+        /// 高级参数按钮点击 - 展开/收起面板
+        /// </summary>
+        private void BtnAdvancedParams_Click(object sender, RoutedEventArgs e)
+        {
+            if (BtnAdvancedParams == null || PanelAdvancedParams == null) return;
+            
+            // ⭐ 直接根据 ToggleButton 的 IsChecked 状态操作，避免重复切换
+            if (BtnAdvancedParams.IsChecked == true)
+            {
+                PanelAdvancedParams.Visibility = Visibility.Visible;
+                if (TxtAdvancedArrow != null) TxtAdvancedArrow.Text = " ▲";
+                RefreshJsonPreview();
+            }
+            else
+            {
+                PanelAdvancedParams.Visibility = Visibility.Collapsed;
+                if (TxtAdvancedArrow != null) TxtAdvancedArrow.Text = " ▼";
+            }
+        }
+
+        /// <summary>
+        /// 关闭高级参数面板（红色关闭按钮）
+        /// </summary>
+        private void CloseAdvancedParams_Click(object sender, RoutedEventArgs e)
+        {
+            if (PanelAdvancedParams == null || BtnAdvancedParams == null) return;
+            
+            // ⭐ 先隐藏面板，再取消 ToggleButton 选中状态（不会触发重复切换）
+            PanelAdvancedParams.Visibility = Visibility.Collapsed;
+            if (TxtAdvancedArrow != null) TxtAdvancedArrow.Text = " ▼";
+            
+            // 临时移除事件处理，避免触发 Unchecked 事件导致重复切换
+            BtnAdvancedParams.Unchecked -= BtnAdvancedParams_Click;
+            BtnAdvancedParams.IsChecked = false;
+            BtnAdvancedParams.Unchecked += BtnAdvancedParams_Click;
+        }
+
+        /// <summary>
+        /// API 模式切换
+        /// </summary>
+        private void ApiMode_Changed(object sender, RoutedEventArgs e)
+        {
+            // 避免初始化时触发
+            if (!IsLoaded || PanelAdvancedParams?.Visibility != Visibility.Visible) return;
+            
+            // 刷新 JSON 预览
+            RefreshJsonPreview();
+        }
+
+        /// <summary>
+        /// 复制 JSON 预览到剪贴板
+        /// </summary>
+        private void CopyJsonPreview_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Clipboard.SetText(TxtJsonPreview.Text);
+                MessageBox.Show("✅ 已复制到剪贴板！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"复制失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 刷新 JSON 预览
+        /// </summary>
+        private void RefreshJsonPreview_Click(object sender, RoutedEventArgs e)
+        {
+            RefreshJsonPreview();
+        }
+
+        /// <summary>
+        /// 参数变化时刷新预览（CheckBox 事件）
+        /// </summary>
+        private void ParamChanged_RefreshPreview(object sender, RoutedEventArgs e)
+        {
+            // 只在面板可见时刷新，避免初始化时的无效调用
+            if (PanelAdvancedParams?.Visibility == Visibility.Visible)
+            {
+                RefreshJsonPreview();
+            }
+        }
+
+        /// <summary>
+        /// 参数变化时刷新预览（TextBox 事件）
+        /// </summary>
+        private void ParamChanged_RefreshPreview(object sender, TextChangedEventArgs e)
+        {
+            if (PanelAdvancedParams?.Visibility == Visibility.Visible)
+            {
+                RefreshJsonPreview();
+            }
+        }
+
+        /// <summary>
+        /// 参数变化时刷新预览（Slider 事件）
+        /// </summary>
+        private void ParamChanged_RefreshPreview(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (PanelAdvancedParams?.Visibility == Visibility.Visible)
+            {
+                RefreshJsonPreview();
+            }
+        }
+
+        /// <summary>
+        /// 生成并刷新 JSON 预览
+        /// </summary>
+        private void RefreshJsonPreview()
+        {
+            // 确保控件已初始化
+            if (TxtJsonPreview == null || !IsLoaded) return;
+            
+            try
+            {
+                var selectedModel = CmbModel?.SelectedItem as ModelInfo;
+                var modelName = selectedModel?.Name ?? "gpt-4o";
+                
+                var requestDict = new Dictionary<string, object>();
+                
+                // 判断 API 模式
+                bool isResponsesApi = RbResponses?.IsChecked == true;
+                
+                requestDict["model"] = modelName;
+                
+                if (isResponsesApi)
+                {
+                    // Responses API 格式
+                    requestDict["input"] = "用户消息内容...";
+                }
+                else
+                {
+                    // Chat Completions API 格式
+                    requestDict["messages"] = new[] { new { role = "user", content = "用户消息内容..." } };
+                    requestDict["stream"] = true;
+                }
+                
+                // 通用参数
+                if (ChkSendTemperature?.IsChecked == true)
+                {
+                    requestDict["temperature"] = SliderTemperature?.Value ?? 0.7;
+                }
+                
+                if (!string.IsNullOrWhiteSpace(TxtMaxTokens?.Text) && int.TryParse(TxtMaxTokens.Text, out int maxTokens) && maxTokens > 0)
+                {
+                    requestDict["max_tokens"] = maxTokens;
+                }
+                
+                if (ChkSendTopP?.IsChecked == true && double.TryParse(TxtTopP?.Text, out double topP))
+                {
+                    requestDict["top_p"] = topP;
+                }
+                
+                if (ChkSendFrequencyPenalty?.IsChecked == true && double.TryParse(TxtFrequencyPenalty?.Text, out double freqPenalty))
+                {
+                    requestDict["frequency_penalty"] = freqPenalty;
+                }
+                
+                if (ChkSendPresencePenalty?.IsChecked == true && double.TryParse(TxtPresencePenalty?.Text, out double presPenalty))
+                {
+                    requestDict["presence_penalty"] = presPenalty;
+                }
+                
+                if (ChkSendStop?.IsChecked == true && !string.IsNullOrWhiteSpace(TxtStop?.Text))
+                {
+                    var stopSequences = TxtStop.Text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (stopSequences.Length > 0)
+                    {
+                        requestDict["stop"] = stopSequences.Select(s => s.Trim()).ToArray();
+                    }
+                }
+                
+                // 生成 JSON
+                var json = JsonConvert.SerializeObject(requestDict, Formatting.Indented);
+                TxtJsonPreview.Text = json;
+            }
+            catch (Exception ex)
+            {
+                if (TxtJsonPreview != null)
+                    TxtJsonPreview.Text = $"// 生成预览失败: {ex.Message}";
+            }
+        }
+
+        /// <summary>
+        /// 获取当前高级参数配置
+        /// </summary>
+        private AdvancedApiParams GetCurrentAdvancedParams()
+        {
+            var advParams = new AdvancedApiParams();
+            
+            // 通用参数
+            advParams.SendTopP = ChkSendTopP?.IsChecked == true;
+            if (double.TryParse(TxtTopP?.Text, out double topP))
+                advParams.TopP = topP;
+            
+            advParams.SendFrequencyPenalty = ChkSendFrequencyPenalty?.IsChecked == true;
+            if (double.TryParse(TxtFrequencyPenalty?.Text, out double freqPenalty))
+                advParams.FrequencyPenalty = freqPenalty;
+            
+            advParams.SendPresencePenalty = ChkSendPresencePenalty?.IsChecked == true;
+            if (double.TryParse(TxtPresencePenalty?.Text, out double presPenalty))
+                advParams.PresencePenalty = presPenalty;
+            
+            advParams.SendStop = ChkSendStop?.IsChecked == true;
+            advParams.Stop = TxtStop?.Text ?? "";
+            
+            // Responses API 专属参数 - 使用默认值（控件暂未实现）
+            advParams.SendInstructions = false;
+            advParams.Instructions = "";
+            advParams.SendReasoning = false;
+            advParams.ReasoningEffort = ReasoningEffort.Medium;
+            advParams.SendStore = false;
+            advParams.Store = true;
+            advParams.SendTruncation = false;
+            advParams.Truncation = "disabled";
+            
+            return advParams;
+        }
+
+        /// <summary>
+        /// 加载高级参数到 UI
+        /// </summary>
+        private void LoadAdvancedParamsToUI(AdvancedApiParams advParams)
+        {
+            if (advParams == null) return;
+            
+            // 通用参数
+            if (ChkSendTopP != null) ChkSendTopP.IsChecked = advParams.SendTopP;
+            if (TxtTopP != null) TxtTopP.Text = advParams.TopP.ToString("F1");
+            
+            if (ChkSendFrequencyPenalty != null) ChkSendFrequencyPenalty.IsChecked = advParams.SendFrequencyPenalty;
+            if (TxtFrequencyPenalty != null) TxtFrequencyPenalty.Text = advParams.FrequencyPenalty.ToString("F1");
+            
+            if (ChkSendPresencePenalty != null) ChkSendPresencePenalty.IsChecked = advParams.SendPresencePenalty;
+            if (TxtPresencePenalty != null) TxtPresencePenalty.Text = advParams.PresencePenalty.ToString("F1");
+            
+            if (ChkSendStop != null) ChkSendStop.IsChecked = advParams.SendStop;
+            if (TxtStop != null) TxtStop.Text = advParams.Stop ?? "";
+            
+            // Responses API 专属参数暂未实现 UI 控件
+        }
+
+        /// <summary>
+        /// 获取当前 API 模式
+        /// </summary>
+        private ApiMode GetCurrentApiMode()
+        {
+            return RbResponses?.IsChecked == true ? ApiMode.Responses : ApiMode.ChatCompletions;
+        }
+
+        /// <summary>
+        /// 设置 API 模式到 UI
+        /// </summary>
+        private void SetApiModeToUI(ApiMode mode)
+        {
+            if (mode == ApiMode.Responses && RbResponses != null)
+            {
+                RbResponses.IsChecked = true;
+            }
+            else if (RbChatCompletions != null)
+            {
+                RbChatCompletions.IsChecked = true;
+            }
+        }
+
+        #endregion
+
         private async void TestCurrentConfig_Click(object sender, RoutedEventArgs e)
         {
             var apiKey = _isPasswordVisible ? TxtApiKey.Text : PwdApiKey.Password;
@@ -1291,19 +1574,61 @@ namespace AiCallPlatform.Views
                 {
                     httpClient.Timeout = TimeSpan.FromSeconds(30);
 
-                    var requestData = new
+                    // ⭐ 使用 Dictionary 动态构建请求体
+                    var requestDict = new Dictionary<string, object>
                     {
-                        model = model,
-                        messages = new[] { new { role = "user", content = "你好" } },
-                        temperature = 0.7,
-                        max_tokens = 100,
-                        stream = false
+                        { "model", model },
+                        { "messages", new[] { new { role = "user", content = "你好" } } },
+                        { "stream", false }
                     };
+                    
+                    // ⭐ 同步参数面板的所有设置
+                    // Temperature
+                    if (ChkSendTemperature?.IsChecked == true)
+                    {
+                        requestDict["temperature"] = SliderTemperature?.Value ?? 0.7;
+                    }
+                    
+                    // MaxTokens
+                    if (int.TryParse(TxtMaxTokens?.Text, out int maxTokens) && maxTokens > 0)
+                    {
+                        requestDict["max_tokens"] = maxTokens;
+                    }
+                    else
+                    {
+                        requestDict["max_tokens"] = 100; // 测试用默认值
+                    }
+                    
+                    // ⭐ 高级参数（从参数面板同步）
+                    if (ChkSendTopP?.IsChecked == true && double.TryParse(TxtTopP?.Text, out double topP))
+                    {
+                        requestDict["top_p"] = topP;
+                    }
+                    
+                    if (ChkSendFrequencyPenalty?.IsChecked == true && double.TryParse(TxtFrequencyPenalty?.Text, out double freqPenalty))
+                    {
+                        requestDict["frequency_penalty"] = freqPenalty;
+                    }
+                    
+                    if (ChkSendPresencePenalty?.IsChecked == true && double.TryParse(TxtPresencePenalty?.Text, out double presPenalty))
+                    {
+                        requestDict["presence_penalty"] = presPenalty;
+                    }
+                    
+                    if (ChkSendStop?.IsChecked == true && !string.IsNullOrWhiteSpace(TxtStop?.Text))
+                    {
+                        var stopSequences = TxtStop.Text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                            .Select(s => s.Trim()).ToArray();
+                        if (stopSequences.Length > 0)
+                        {
+                            requestDict["stop"] = stopSequences;
+                        }
+                    }
 
                     var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions");
                     request.Headers.Add("Authorization", $"Bearer {apiKey}");
                     request.Content = new StringContent(
-                        JsonConvert.SerializeObject(requestData),
+                        JsonConvert.SerializeObject(requestDict),
                         Encoding.UTF8,
                         "application/json"
                     );

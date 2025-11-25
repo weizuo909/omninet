@@ -405,6 +405,39 @@ namespace AiCallPlatform.Services
                 System.Diagnostics.Debug.WriteLine($"⭐ MaxTokens=0，已智能设置为 {defaultMaxTokens} (模型: {config.Model})");
             }
 
+            // ⭐ 高级参数支持
+            var advParams = config.AdvancedParams;
+            if (advParams != null)
+            {
+                // top_p
+                if (advParams.SendTopP)
+                {
+                    requestDict["top_p"] = advParams.TopP;
+                }
+                
+                // frequency_penalty
+                if (advParams.SendFrequencyPenalty)
+                {
+                    requestDict["frequency_penalty"] = advParams.FrequencyPenalty;
+                }
+                
+                // presence_penalty
+                if (advParams.SendPresencePenalty)
+                {
+                    requestDict["presence_penalty"] = advParams.PresencePenalty;
+                }
+                
+                // stop
+                if (advParams.SendStop && !string.IsNullOrWhiteSpace(advParams.Stop))
+                {
+                    var stopSequences = advParams.Stop.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (stopSequences.Length > 0)
+                    {
+                        requestDict["stop"] = stopSequences.Select(s => s.Trim()).ToArray();
+                    }
+                }
+            }
+
             // 如果需要在流式响应中返回 token 使用信息
             if (includeStreamOptions)
             {
