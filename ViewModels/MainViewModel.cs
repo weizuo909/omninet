@@ -656,7 +656,8 @@ namespace AiCallPlatform.ViewModels
             {
                 Role = MessageRole.Assistant,
                 Content = "",
-                IsStreaming = true
+                IsStreaming = true,
+                ModelName = CurrentApiConfig?.Name ?? "AI"  // ⭐ 记录使用的模型
             };
             CurrentConversation.Messages.Add(assistantMessage);
             Messages.Add(assistantMessage);
@@ -1805,6 +1806,11 @@ namespace AiCallPlatform.ViewModels
         /// 标题级别（Markdown标题等级，用于缩进）
         /// </summary>
         public int Level { get; set; }
+
+        /// <summary>
+        /// 消息索引（用于备用定位）
+        /// </summary>
+        public int MessageIndex { get; set; }
     }
 }
 

@@ -5687,65 +5687,168 @@ namespace AiCallPlatform
                         // ⭐ 提取标题文本（去除emoji前缀）
                         var titleText = tocItem.Title.Replace("👤 ", "").Replace("🤖 ", "").Trim();
                         var escapedTitle = System.Text.Json.JsonSerializer.Serialize(titleText);
+                        var escapedMessageId = System.Text.Json.JsonSerializer.Serialize(tocItem.MessageId);
+                        var messageIndex = tocItem.MessageIndex;
                         
-                        // 使用JavaScript滚动到指定消息并高亮
-                        var script = $@"
+                        // ⭐ 精确定位 - 定位到消息内的具体标题/文字
+                        var locateScript = $@"
                             (function() {{
-                                var msgElement = document.getElementById('msg-{tocItem.MessageId}');
-                                if (!msgElement) return false;
+                                // 注入高亮样式
+                                if (!document.getElementById('toc-highlight-style')) {{
+                                    var style = document.createElement('style');
+                                    style.id = 'toc-highlight-style';
+                                    style.textContent = `
+                                        @keyframes tocFlash {{
+                                            0% {{ background-color: rgba(255,215,0,0.6); box-shadow: 0 0 10px rgba(255,193,7,0.9); }}
+                                            25% {{ background-color: rgba(255,193,7,0.8); box-shadow: 0 0 20px rgba(255,215,0,1); }}
+                                            50% {{ background-color: rgba(255,215,0,0.6); box-shadow: 0 0 10px rgba(255,193,7,0.9); }}
+                                            75% {{ background-color: rgba(255,193,7,0.8); box-shadow: 0 0 20px rgba(255,215,0,1); }}
+                                            100% {{ background-color: transparent; box-shadow: none; }}
+                                        }}
+                                        .toc-flash {{
+                                            animation: tocFlash 1.5s ease-out forwards !important;
+                                            border-radius: 4px !important;
+                                        }}
+                                    `;
+                                    document.head.appendChild(style);
+                                }}
                                 
-                                var targetElement = null;
+                                var msgIndex = {messageIndex};
                                 var titleText = {escapedTitle};
                                 
-                                // ⭐ 尝试查找标题元素（h1-h6）
-                                var headings = msgElement.querySelectorAll('h1, h2, h3, h4, h5, h6');
-                                for (var i = 0; i < headings.length; i++) {{
-                                    if (headings[i].textContent.includes(titleText.substring(0, 20))) {{
-                                        targetElement = headings[i];
-                                        break;
-                                    }}
+                                console.log('🔍 [TOC] 定位 - 消息索引:', msgIndex, '标题:', titleText);
+                                
+                                // ========== 1. 获取消息列表 ==========
+                                var allMsgs = document.querySelectorAll('.msg');
+                                console.log('📋 [TOC] 总消息数:', allMsgs.length);
+                                
+                                if (allMsgs.length === 0) {{
+                                    return {{ success: false, reason: 'no_messages' }};
                                 }}
                                 
-                                // 如果没找到标题，使用消息内容区域
-                                if (!targetElement) {{
-                                    targetElement = msgElement.querySelector('.msg-content') || msgElement;
+                                // 确保索引有效
+                                if (msgIndex < 0 || msgIndex >= allMsgs.length) {{
+                                    msgIndex = allMsgs.length - 1;
                                 }}
                                 
-                                // 滚动到目标元素
-                                targetElement.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                                var msgElement = allMsgs[msgIndex];
+                                var contentDiv = msgElement.querySelector('.msg-content') || msgElement;
                                 
-                                // ⭐ 黄色闪烁高亮效果
-                                var originalBg = targetElement.style.backgroundColor;
-                                var originalTransition = targetElement.style.transition;
+                                // ========== 2. 在消息中精确定位目标元素 ==========
+                                var targetElement = null;
+                                var searchText = titleText || '';
                                 
-                                targetElement.style.transition = 'background-color 0.3s ease';
-                                targetElement.style.backgroundColor = '#FFD700';  // 金黄色
+                                // 清理搜索文本（去除可能的省略号）
+                                searchText = searchText.replace(/\.\.\.$/,'').trim();
+                                var shortSearch = searchText.substring(0, Math.min(10, searchText.length));
                                 
-                                // 闪烁3次
-                                var flashCount = 0;
-                                var flashInterval = setInterval(function() {{
-                                    flashCount++;
-                                    if (flashCount % 2 === 0) {{
-                                        targetElement.style.backgroundColor = '#FFD700';
-                                    }} else {{
-                                        targetElement.style.backgroundColor = originalBg || 'transparent';
+                                console.log('🔎 [TOC] 搜索文本:', shortSearch);
+                                
+                                if (shortSearch) {{
+                                    // ===== 方法1: 精确匹配标题 h1-h6 =====
+                                    var headings = contentDiv.querySelectorAll('h1, h2, h3, h4, h5, h6');
+                                    console.log('📑 [TOC] 找到标题数:', headings.length);
+                                    for (var i = 0; i < headings.length; i++) {{
+                                        var hText = headings[i].textContent.trim();
+                                        if (hText.includes(shortSearch)) {{
+                                            targetElement = headings[i];
+                                            console.log('✅ [TOC] 匹配标题:', hText);
+                                            break;
+                                        }}
                                     }}
                                     
-                                    if (flashCount >= 6) {{
-                                        clearInterval(flashInterval);
-                                        // 恢复原始样式
-                                        setTimeout(function() {{
-                                            targetElement.style.backgroundColor = originalBg || '';
-                                            targetElement.style.transition = originalTransition || '';
-                                        }}, 300);
+                                    // ===== 方法2: 代码块中的 hljs-section（Markdown标题高亮） =====
+                                    if (!targetElement) {{
+                                        var hljsSections = contentDiv.querySelectorAll('.hljs-section, span.hljs-section');
+                                        console.log('📑 [TOC] 找到hljs-section数:', hljsSections.length);
+                                        for (var i = 0; i < hljsSections.length; i++) {{
+                                            var sectionText = hljsSections[i].textContent.trim();
+                                            // 去掉 # 符号再匹配
+                                            var cleanText = sectionText.replace(/^#+\s*/, '');
+                                            if (cleanText.includes(shortSearch) || sectionText.includes(shortSearch)) {{
+                                                targetElement = hljsSections[i];
+                                                console.log('✅ [TOC] 匹配hljs-section:', cleanText);
+                                                break;
+                                            }}
+                                        }}
                                     }}
-                                }}, 300);
+                                    
+                                    // ===== 方法3: 在代码块中按行搜索文本 =====
+                                    if (!targetElement) {{
+                                        var codeBlocks = contentDiv.querySelectorAll('pre code, code');
+                                        for (var i = 0; i < codeBlocks.length; i++) {{
+                                            // 搜索代码块内的所有span元素
+                                            var spans = codeBlocks[i].querySelectorAll('span');
+                                            for (var j = 0; j < spans.length; j++) {{
+                                                var spanText = spans[j].textContent.trim().replace(/^#+\s*/, '');
+                                                if (spanText.includes(shortSearch)) {{
+                                                    targetElement = spans[j];
+                                                    console.log('✅ [TOC] 代码块span匹配:', spanText);
+                                                    break;
+                                                }}
+                                            }}
+                                            if (targetElement) break;
+                                        }}
+                                    }}
+                                    
+                                    // ===== 方法4: 搜索所有文本节点 =====
+                                    if (!targetElement) {{
+                                        var walker = document.createTreeWalker(contentDiv, NodeFilter.SHOW_TEXT, null, false);
+                                        var node;
+                                        while (node = walker.nextNode()) {{
+                                            var nodeText = node.textContent.replace(/^#+\s*/, '');
+                                            if (nodeText.includes(shortSearch)) {{
+                                                targetElement = node.parentElement;
+                                                console.log('✅ [TOC] 文本节点匹配:', targetElement.tagName);
+                                                break;
+                                            }}
+                                        }}
+                                    }}
+                                    
+                                    // ===== 方法5: 搜索任意元素 =====
+                                    if (!targetElement) {{
+                                        var allEls = contentDiv.querySelectorAll('p, li, div, span, strong, em, td, th');
+                                        for (var i = 0; i < allEls.length; i++) {{
+                                            var elText = allEls[i].textContent.replace(/^#+\s*/, '');
+                                            if (elText.includes(shortSearch)) {{
+                                                targetElement = allEls[i];
+                                                console.log('✅ [TOC] 元素匹配:', allEls[i].tagName);
+                                                break;
+                                            }}
+                                        }}
+                                    }}
+                                }}
                                 
-                                return true;
+                                // ===== 方法5: 兜底 - 使用消息内容区域 =====
+                                if (!targetElement) {{
+                                    targetElement = contentDiv;
+                                    console.log('📝 [TOC] 使用消息内容区域');
+                                }}
+                                
+                                // ========== 3. 先滚动到目标位置（居中显示） ==========
+                                targetElement.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                                
+                                // ========== 4. 延迟后添加闪烁效果（等滚动完成） ==========
+                                setTimeout(function() {{
+                                    // 移除之前的高亮
+                                    document.querySelectorAll('.toc-flash').forEach(function(el) {{
+                                        el.classList.remove('toc-flash');
+                                    }});
+                                    
+                                    // 只高亮目标元素（不是整个气泡）
+                                    targetElement.classList.add('toc-flash');
+                                    
+                                    // 1.5秒后移除
+                                    setTimeout(function() {{
+                                        targetElement.classList.remove('toc-flash');
+                                    }}, 1500);
+                                }}, 300);  // 等待滚动完成
+                                
+                                console.log('✅ [TOC] 定位完成:', targetElement.tagName);
+                                return {{ success: true, index: msgIndex, element: targetElement.tagName }};
                             }})();
                         ";
-                        
-                        var result = await ChatView.CoreWebView2.ExecuteScriptAsync(script);
+                        var result = await ChatView.CoreWebView2.ExecuteScriptAsync(locateScript);
                         System.Diagnostics.Debug.WriteLine($"✓ 定位到目录项: {tocItem.Title}, 结果: {result}");
                     }
                     catch (Exception ex)
@@ -5790,26 +5893,28 @@ namespace AiCallPlatform
                     return;
                 }
 
-                // 获取当前模型名称
-                var currentModelName = _viewModel?.CurrentApiConfig?.Name ?? "AI";
-
+                int messageIndex = 0;
                 foreach (var message in _viewModel.Messages)
                 {
+                    // ⭐ 使用消息记录的模型名称，而不是当前选中的模型
+                    var modelName = message.ModelName ?? "AI";
+                    
                     // 为每条消息创建一个目录项
                     var title = "";
                     
                     if (message.Role == MessageRole.User)
                     {
                         // 用户消息：取前50个字符作为标题
-                        title = message.Content.Length > 50 
-                            ? message.Content.Substring(0, 50) + "..." 
-                            : message.Content;
+                        var cleanContent = message.Content?.Replace("\n", " ").Replace("\r", "") ?? "";
+                        title = cleanContent.Length > 50 
+                            ? cleanContent.Substring(0, 50) + "..." 
+                            : cleanContent;
                         title = "👤 " + title;
                     }
                     else if (message.Role == MessageRole.Assistant)
                     {
                         // AI消息：尝试提取Markdown标题或取前50个字符
-                        var mdHeadings = ExtractMarkdownHeadings(message.Content);
+                        var mdHeadings = ExtractMarkdownHeadings(message.Content ?? "");
                         if (mdHeadings.Count > 0)
                         {
                             // 如果有Markdown标题，为每个标题创建一个目录项
@@ -5819,19 +5924,22 @@ namespace AiCallPlatform
                                 {
                                     Title = "🤖 " + heading.Item1,
                                     TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
-                                    ModelInfo = currentModelName,
+                                    ModelInfo = modelName,
                                     MessageId = message.Id,
-                                    Level = heading.Item2
+                                    Level = heading.Item2,
+                                    MessageIndex = messageIndex  // ⭐ 添加消息索引
                                 });
                             }
+                            messageIndex++;
                             continue;
                         }
                         else
                         {
                             // 没有标题，使用前50个字符
-                            title = message.Content.Length > 50 
-                                ? message.Content.Substring(0, 50) + "..." 
-                                : message.Content;
+                            var cleanContent = message.Content?.Replace("\n", " ").Replace("\r", "") ?? "";
+                            title = cleanContent.Length > 50 
+                                ? cleanContent.Substring(0, 50) + "..." 
+                                : cleanContent;
                             title = "🤖 " + title;
                         }
                     }
@@ -5842,11 +5950,13 @@ namespace AiCallPlatform
                         {
                             Title = title,
                             TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
-                            ModelInfo = message.Role == MessageRole.User ? "User" : currentModelName,
+                            ModelInfo = message.Role == MessageRole.User ? "User" : modelName,
                             MessageId = message.Id,
-                            Level = 0
+                            Level = 0,
+                            MessageIndex = messageIndex  // ⭐ 添加消息索引
                         });
                     }
+                    messageIndex++;
                 }
 
                 System.Diagnostics.Debug.WriteLine($"✓ 生成目录项: {_viewModel.TocItems.Count} 个");
@@ -6459,8 +6569,10 @@ namespace AiCallPlatform
                         // 如果是流式输出的消息，开始流式模式
                         if (msg.IsStreaming)
                         {
+                            // ⭐ 传递消息ID用于目录定位
+                            var msgIdJson = System.Text.Json.JsonSerializer.Serialize(msg.Id);
                             await ChatView.CoreWebView2.ExecuteScriptAsync(
-                                $"window.chatApi.startStreaming('{msg.Role.ToString().ToLower()}')");
+                                $"window.chatApi.startStreaming('{msg.Role.ToString().ToLower()}', {msgIdJson})");
 
                             // 初始化长度记录
                             _streamingMessageLastLength[msg] = 0;

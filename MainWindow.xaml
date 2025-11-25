@@ -41,6 +41,7 @@
         <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
         <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
         <conv:FontSizeConverter x:Key="FontSizeConverter"/>
+        <conv:TocIndentConverter x:Key="TocIndentConverter"/>
 
         <!-- 超细现代化滚动条样式 - 垂直 -->
         <Style TargetType="{x:Type ScrollBar}">
@@ -1995,15 +1996,15 @@
                             <ScrollViewer Grid.Row="1"
                                          VerticalScrollBarVisibility="Auto"
                                          HorizontalScrollBarVisibility="Disabled"
-                                         Padding="8">
+                                         Padding="8,4">
                                 <ItemsControl x:Name="TocItemsControl"
                                             ItemsSource="{Binding TocItems}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Button Click="TocItem_Click"
                                                     Tag="{Binding}"
-                                                    Margin="0,2"
-                                                    Padding="8,6"
+                                                    Margin="{Binding Level, Converter={StaticResource TocIndentConverter}}"
+                                                    Padding="10,8"
                                                     HorizontalContentAlignment="Stretch"
                                                     Background="Transparent"
                                                     BorderThickness="0"
@@ -2016,14 +2017,16 @@
                                                                     <Border x:Name="border"
                                                                             Background="{TemplateBinding Background}"
                                                                             BorderBrush="{DynamicResource BorderBrush}"
-                                                                            BorderThickness="0"
-                                                                            CornerRadius="6"
+                                                                            BorderThickness="0,0,0,0"
+                                                                            CornerRadius="8"
                                                                             Padding="{TemplateBinding Padding}">
                                                                         <ContentPresenter/>
                                                                     </Border>
                                                                     <ControlTemplate.Triggers>
                                                                         <Trigger Property="IsMouseOver" Value="True">
                                                                             <Setter TargetName="border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                                                                            <Setter TargetName="border" Property="BorderBrush" Value="#3498db"/>
+                                                                            <Setter TargetName="border" Property="BorderThickness" Value="0,0,0,2"/>
                                                                         </Trigger>
                                                                     </ControlTemplate.Triggers>
                                                                 </ControlTemplate>
@@ -2040,28 +2043,52 @@
                                                     <!-- 标题 -->
                                                     <TextBlock Grid.Row="0"
                                                               Text="{Binding Title}"
-                                                              FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.86}"
+                                                              FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.9}"
                                                               FontWeight="Medium"
                                                               FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
                                                               Foreground="{DynamicResource TextBrush}"
                                                               TextTrimming="CharacterEllipsis"
-                                                              TextWrapping="NoWrap"/>
+                                                              TextWrapping="NoWrap"
+                                                              MaxWidth="280"/>
                                                     
-                                                    <!-- 元信息（时间 + 模型） -->
+                                                    <!-- 元信息（时间 + 模型标签） -->
                                                     <StackPanel Grid.Row="1"
                                                                Orientation="Horizontal"
-                                                               Margin="0,4,0,0">
-                                                        <TextBlock Text="{Binding TimeInfo}"
-                                                                  FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.71}"
-                                                                  FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
-                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                  Opacity="0.7"
-                                                                  Margin="0,0,8,0"/>
-                                                        <TextBlock Text="{Binding ModelInfo}"
-                                                                  FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.71}"
-                                                                  FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
-                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                  Opacity="0.7"/>
+                                                               Margin="0,5,0,0">
+                                                        <!-- 时间 -->
+                                                        <Border Background="#1a888888" CornerRadius="3" Padding="5,2" Margin="0,0,6,0">
+                                                            <TextBlock Text="{Binding TimeInfo}"
+                                                                      FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.7}"
+                                                                      FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
+                                                                      Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                        </Border>
+                                                        <!-- 模型标签 -->
+                                                        <Border CornerRadius="3" Padding="6,2">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="#1a3498db"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding ModelInfo}" Value="User">
+                                                                            <Setter Property="Background" Value="#1a2ecc71"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding ModelInfo}"
+                                                                      FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.7}"
+                                                                      FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="#3498db"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding ModelInfo}" Value="User">
+                                                                                <Setter Property="Foreground" Value="#2ecc71"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
                                                     </StackPanel>
                                                 </Grid>
                                             </Button>

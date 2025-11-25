@@ -2197,10 +2197,17 @@
             /**
              * 开始流式输出（创建一个新消息容器）
              * @param {string} role - 'user' | 'assistant' | 'system'
+             * @param {string} messageId - 消息ID（用于目录定位）
              */
-            startStreaming(role) {
+            startStreaming(role, messageId = null) {
                 const msgDiv = document.createElement('div');
                 msgDiv.className = `msg ${role}`;
+                
+                // ⭐ 设置消息ID，用于目录定位
+                if (messageId) {
+                    msgDiv.id = `msg-${messageId}`;
+                    msgDiv.setAttribute('data-message-id', messageId);
+                }
                 
                 const contentDiv = document.createElement('div');
                 contentDiv.className = 'msg-content streaming';
@@ -2211,7 +2218,8 @@
                 
                 currentStreamingMsg = {
                     element: contentDiv,
-                    rawText: ''
+                    rawText: '',
+                    messageId: messageId  // ⭐ 保存消息ID
                 };
                 
                 this.scrollToBottom();

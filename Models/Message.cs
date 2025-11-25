@@ -94,6 +94,11 @@ namespace AiCallPlatform.Models
         /// </summary>
         public QuoteInfo Quote { get; set; }
 
+        /// <summary>
+        /// ⭐ 发送时使用的模型名称（用于目录显示）
+        /// </summary>
+        public string ModelName { get; set; }
+
         public Message()
         {
             Id = Guid.NewGuid().ToString();
@@ -101,6 +106,7 @@ namespace AiCallPlatform.Models
             Attachments = new List<MessageAttachment>();
             ActualTokenCount = null;
             Quote = null;
+            ModelName = null;
         }
     }
 }
