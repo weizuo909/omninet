@@ -175,7 +175,7 @@
                 </Border>
                 
                 <!-- 版本信息 -->
-                <TextBlock Text="v3.9.4"
+                <TextBlock Text="v3.9.5"
                           FontSize="12"
                           Foreground="#5590CAF9"
                           HorizontalAlignment="Center"

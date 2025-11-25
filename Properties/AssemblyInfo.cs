@@ -11,7 +11,7 @@ using System.Windows;
 [assembly: AssemblyDescription("专业的 AI 对话管理平台 - 多模型支持、双主题模式、完整数据管理")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("OMNINET")]
-[assembly: AssemblyProduct("OMNINET v3.9.4")]
+[assembly: AssemblyProduct("OMNINET v3.9.5")]
 [assembly: AssemblyCopyright("Copyright © OMNINET 2024")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
@@ -48,5 +48,5 @@ using System.Windows;
 //      生成号
 //      修订号
 //
-[assembly: AssemblyVersion("3.9.4.0")]
-[assembly: AssemblyFileVersion("3.9.4.0")]
+[assembly: AssemblyVersion("3.9.5.0")]
+[assembly: AssemblyFileVersion("3.9.5.0")]

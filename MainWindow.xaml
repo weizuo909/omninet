@@ -8,7 +8,7 @@
         xmlns:helpers="clr-namespace:OMNINET.Helpers"
         xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
-        Title="OMNINET（万智天网） v3.9.4 © OMNINET 2024" Height="750" Width="1200"
+        Title="OMNINET（万智天网） v3.9.5 © OMNINET 2024" Height="750" Width="1200"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
         AllowsTransparency="True"
@@ -539,7 +539,7 @@
                                            FontWeight="Bold" 
                                   Foreground="{DynamicResource TextBrush}"
                                   VerticalAlignment="Center"/>
-                        <TextBlock Text="v3.9.4 © OMNINET 2024" 
+                        <TextBlock Text="v3.9.5 © OMNINET 2024" 
                                            FontSize="11" 
                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                   VerticalAlignment="Center"
@@ -2863,7 +2863,7 @@
 
                     <!-- 版权信息 -->
                     <TextBlock Grid.Row="4"
-                              Text="v3.9.4 © OMNINET 2024"
+                              Text="v3.9.5 © OMNINET 2024"
                               FontSize="11"
                               Foreground="{DynamicResource TextSecondaryBrush}"
                               HorizontalAlignment="Center"

@@ -4,6 +4,47 @@
 
 ---
 
+## v3.9.5 - 版本信息统一更新 (2025-11-25) 📋
+
+### 🔄 版本号统一更新
+
+#### 全面升级到 v3.9.5
+- **程序集版本** - AssemblyInfo.cs → 3.9.5.0
+  - AssemblyProduct → "OMNINET v3.9.5"
+  - AssemblyVersion → "3.9.5.0"
+  - AssemblyFileVersion → "3.9.5.0"
+- **主窗口** - MainWindow.xaml 标题和版权信息 → v3.9.5
+- **启动页面** - WelcomeScreen.xaml 版本信息 → v3.9.5
+- **启动页面代码** - WelcomeScreen.xaml.cs 版本引用 → v3.9.5
+- **设置页面** - SettingsWindow.xaml 关于页面 → v3.9.5
+- **README 文档** - 版本徽章和发布信息 → v3.9.5
+- **CHANGELOG** - 添加 v3.9.5 更新日志
+
+### 🗑️ 项目清理
+
+#### 删除临时开发文档
+- `导出设置模块-CSharp代码.cs` - 临时代码文件
+- `导出设置模块-XAML代码.xml` - 临时XAML文件
+- `导出设置模块-主页集成.cs` - 临时集成代码
+
+### 📊 文件变更统计
+
+**修改的文件**（7 个）：
+- Properties/AssemblyInfo.cs - 版本号更新
+- MainWindow.xaml - 主窗口版本号（3处）
+- Views/WelcomeScreen.xaml - 启动页版本号
+- Views/WelcomeScreen.xaml.cs - 版本引用更新
+- Views/SettingsWindow.xaml - 设置页版本号
+- README.md - 版本号和描述更新
+- CHANGELOG.md - 添加 v3.9.5 更新日志
+
+**删除的文件**（3 个）：
+- 导出设置模块-CSharp代码.cs
+- 导出设置模块-XAML代码.xml
+- 导出设置模块-主页集成.cs
+
+---
+
 ## v3.9.4 - 交互优化与多模态增强 (2024-11-23) 📋
 
 ### 🖼️ 图片智能处理系统
