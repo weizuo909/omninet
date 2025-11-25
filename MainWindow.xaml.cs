@@ -5685,6 +5685,40 @@ namespace AiCallPlatform
         }
 
         /// <summary>
+        /// 一键收缩所有目录项
+        /// </summary>
+        private void TocCollapseAll_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel?.TocItems == null) return;
+            
+            foreach (var item in _viewModel.TocItems)
+            {
+                if (item.HasChildren)
+                {
+                    item.IsExpanded = false;
+                }
+            }
+            System.Diagnostics.Debug.WriteLine("📂 已收缩所有目录项");
+        }
+
+        /// <summary>
+        /// 一键展开所有目录项
+        /// </summary>
+        private void TocExpandAll_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel?.TocItems == null) return;
+            
+            foreach (var item in _viewModel.TocItems)
+            {
+                if (item.HasChildren)
+                {
+                    item.IsExpanded = true;
+                }
+            }
+            System.Diagnostics.Debug.WriteLine("📂 已展开所有目录项");
+        }
+
+        /// <summary>
         /// 目录项点击事件 - 定位到对应消息
         /// </summary>
         private async void TocItem_Click(object sender, RoutedEventArgs e)
@@ -6091,25 +6125,80 @@ namespace AiCallPlatform
         /// </summary>
         private void AnimateTocPanel(bool show)
         {
+            var duration = TimeSpan.FromMilliseconds(280);
+            var easing = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            
             if (show)
             {
                 // 显示面板和分隔条
                 TocPanel.Visibility = Visibility.Visible;
                 TocGridSplitter.Visibility = Visibility.Visible;
                 
-                // 直接设置宽度（简单高效）
+                // 设置初始状态（从右侧滑入）
+                TocPanel.RenderTransform = new System.Windows.Media.TranslateTransform(50, 0);
+                TocPanel.Opacity = 0;
                 TocPanelColumn.Width = new GridLength(280);
                 
-                System.Diagnostics.Debug.WriteLine("✓ 目录面板已展开");
+                // 创建滑入动画
+                var slideIn = new System.Windows.Media.Animation.DoubleAnimation
+                {
+                    From = 50,
+                    To = 0,
+                    Duration = duration,
+                    EasingFunction = easing
+                };
+                
+                var fadeIn = new System.Windows.Media.Animation.DoubleAnimation
+                {
+                    From = 0,
+                    To = 1,
+                    Duration = duration,
+                    EasingFunction = easing
+                };
+                
+                // 执行动画
+                TocPanel.RenderTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slideIn);
+                TocPanel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+                
+                System.Diagnostics.Debug.WriteLine("✓ 目录面板滑入展开");
             }
             else
             {
-                // 直接设置宽度为0并隐藏
-                TocPanelColumn.Width = new GridLength(0);
-                TocPanel.Visibility = Visibility.Collapsed;
-                TocGridSplitter.Visibility = Visibility.Collapsed;
+                // 创建滑出动画
+                if (TocPanel.RenderTransform == null || !(TocPanel.RenderTransform is System.Windows.Media.TranslateTransform))
+                {
+                    TocPanel.RenderTransform = new System.Windows.Media.TranslateTransform(0, 0);
+                }
                 
-                System.Diagnostics.Debug.WriteLine("✓ 目录面板已收起");
+                var slideOut = new System.Windows.Media.Animation.DoubleAnimation
+                {
+                    From = 0,
+                    To = 50,
+                    Duration = duration,
+                    EasingFunction = easing
+                };
+                
+                var fadeOut = new System.Windows.Media.Animation.DoubleAnimation
+                {
+                    From = 1,
+                    To = 0,
+                    Duration = duration,
+                    EasingFunction = easing
+                };
+                
+                // 动画完成后隐藏面板
+                fadeOut.Completed += (s, e) =>
+                {
+                    TocPanelColumn.Width = new GridLength(0);
+                    TocPanel.Visibility = Visibility.Collapsed;
+                    TocGridSplitter.Visibility = Visibility.Collapsed;
+                };
+                
+                // 执行动画
+                TocPanel.RenderTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slideOut);
+                TocPanel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+                
+                System.Diagnostics.Debug.WriteLine("✓ 目录面板滑出收起");
             }
         }
 
