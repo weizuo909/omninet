@@ -5673,6 +5673,18 @@ namespace AiCallPlatform
         }
 
         /// <summary>
+        /// 目录项展开/折叠按钮点击
+        /// </summary>
+        private void TocExpandToggle_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.Tag is ViewModels.TocItem tocItem)
+            {
+                tocItem.IsExpanded = !tocItem.IsExpanded;
+                System.Diagnostics.Debug.WriteLine($"📂 目录项 '{tocItem.Title}' {(tocItem.IsExpanded ? "展开" : "折叠")}");
+            }
+        }
+
+        /// <summary>
         /// 目录项点击事件 - 定位到对应消息
         /// </summary>
         private async void TocItem_Click(object sender, RoutedEventArgs e)
@@ -5910,6 +5922,17 @@ namespace AiCallPlatform
                             ? cleanContent.Substring(0, 50) + "..." 
                             : cleanContent;
                         title = "👤 " + title;
+                        
+                        _viewModel.TocItems.Add(new ViewModels.TocItem
+                        {
+                            Title = title,
+                            TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
+                            ModelInfo = "User",
+                            MessageId = message.Id,
+                            Level = 0,
+                            MessageIndex = messageIndex,
+                            IsGroupHeader = true
+                        });
                     }
                     else if (message.Role == MessageRole.Assistant)
                     {
@@ -5917,19 +5940,37 @@ namespace AiCallPlatform
                         var mdHeadings = ExtractMarkdownHeadings(message.Content ?? "");
                         if (mdHeadings.Count > 0)
                         {
-                            // 如果有Markdown标题，为每个标题创建一个目录项
-                            foreach (var heading in mdHeadings)
+                            // ⭐ 第一个标题作为分组头
+                            var firstHeading = mdHeadings[0];
+                            var groupItem = new ViewModels.TocItem
                             {
-                                _viewModel.TocItems.Add(new ViewModels.TocItem
+                                Title = "🤖 " + firstHeading.Item1,
+                                TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
+                                ModelInfo = modelName,
+                                MessageId = message.Id,
+                                Level = firstHeading.Item2,
+                                MessageIndex = messageIndex,
+                                IsGroupHeader = true,
+                                IsExpanded = true
+                            };
+                            
+                            // ⭐ 其余标题作为子项
+                            for (int i = 1; i < mdHeadings.Count; i++)
+                            {
+                                var heading = mdHeadings[i];
+                                groupItem.Children.Add(new ViewModels.TocItem
                                 {
                                     Title = "🤖 " + heading.Item1,
                                     TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
                                     ModelInfo = modelName,
                                     MessageId = message.Id,
                                     Level = heading.Item2,
-                                    MessageIndex = messageIndex  // ⭐ 添加消息索引
+                                    MessageIndex = messageIndex,
+                                    IsGroupHeader = false
                                 });
                             }
+                            
+                            _viewModel.TocItems.Add(groupItem);
                             messageIndex++;
                             continue;
                         }
@@ -5941,21 +5982,20 @@ namespace AiCallPlatform
                                 ? cleanContent.Substring(0, 50) + "..." 
                                 : cleanContent;
                             title = "🤖 " + title;
+                            
+                            _viewModel.TocItems.Add(new ViewModels.TocItem
+                            {
+                                Title = title,
+                                TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
+                                ModelInfo = modelName,
+                                MessageId = message.Id,
+                                Level = 0,
+                                MessageIndex = messageIndex,
+                                IsGroupHeader = true
+                            });
                         }
                     }
 
-                    if (!string.IsNullOrEmpty(title))
-                    {
-                        _viewModel.TocItems.Add(new ViewModels.TocItem
-                        {
-                            Title = title,
-                            TimeInfo = message.Timestamp.ToString("HH:mm:ss"),
-                            ModelInfo = message.Role == MessageRole.User ? "User" : modelName,
-                            MessageId = message.Id,
-                            Level = 0,
-                            MessageIndex = messageIndex  // ⭐ 添加消息索引
-                        });
-                    }
                     messageIndex++;
                 }
 

@@ -1780,7 +1780,7 @@ namespace AiCallPlatform.ViewModels
     /// <summary>
     /// 目录导航项
     /// </summary>
-    public class TocItem
+    public class TocItem : ViewModelBase
     {
         /// <summary>
         /// 目录标题
@@ -1811,6 +1811,31 @@ namespace AiCallPlatform.ViewModels
         /// 消息索引（用于备用定位）
         /// </summary>
         public int MessageIndex { get; set; }
+
+        /// <summary>
+        /// 是否是消息的第一个标题（用于折叠分组）
+        /// </summary>
+        public bool IsGroupHeader { get; set; }
+
+        /// <summary>
+        /// 子标题列表（同一消息内的其他标题）
+        /// </summary>
+        public ObservableCollection<TocItem> Children { get; set; } = new ObservableCollection<TocItem>();
+
+        private bool _isExpanded = true;
+        /// <summary>
+        /// 是否展开子项
+        /// </summary>
+        public bool IsExpanded
+        {
+            get => _isExpanded;
+            set => SetProperty(ref _isExpanded, value);
+        }
+
+        /// <summary>
+        /// 是否有子项
+        /// </summary>
+        public bool HasChildren => Children != null && Children.Count > 0;
     }
 }
 
