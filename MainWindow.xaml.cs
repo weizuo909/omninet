@@ -40,6 +40,9 @@ namespace AiCallPlatform
         private Point _conversationDragStartPoint;
         private Conversation _draggedConversation;
         private List<string> _conversationCustomSortOrder; // 保存用户的自定义拖动排序（保存对话ID列表）
+        
+        // ⭐ 用于保存切换前对话的输入内容
+        private Conversation _previousConversation;
 
         public MainWindow()
         {
@@ -6065,6 +6068,10 @@ namespace AiCallPlatform
                 System.Diagnostics.Debug.WriteLine("✅ WebView2 已配置：使用虚拟主机 http://app.local，允许访问localhost");
 
                 _isWebViewInitialized = true;
+                
+                // ⭐ 初始化 _previousConversation 为当前对话
+                _previousConversation = _viewModel?.CurrentConversation;
+                
                 System.Diagnostics.Debug.WriteLine("✅ WebView2 初始化成功");
             }
             catch (Exception ex)
@@ -6601,21 +6608,73 @@ namespace AiCallPlatform
         }
 
         /// <summary>
-        /// 对话切换事件处理 - 清空WebView2输入框
+        /// 对话切换事件处理 - 保存旧对话输入，恢复新对话输入
         /// </summary>
-        private async void OnConversationSwitched(object sender, Conversation conversation)
+        private async void OnConversationSwitched(object sender, Conversation newConversation)
         {
-            if (!_isWebViewInitialized || conversation == null) return;
+            if (!_isWebViewInitialized) return;
 
             try
             {
-                // 切换对话时清空输入框
-                await ClearWebViewInput();
+                // ⭐ 保存上一个对话的输入内容
+                if (_previousConversation != null && _previousConversation != newConversation)
+                {
+                    var previousInput = await GetWebViewInputText();
+                    _previousConversation.PendingInput = previousInput ?? string.Empty;
+                    System.Diagnostics.Debug.WriteLine($"💾 保存对话 [{_previousConversation.Title}] 的输入: {previousInput?.Length ?? 0} 字符");
+                }
+                
+                // ⭐ 恢复新对话的输入内容（或清空）
+                if (newConversation != null)
+                {
+                    var pendingInput = newConversation.PendingInput ?? string.Empty;
+                    if (!string.IsNullOrEmpty(pendingInput))
+                    {
+                        await SetWebViewInputText(pendingInput);
+                        System.Diagnostics.Debug.WriteLine($"📥 恢复对话 [{newConversation.Title}] 的输入: {pendingInput.Length} 字符");
+                    }
+                    else
+                    {
+                        await ClearWebViewInput();
+                        System.Diagnostics.Debug.WriteLine($"🗑️ 清空新对话 [{newConversation.Title}] 的输入框");
+                    }
+                }
+                else
+                {
+                    await ClearWebViewInput();
+                }
+                
+                // ⭐ 更新上一个对话引用
+                _previousConversation = newConversation;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"⚠️ 清空 WebView2 输入框失败：{ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"⚠️ 对话切换输入框处理失败：{ex.Message}");
             }
+        }
+        
+        /// <summary>
+        /// 获取 WebView2 输入框文本
+        /// </summary>
+        public async Task<string> GetWebViewInputText()
+        {
+            if (_isWebViewInitialized && ChatView?.CoreWebView2 != null)
+            {
+                try
+                {
+                    var result = await ChatView.CoreWebView2.ExecuteScriptAsync("window.chatApi.getInputText()");
+                    // 返回的是 JSON 字符串，需要反序列化
+                    if (!string.IsNullOrEmpty(result) && result != "null")
+                    {
+                        return System.Text.Json.JsonSerializer.Deserialize<string>(result);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 获取 WebView2 输入框文本失败：{ex.Message}");
+                }
+            }
+            return string.Empty;
         }
 
         /// <summary>

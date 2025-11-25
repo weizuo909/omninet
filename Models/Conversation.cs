@@ -53,6 +53,12 @@ namespace AiCallPlatform.Models
             set => SetProperty(ref _isSelected, value);
         }
 
+        /// <summary>
+        /// 待发送的输入内容（切换对话时保存，不持久化到文件）
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public string PendingInput { get; set; }
+
         public Conversation()
         {
             Id = Guid.NewGuid().ToString();
@@ -63,6 +69,7 @@ namespace AiCallPlatform.Models
             TotalPromptTokens = 0;
             TotalCompletionTokens = 0;
             IsSelected = false;
+            PendingInput = string.Empty;
         }
     }
 

@@ -995,6 +995,8 @@
             font-size: 14px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.15);
             z-index: 10;
+            user-select: none;  /* 防止被 Ctrl+A 选中 */
+            -webkit-user-select: none;
         }
         
         .msg-content:hover .msg-export-btn {
@@ -2322,6 +2324,20 @@
                         console.log('🛑 已添加暂停标记');
                     }
                     
+                    // ⭐ 添加导出按钮（流式输出完成后）
+                    if (!currentStreamingMsg.element.querySelector('.msg-export-btn')) {
+                        const exportBtn = document.createElement('button');
+                        exportBtn.className = 'msg-export-btn';
+                        exportBtn.innerHTML = '📥';
+                        exportBtn.title = '导出此消息';
+                        const rawText = currentStreamingMsg.rawText;
+                        exportBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            this.exportSingleMessage('assistant', rawText, null);
+                        };
+                        currentStreamingMsg.element.appendChild(exportBtn);
+                    }
+                    
                     // 最终高亮所有代码块（如果还没有被渲染器处理）
                     const codeBlocks = currentStreamingMsg.element.querySelectorAll('pre code:not(.hljs)');
                     console.log(`🎨 开始最终代码高亮，共 ${codeBlocks.length} 个代码块`);
@@ -2364,6 +2380,20 @@
                         pausedBadge.innerHTML = '⏸ 已暂停';
                         lastStreamingMsg.appendChild(pausedBadge);
                         console.log('🛑 已添加暂停标记（补救逻辑）');
+                        
+                        // ⭐ 添加导出按钮
+                        if (!lastStreamingMsg.querySelector('.msg-export-btn')) {
+                            const exportBtn = document.createElement('button');
+                            exportBtn.className = 'msg-export-btn';
+                            exportBtn.innerHTML = '📥';
+                            exportBtn.title = '导出此消息';
+                            const msgText = lastStreamingMsg.innerText || '';
+                            exportBtn.onclick = (e) => {
+                                e.stopPropagation();
+                                window.chatApi.exportSingleMessage('assistant', msgText, null);
+                            };
+                            lastStreamingMsg.appendChild(exportBtn);
+                        }
                     }
                 }
                 

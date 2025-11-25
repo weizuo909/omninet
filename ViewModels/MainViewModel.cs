@@ -631,6 +631,12 @@ namespace AiCallPlatform.ViewModels
             var userInput = InputText;
             InputText = string.Empty;
             
+            // ⭐ 清空当前对话的待输入内容（已发送）
+            if (CurrentConversation != null)
+            {
+                CurrentConversation.PendingInput = string.Empty;
+            }
+            
             System.Diagnostics.Debug.WriteLine($"🧹 清空待发送附件：{_pendingAttachments.Count} 个");
             
             _pendingAttachments.Clear(); // 清空临时附件
