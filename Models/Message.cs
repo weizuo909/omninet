@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using AiCallPlatform.Helpers;
+using OMNINET.Helpers;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 消息类型

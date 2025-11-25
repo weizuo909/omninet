@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 
-namespace AiCallPlatform.Views
+namespace OMNINET.Views
 {
     /// <summary>
     /// InputDialog.xaml 的交互逻辑

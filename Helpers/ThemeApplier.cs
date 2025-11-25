@@ -2,9 +2,9 @@ using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 主题应用器 - 负责应用主题设置到窗口

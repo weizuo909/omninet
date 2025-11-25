@@ -1,6 +1,6 @@
 using System;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 快捷短语（备用语）

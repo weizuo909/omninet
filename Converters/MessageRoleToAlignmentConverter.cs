@@ -2,9 +2,9 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Converters
+namespace OMNINET.Converters
 {
     /// <summary>
     /// 消息角色转对齐方式转换器

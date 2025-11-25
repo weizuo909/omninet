@@ -8,7 +8,7 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Markdig.Extensions.Mathematics;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 代码块信息类，用于保存代码块的完整信息
@@ -17,7 +17,7 @@ namespace AiCallPlatform.Helpers
     {
         public string Code { get; set; }
         public string Language { get; set; }
-        public AiCallPlatform.Models.Message Message { get; set; }
+        public OMNINET.Models.Message Message { get; set; }
     }
 
     /// <summary>
@@ -367,7 +367,7 @@ namespace AiCallPlatform.Helpers
                 {
                     Code = code,
                     Language = language,
-                    Message = dataContext as AiCallPlatform.Models.Message
+                    Message = dataContext as OMNINET.Models.Message
                 }
             };
 
@@ -379,7 +379,7 @@ namespace AiCallPlatform.Helpers
             {
                 Code = code,
                 Language = language,
-                Message = dataContext as AiCallPlatform.Models.Message
+                Message = dataContext as OMNINET.Models.Message
             };
             
             var copyMenuItem = new MenuItem { Header = "📋 复制消息", Tag = codeBlockInfo };

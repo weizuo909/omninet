@@ -1,6 +1,6 @@
 using System;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 主题设置（字体、背景、透明度等）

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 模型信息

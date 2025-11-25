@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -7,14 +7,14 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Threading.Tasks;
-using AiCallPlatform.ViewModels;
-using AiCallPlatform.Models;
-using AiCallPlatform.Views;
-using AiCallPlatform.Helpers;
+using OMNINET.ViewModels;
+using OMNINET.Models;
+using OMNINET.Views;
+using OMNINET.Helpers;
 using DrawingImage = System.Drawing.Image;
 using DrawingImaging = System.Drawing.Imaging;
 
-namespace AiCallPlatform
+namespace OMNINET
 {
     /// <summary>
     /// MainWindow.xaml 的交互逻辑

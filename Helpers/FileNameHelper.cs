@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 文件名安全处理工具类

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// 模型配置仓库 - 统一管理所有平台所有模型的配置

@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 全局热键辅助类

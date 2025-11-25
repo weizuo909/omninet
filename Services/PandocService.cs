@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// Pandoc文档转换服务

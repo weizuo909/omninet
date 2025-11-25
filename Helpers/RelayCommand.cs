@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Input;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 命令实现

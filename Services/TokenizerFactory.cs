@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// Tokenizer工厂 - 根据模型类型创建对应的tokenizer

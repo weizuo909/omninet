@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 
-namespace AiCallPlatform.Converters
+namespace OMNINET.Converters
 {
     /// <summary>
     /// 字体大小转换器，根据参数按比例调整字体大小

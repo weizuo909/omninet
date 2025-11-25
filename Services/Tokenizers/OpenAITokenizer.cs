@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// OpenAI Tokenizer实现

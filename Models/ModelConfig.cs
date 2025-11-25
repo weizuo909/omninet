@@ -1,6 +1,6 @@
 using System;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 图片处理模式

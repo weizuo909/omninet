@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 快捷方式创建帮助类
@@ -18,7 +18,7 @@ namespace AiCallPlatform.Helpers
         /// </summary>
         private static string FirstRunFlagFile => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "AiCallPlatform",
+            "OMNINET",
             ".firstrun"
         );
 

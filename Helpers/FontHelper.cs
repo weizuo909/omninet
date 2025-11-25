@@ -4,7 +4,7 @@ using System.Linq;
 using System.Windows.Markup;
 using System.Windows.Media;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 字体助手 - 提供字体名称本地化和管理功能

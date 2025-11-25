@@ -1,7 +1,7 @@
 using System;
 using System.Windows;
 
-namespace AiCallPlatform.Helpers
+namespace OMNINET.Helpers
 {
     /// <summary>
     /// 屏幕自适应辅助类

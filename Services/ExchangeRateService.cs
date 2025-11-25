@@ -3,7 +3,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// 汇率服务 - 实时获取USD->CNY汇率

@@ -10,13 +10,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using AiCallPlatform.Models;
-using AiCallPlatform.Helpers;
-using AiCallPlatform.Services;
+using OMNINET.Models;
+using OMNINET.Helpers;
+using OMNINET.Services;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace AiCallPlatform.Views
+namespace OMNINET.Views
 {
     /// <summary>
     /// SettingsWindow.xaml 的交互逻辑

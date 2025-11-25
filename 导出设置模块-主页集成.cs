@@ -7,10 +7,10 @@ using System;
 using System.IO;
 using System.Diagnostics;
 using System.Collections.Generic;
-using AiCallPlatform.Models;
-using AiCallPlatform.Services;
+using OMNINET.Models;
+using OMNINET.Services;
 
-namespace AiCallPlatform.ViewModels
+namespace OMNINET.ViewModels
 {
     public class MainViewModel
     {

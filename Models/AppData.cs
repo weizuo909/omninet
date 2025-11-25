@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 应用数据（用于持久化）

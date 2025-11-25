@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
 // 注意：需要安装 DocumentFormat.OpenXml NuGet包
 // Install-Package DocumentFormat.OpenXml
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// Word文档导出服务

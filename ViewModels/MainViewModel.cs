@@ -7,12 +7,12 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using System.IO;
 using System.Threading;
-using AiCallPlatform.Helpers;
-using AiCallPlatform.Models;
-using AiCallPlatform.Services;
-using AiCallPlatform.Views;
+using OMNINET.Helpers;
+using OMNINET.Models;
+using OMNINET.Services;
+using OMNINET.Views;
 
-namespace AiCallPlatform.ViewModels
+namespace OMNINET.ViewModels
 {
     /// <summary>
     /// 主窗口ViewModel

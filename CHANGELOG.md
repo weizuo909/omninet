@@ -880,7 +880,7 @@ public class ShortcutHelper
 
 #### 首次运行标记文件
 ```
-位置：%APPDATA%\AiCallPlatform\.firstrun
+位置：%APPDATA%\OMNINET\.firstrun
 作用：记录程序已运行过，避免重复创建快捷方式
 ```
 
@@ -919,7 +919,7 @@ public class ShortcutHelper
 
 #### 首次运行
 ```
-1. 双击 AiCallPlatform.exe
+1. 双击 OMNINET.exe
 2. 自动创建快捷方式
 3. 显示欢迎对话框
 4. 点击确定开始使用
@@ -935,7 +935,7 @@ public class ShortcutHelper
 
 #### 重新创建快捷方式
 ```
-1. 删除文件：%APPDATA%\AiCallPlatform\.firstrun
+1. 删除文件：%APPDATA%\OMNINET\.firstrun
 2. 重新运行程序
 3. 快捷方式将被重新创建
 ```
@@ -1755,7 +1755,7 @@ public class ExportOptions
 | `MainWindow.xaml.cs` | 托盘图标、热键注册、窗口管理 |
 | `Views/SettingsWindow.xaml` | 托盘和快捷键设置UI |
 | `Views/SettingsWindow.xaml.cs` | 加载/保存托盘设置 |
-| `AiCallPlatform.csproj` | 添加 System.Windows.Forms 引用 |
+| `OMNINET.csproj` | 添加 System.Windows.Forms 引用 |
 
 **关键技术**：
 - Win32 API: RegisterHotKey / UnregisterHotKey
@@ -2888,7 +2888,7 @@ Audio 系列       : 1个模型
 - `Views/SettingsWindow.xaml` - 添加分类下拉框
 - `Views/SettingsWindow.xaml.cs` - 实现模型筛选和价格显示
 - `Services/DataService.cs` - 添加默认配置创建逻辑
-- `AiCallPlatform.csproj` - 注册 ModelInfo.cs
+- `OMNINET.csproj` - 注册 ModelInfo.cs
 
 ### 💰 价格信息示例
 
@@ -3110,7 +3110,7 @@ Claude 系列：
 - `Views/InputDialog.xaml` - 调整窗口大小
 - `ViewModels/MainViewModel.cs` - 添加测试工具命令
 - `MainWindow.xaml` - 添加测试按钮
-- `AiCallPlatform.csproj` - 注册新窗口
+- `OMNINET.csproj` - 注册新窗口
 
 ### 🎯 使用建议
 

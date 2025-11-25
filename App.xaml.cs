@@ -1,14 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
-using AiCallPlatform.Helpers;
-using AiCallPlatform.Views;
+using OMNINET.Helpers;
+using OMNINET.Views;
 
-namespace AiCallPlatform
+namespace OMNINET
 {
     /// <summary>
     /// App.xaml 的交互逻辑

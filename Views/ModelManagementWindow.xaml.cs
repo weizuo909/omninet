@@ -6,10 +6,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using AiCallPlatform.Models;
-using AiCallPlatform.Services;
+using OMNINET.Models;
+using OMNINET.Services;
 
-namespace AiCallPlatform.Views
+namespace OMNINET.Views
 {
     public partial class ModelManagementWindow : Window
     {

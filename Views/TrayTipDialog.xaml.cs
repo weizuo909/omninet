@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace AiCallPlatform.Views
+namespace OMNINET.Views
 {
     /// <summary>
     /// TrayTipDialog.xaml 的交互逻辑

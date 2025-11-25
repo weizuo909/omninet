@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 导出请求数据传输对象

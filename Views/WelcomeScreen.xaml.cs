@@ -9,12 +9,12 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using AiCallPlatform.Models;
-using AiCallPlatform.Services;
+using OMNINET.Models;
+using OMNINET.Services;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace AiCallPlatform.Views
+namespace OMNINET.Views
 {
     /// <summary>
     /// 启动欢迎界面（带API密钥激活验证）

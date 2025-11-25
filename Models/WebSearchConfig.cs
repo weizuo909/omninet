@@ -1,6 +1,6 @@
 using System;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 联网搜索配置类型

@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace AiCallPlatform.Views
+namespace OMNINET.Views
 {
     /// <summary>
     /// 自定义快捷键输入控件

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// DeepSeek Tokenizer实现

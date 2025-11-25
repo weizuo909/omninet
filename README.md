@@ -73,7 +73,7 @@
 ## 🚀 快速开始
 
 ### 1. 启动程序
-双击 `AiCallPlatform.exe` 或使用快捷方式启动
+双击 `OMNINET.exe` 或使用快捷方式启动
 
 ### 2. 配置API
 1. 点击右上角 ⚙️ 设置
@@ -119,7 +119,7 @@ Base URL: https://api.gptsapi.net/v1
 ## 📂 项目结构
 
 ```
-AiCallPlatform/
+OMNINET/
 ├── Models/              # 数据模型
 ├── ViewModels/          # 视图模型
 ├── Views/               # 视图窗口

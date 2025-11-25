@@ -5,10 +5,10 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
-using AiCallPlatform.Services;
-using AiCallPlatform.Models;
+using OMNINET.Services;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Views
+namespace OMNINET.Views
 {
     public partial class SettingsWindow : Window
     {

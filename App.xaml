@@ -1,7 +1,7 @@
-﻿<Application x:Class="AiCallPlatform.App"
+<Application x:Class="OMNINET.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:AiCallPlatform"
+             xmlns:local="clr-namespace:OMNINET"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <!-- 动态主题资源 - 默认浅色模式 -->

@@ -4,14 +4,14 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 using Markdig;
 using PuppeteerSharp;
 using PuppeteerSharp.Media;
 
 // 注意：需要安装 PuppeteerSharp NuGet包
 // Install-Package PuppeteerSharp
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// PDF导出服务

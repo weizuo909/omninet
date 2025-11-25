@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using AiCallPlatform.Models;
+using OMNINET.Models;
 
-namespace AiCallPlatform.Services
+namespace OMNINET.Services
 {
     /// <summary>
     /// Tokenizer接口 - 统一不同平台的token计算

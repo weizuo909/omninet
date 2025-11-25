@@ -1,7 +1,7 @@
 using System;
-using AiCallPlatform.Helpers;
+using OMNINET.Helpers;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 工具步骤类型

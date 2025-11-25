@@ -1,6 +1,6 @@
 using System;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// 用户个人信息配置

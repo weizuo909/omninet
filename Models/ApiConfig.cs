@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace AiCallPlatform.Models
+namespace OMNINET.Models
 {
     /// <summary>
     /// API 调用模式
