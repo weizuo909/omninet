@@ -8,7 +8,7 @@
         Background="Transparent"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
-        Topmost="True"
+        Topmost="False"
         ShowInTaskbar="False">
     
     <Window.Resources>

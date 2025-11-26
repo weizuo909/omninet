@@ -310,25 +310,29 @@ namespace OMNINET.Views
         }
         
         /// <summary>
-        /// ⭐ 开始过渡到主窗口（科技感淡出效果）
+        /// ⭐ 开始过渡到主窗口（交叉淡入淡出效果 - 启动页退场同时主窗口入场）
         /// </summary>
         private async Task StartTransitionToMainWindow()
         {
-            System.Diagnostics.Debug.WriteLine("✓ 进度完成，开始科技感过渡动画");
+            System.Diagnostics.Debug.WriteLine("");
+            System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+            System.Diagnostics.Debug.WriteLine("🎬 开始交叉过渡动画（启动页退场 + 主窗口入场）");
+            System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
             
             try
             {
                 // ═══════════════════════════════════════════════════════════
-                // 阶段1：Logo 收缩闪光效果（科技感）
+                // 阶段1：Logo 收缩闪光效果（准备退场）
                 // ═══════════════════════════════════════════════════════════
+                System.Diagnostics.Debug.WriteLine("📍 阶段1：Logo闪光效果");
                 var phase1 = new Storyboard();
                 
-                // Logo 区域快速闪烁
+                // Logo 区域快速闪烁（表示即将过渡）
                 var flashIn = new DoubleAnimation
                 {
                     From = 1,
-                    To = 1.5,
-                    Duration = TimeSpan.FromMilliseconds(150),
+                    To = 1.3,
+                    Duration = TimeSpan.FromMilliseconds(200),
                     AutoReverse = true
                 };
                 Storyboard.SetTarget(flashIn, ContentPanel);
@@ -339,72 +343,224 @@ namespace OMNINET.Views
                 phase1.Completed += (s, e) => tcs1.SetResult(true);
                 phase1.Begin();
                 await tcs1.Task;
+                System.Diagnostics.Debug.WriteLine("✓ 阶段1完成");
                 
                 // ═══════════════════════════════════════════════════════════
-                // 阶段2：整体科技感退场
+                // 阶段2：⭐⭐ 交叉过渡 - 启动页退场 + 主窗口入场同时进行
                 // ═══════════════════════════════════════════════════════════
+                System.Diagnostics.Debug.WriteLine("📍 阶段2：交叉过渡开始");
+                
+                // 准备启动页退场动画
                 RootGrid.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
                 var transformGroup = new TransformGroup();
                 transformGroup.Children.Add(new ScaleTransform(1, 1));
                 transformGroup.Children.Add(new TranslateTransform(0, 0));
                 RootGrid.RenderTransform = transformGroup;
+                System.Diagnostics.Debug.WriteLine("✓ 启动页退场变换已设置");
                 
-                var phase2 = new Storyboard();
+                // ⭐ 先让主窗口显示（透明状态）并开始入场动画
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null)
+                {
+                    System.Diagnostics.Debug.WriteLine("✓ 主窗口开始入场动画（交叉过渡）");
+                    
+                    // ⭐ 获取主窗口的根元素 MainBorder（Window不支持RenderTransform）
+                    var mainBorder = mainWindow.FindName("MainBorder") as System.Windows.Controls.Border;
+                    if (mainBorder == null)
+                    {
+                        System.Diagnostics.Debug.WriteLine("⚠️ 未找到MainBorder，跳过入场动画");
+                        mainWindow.Show();
+                        mainWindow.Activate();
+                    }
+                    else
+                    {
+                        // ═══════════════════════════════════════════════════════════
+                        // ⭐⭐ 启用硬件加速和高质量渲染
+                        // ═══════════════════════════════════════════════════════════
+                        
+                        // 启用位图缓存（GPU纹理缓存）- 自动利用独显
+                        mainBorder.CacheMode = new BitmapCache 
+                        { 
+                            EnableClearType = true,        // 启用ClearType增强文字清晰度
+                            RenderAtScale = 1.0,           // 1:1 渲染，保证清晰
+                            SnapsToDevicePixels = false    // 关闭像素对齐，让动画更平滑
+                        };
+                        
+                        // 设置高质量渲染选项
+                        RenderOptions.SetBitmapScalingMode(mainBorder, BitmapScalingMode.HighQuality);
+                        RenderOptions.SetEdgeMode(mainBorder, EdgeMode.Unspecified); // 抗锯齿
+                        
+                        // 设置初始状态（透明 + 缩小 + 下方）
+                        mainWindow.Opacity = 0;
+                        mainBorder.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+                        
+                        var mainTransformGroup = new TransformGroup();
+                        mainTransformGroup.Children.Add(new ScaleTransform(0.85, 0.85));  // 更明显的缩放效果
+                        mainTransformGroup.Children.Add(new TranslateTransform(0, 50));   // 更明显的位移
+                        mainBorder.RenderTransform = mainTransformGroup;
+                        
+                        // 显示主窗口（此时透明不可见）
+                        mainWindow.Show();
+                        System.Diagnostics.Debug.WriteLine("✓ 主窗口已显示（透明状态，硬件加速已启用）");
+                        
+                        // ═══════════════════════════════════════════════════════════
+                        // ⭐ 创建主窗口入场动画（500-800ms，自适应帧率）
+                        // ═══════════════════════════════════════════════════════════
+                        var mainStoryboard = new Storyboard();
+                        
+                        // 淡入动画 - 使用 PowerEase 实现丝滑的加速曲线
+                        var mainFadeIn = new DoubleAnimation
+                        {
+                            From = 0,
+                            To = 1,
+                            Duration = TimeSpan.FromMilliseconds(500),
+                            BeginTime = TimeSpan.FromMilliseconds(80),
+                            EasingFunction = new PowerEase { EasingMode = EasingMode.EaseOut, Power = 2 }
+                        };
+                        // 不设置 DesiredFrameRate，让系统自适应屏幕刷新率
+                        Storyboard.SetTarget(mainFadeIn, mainWindow);
+                        Storyboard.SetTargetProperty(mainFadeIn, new PropertyPath(Window.OpacityProperty));
+                        mainStoryboard.Children.Add(mainFadeIn);
+                        
+                        // 放大动画 - 使用 ExponentialEase 实现自然的弹性感
+                        var mainScaleX = new DoubleAnimation
+                        {
+                            From = 0.85,
+                            To = 1,
+                            Duration = TimeSpan.FromMilliseconds(650),
+                            BeginTime = TimeSpan.FromMilliseconds(50),
+                            EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 4 }
+                        };
+                        Storyboard.SetTarget(mainScaleX, mainBorder);
+                        Storyboard.SetTargetProperty(mainScaleX, new PropertyPath("RenderTransform.Children[0].ScaleX"));
+                        mainStoryboard.Children.Add(mainScaleX);
+                        
+                        var mainScaleY = new DoubleAnimation
+                        {
+                            From = 0.85,
+                            To = 1,
+                            Duration = TimeSpan.FromMilliseconds(650),
+                            BeginTime = TimeSpan.FromMilliseconds(50),
+                            EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 4 }
+                        };
+                        Storyboard.SetTarget(mainScaleY, mainBorder);
+                        Storyboard.SetTargetProperty(mainScaleY, new PropertyPath("RenderTransform.Children[0].ScaleY"));
+                        mainStoryboard.Children.Add(mainScaleY);
+                        
+                        // 上移动画 - 使用 CubicEase 实现平滑减速
+                        var mainMoveUp = new DoubleAnimation
+                        {
+                            From = 50,
+                            To = 0,
+                            Duration = TimeSpan.FromMilliseconds(600),
+                            BeginTime = TimeSpan.FromMilliseconds(0),
+                            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                        };
+                        Storyboard.SetTarget(mainMoveUp, mainBorder);
+                        Storyboard.SetTargetProperty(mainMoveUp, new PropertyPath("RenderTransform.Children[1].Y"));
+                        mainStoryboard.Children.Add(mainMoveUp);
+                        
+                        // 动画完成后清理
+                        mainStoryboard.Completed += (s, e) =>
+                        {
+                            // 清理缓存和渲染设置
+                            mainBorder.CacheMode = null;
+                            RenderOptions.SetBitmapScalingMode(mainBorder, BitmapScalingMode.Unspecified);
+                            mainBorder.RenderTransform = null;
+                            mainWindow.Opacity = 1;
+                            mainWindow.Activate();
+                            System.Diagnostics.Debug.WriteLine("✓ 主窗口入场动画完成（交叉过渡）");
+                        };
+                        
+                        // 开始主窗口入场动画
+                        mainStoryboard.Begin();
+                        System.Diagnostics.Debug.WriteLine("✓ 主窗口入场动画已启动（GPU加速，自适应帧率）");
+                    }
+                }
                 
-                // 淡出（较慢）
+                // ═══════════════════════════════════════════════════════════
+                // ⭐⭐ 启用启动页硬件加速
+                // ═══════════════════════════════════════════════════════════
+                RootGrid.CacheMode = new BitmapCache 
+                { 
+                    EnableClearType = true,
+                    RenderAtScale = 1.0,
+                    SnapsToDevicePixels = false  // 关闭像素对齐，动画更平滑
+                };
+                RenderOptions.SetBitmapScalingMode(RootGrid, BitmapScalingMode.HighQuality);
+                
+                // ═══════════════════════════════════════════════════════════
+                // ⭐ 启动页退场动画（500-600ms，自适应帧率）
+                // ═══════════════════════════════════════════════════════════
+                var exitStoryboard = new Storyboard();
+                
+                // 淡出 - 使用 PowerEase 实现自然的加速曲线
                 var fadeOut = new DoubleAnimation
                 {
                     From = 1,
                     To = 0,
-                    Duration = TimeSpan.FromMilliseconds(800),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+                    Duration = TimeSpan.FromMilliseconds(450),
+                    EasingFunction = new PowerEase { EasingMode = EasingMode.EaseIn, Power = 2 }
                 };
+                // 不设置 DesiredFrameRate，自适应屏幕刷新率
                 Storyboard.SetTarget(fadeOut, RootGrid);
                 Storyboard.SetTargetProperty(fadeOut, new PropertyPath(OpacityProperty));
-                phase2.Children.Add(fadeOut);
+                exitStoryboard.Children.Add(fadeOut);
                 
-                // 缩小效果
+                // 缩小效果 - 使用 ExponentialEase 实现丝滑收缩
                 var scaleDownX = new DoubleAnimation
                 {
                     From = 1,
-                    To = 0.85,
-                    Duration = TimeSpan.FromMilliseconds(750),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                    To = 0.9,
+                    Duration = TimeSpan.FromMilliseconds(500),
+                    EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseIn, Exponent = 3 }
                 };
                 Storyboard.SetTarget(scaleDownX, RootGrid);
                 Storyboard.SetTargetProperty(scaleDownX, new PropertyPath("RenderTransform.Children[0].ScaleX"));
-                phase2.Children.Add(scaleDownX);
+                exitStoryboard.Children.Add(scaleDownX);
                 
                 var scaleDownY = new DoubleAnimation
                 {
                     From = 1,
-                    To = 0.85,
-                    Duration = TimeSpan.FromMilliseconds(750),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                    To = 0.9,
+                    Duration = TimeSpan.FromMilliseconds(500),
+                    EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseIn, Exponent = 3 }
                 };
                 Storyboard.SetTarget(scaleDownY, RootGrid);
                 Storyboard.SetTargetProperty(scaleDownY, new PropertyPath("RenderTransform.Children[0].ScaleY"));
-                phase2.Children.Add(scaleDownY);
+                exitStoryboard.Children.Add(scaleDownY);
                 
-                // 向上轻微移动（退场感）
+                // 向上飘走 - 使用 CubicEase 实现加速上升
                 var moveUp = new DoubleAnimation
                 {
                     From = 0,
-                    To = -30,
-                    Duration = TimeSpan.FromMilliseconds(700),
+                    To = -40,
+                    Duration = TimeSpan.FromMilliseconds(450),
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                 };
                 Storyboard.SetTarget(moveUp, RootGrid);
                 Storyboard.SetTargetProperty(moveUp, new PropertyPath("RenderTransform.Children[1].Y"));
-                phase2.Children.Add(moveUp);
+                exitStoryboard.Children.Add(moveUp);
                 
                 var tcs2 = new TaskCompletionSource<bool>();
-                phase2.Completed += (s, e) => tcs2.SetResult(true);
-                phase2.Begin();
+                exitStoryboard.Completed += (s, e) => 
+                {
+                    System.Diagnostics.Debug.WriteLine("✓ 启动页退场动画完成");
+                    tcs2.SetResult(true);
+                };
+                exitStoryboard.Begin();
+                System.Diagnostics.Debug.WriteLine("✓ 启动页退场动画已启动");
                 
                 await tcs2.Task;
                 
-                System.Diagnostics.Debug.WriteLine("✓ 科技感过渡动画完成，关闭启动页");
+                // ⭐ 等待主窗口动画有足够时间完成（主窗口动画约650ms）
+                System.Diagnostics.Debug.WriteLine("⏳ 等待主窗口动画完成...");
+                await Task.Delay(300);
+                
+                System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+                System.Diagnostics.Debug.WriteLine("🎬 交叉过渡动画完成，准备关闭启动页");
+                System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
+                System.Diagnostics.Debug.WriteLine("");
                 
                 // 关闭启动页
                 DialogResult = true;
