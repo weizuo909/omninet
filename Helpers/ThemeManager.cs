@@ -107,6 +107,9 @@ namespace OMNINET.Helpers
                 resources["SecondaryButtonBorderBrush"] = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255));
                 resources["HoverBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(60, 60, 60));
                 
+                // ⭐ 下拉框背景 - 半透明深色
+                resources["DropdownBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(240, 35, 35, 40));
+                
                 // 图标按钮颜色 - 暗夜模式（深色调）
                 resources["NewConversationIconBrush"] = new SolidColorBrush(Color.FromRgb(129, 140, 248));     // 深紫蓝 #818CF8
                 resources["NewConversationBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(40, 129, 140, 248));
@@ -146,6 +149,9 @@ namespace OMNINET.Helpers
                 resources["SecondaryButtonBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(80, 0, 0, 0));      // 半透明黑（更明显）
                 resources["SecondaryButtonBorderBrush"] = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0));         // 深灰边框
                 resources["HoverBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(240, 240, 240));
+                
+                // ⭐ 下拉框背景 - 半透明亮色
+                resources["DropdownBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(245, 255, 255, 255));
                 
                 // 图标按钮颜色 - 明亮模式（柔和亮色调）
                 resources["NewConversationIconBrush"] = new SolidColorBrush(Color.FromRgb(99, 102, 241));           // 亮紫蓝 #6366F1

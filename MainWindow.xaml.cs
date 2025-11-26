@@ -1794,6 +1794,334 @@ namespace OMNINET
             }
         }
 
+        // ═══════════════════════════════════════════════════════════
+        // ⭐ 分组拖动排序相关
+        // ═══════════════════════════════════════════════════════════
+        private Point _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+        private ConversationGroup _draggedGroup;
+        private ComboBoxItem _currentDragOverItem;
+        private bool _isDeleteButtonClicked = false;  // 标记是否点击了删除按钮
+        private bool _isGroupDragging = false;  // 标记是否正在拖动分组
+        private bool _dropAtBottom = false;     // 标记是否放在目标项下方
+        
+        /// <summary>
+        /// ⭐ 分组下拉框关闭事件 - 如果正在拖动则重新打开
+        /// </summary>
+        private void GroupComboBox_DropDownClosed(object sender, EventArgs e)
+        {
+            if (_isGroupDragging)
+            {
+                // ⭐ 正在拖动时，延迟重新打开下拉框
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_isGroupDragging)
+                    {
+                        GroupComboBox.IsDropDownOpen = true;
+                        System.Diagnostics.Debug.WriteLine("🔓 拖动期间重新打开下拉框");
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Input);
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 分组项 - 鼠标按下
+        /// </summary>
+        private void GroupComboBoxItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // ⭐ 检查点击的是否是删除按钮 - 如果是，禁止拖动
+            var source = e.OriginalSource as DependencyObject;
+            while (source != null)
+            {
+                if (source is Button button)
+                {
+                    // 点击的是按钮，设置无效的拖动起点，禁止拖动
+                    _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+                    _isDeleteButtonClicked = true;
+                    System.Diagnostics.Debug.WriteLine("🔼 点击的是删除按钮，禁止拖动");
+                    return;
+                }
+                source = VisualTreeHelper.GetParent(source);
+            }
+            
+            _isDeleteButtonClicked = false;
+            _groupDragStartPoint = e.GetPosition(null);
+        }
+        
+        /// <summary>
+        /// ⭐ 分组项 - 鼠标移动（开始拖动）
+        /// </summary>
+        private void GroupComboBoxItem_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            // ⭐ 如果点击的是删除按钮，或拖动起点无效，不启动拖动
+            if (_isDeleteButtonClicked || _groupDragStartPoint.X == double.MinValue)
+            {
+                return;
+            }
+            
+            if (e.LeftButton == MouseButtonState.Pressed && !_isGroupDragging)
+            {
+                Point currentPosition = e.GetPosition(null);
+                Vector diff = _groupDragStartPoint - currentPosition;
+                
+                // 检查是否移动足够远以启动拖放
+                if (Math.Abs(diff.X) > SystemParameters.MinimumHorizontalDragDistance ||
+                    Math.Abs(diff.Y) > SystemParameters.MinimumVerticalDragDistance)
+                {
+                    var comboBoxItem = sender as ComboBoxItem;
+                    if (comboBoxItem != null)
+                    {
+                        _draggedGroup = comboBoxItem.Content as ConversationGroup;
+                        if (_draggedGroup != null)
+                        {
+                            // ⭐ 先标记开始拖动（在 DoDragDrop 之前！）
+                            _isGroupDragging = true;
+                            System.Diagnostics.Debug.WriteLine($"🔄 开始拖动分组：{_draggedGroup.Name}");
+                            
+                            // ⭐ 确保下拉框打开
+                            GroupComboBox.IsDropDownOpen = true;
+                            
+                            try
+                            {
+                                // ⭐ 捕获鼠标
+                                comboBoxItem.CaptureMouse();
+                                
+                                DragDrop.DoDragDrop(comboBoxItem, _draggedGroup, DragDropEffects.Move);
+                            }
+                            catch (System.Runtime.InteropServices.COMException ex)
+                            {
+                                // ⭐ 捕获拖放期间的 COM 异常
+                                System.Diagnostics.Debug.WriteLine($"⚠️ 拖放操作被中断: {ex.Message}");
+                            }
+                            finally
+                            {
+                                // ⭐ 释放鼠标捕获
+                                try { comboBoxItem.ReleaseMouseCapture(); } catch { }
+                                
+                                // ⭐ 拖动结束（延迟一帧清除标志，确保 DropDownClosed 事件能正确处理）
+                                Dispatcher.BeginInvoke(new Action(() =>
+                                {
+                                    _isGroupDragging = false;
+                                    _draggedGroup = null;
+                                    _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+                                    System.Diagnostics.Debug.WriteLine("✓ 分组拖动结束");
+                                }), System.Windows.Threading.DispatcherPriority.Background);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 分组项 - 拖动悬停（判断上半部分/下半部分）
+        /// </summary>
+        private void GroupComboBoxItem_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = DragDropEffects.Move;
+            e.Handled = true;
+            
+            var comboBoxItem = sender as ComboBoxItem;
+            if (comboBoxItem == null) return;
+            
+            // 获取鼠标在当前项中的位置
+            Point position = e.GetPosition(comboBoxItem);
+            double itemHeight = comboBoxItem.ActualHeight;
+            bool isBottomHalf = position.Y > itemHeight / 2;
+            
+            // 如果是同一个项且位置没变，不需要更新
+            if (comboBoxItem == _currentDragOverItem && _dropAtBottom == isBottomHalf)
+                return;
+            
+            // 隐藏之前的指示线
+            if (_currentDragOverItem != null)
+            {
+                var prevTop = FindVisualChild<Border>(_currentDragOverItem, "GroupDropIndicatorTop");
+                var prevBottom = FindVisualChild<Border>(_currentDragOverItem, "GroupDropIndicatorBottom");
+                if (prevTop != null) prevTop.Visibility = Visibility.Collapsed;
+                if (prevBottom != null) prevBottom.Visibility = Visibility.Collapsed;
+            }
+            
+            // 更新当前状态
+            _currentDragOverItem = comboBoxItem;
+            _dropAtBottom = isBottomHalf;
+            
+            // 显示对应位置的指示线
+            var indicatorTop = FindVisualChild<Border>(comboBoxItem, "GroupDropIndicatorTop");
+            var indicatorBottom = FindVisualChild<Border>(comboBoxItem, "GroupDropIndicatorBottom");
+            
+            if (isBottomHalf)
+            {
+                if (indicatorTop != null) indicatorTop.Visibility = Visibility.Collapsed;
+                if (indicatorBottom != null) indicatorBottom.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                if (indicatorTop != null) indicatorTop.Visibility = Visibility.Visible;
+                if (indicatorBottom != null) indicatorBottom.Visibility = Visibility.Collapsed;
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 分组项 - 拖动离开
+        /// </summary>
+        private void GroupComboBoxItem_DragLeave(object sender, DragEventArgs e)
+        {
+            var comboBoxItem = sender as ComboBoxItem;
+            if (comboBoxItem != null)
+            {
+                var indicatorTop = FindVisualChild<Border>(comboBoxItem, "GroupDropIndicatorTop");
+                var indicatorBottom = FindVisualChild<Border>(comboBoxItem, "GroupDropIndicatorBottom");
+                if (indicatorTop != null) indicatorTop.Visibility = Visibility.Collapsed;
+                if (indicatorBottom != null) indicatorBottom.Visibility = Visibility.Collapsed;
+            }
+            _currentDragOverItem = null;
+        }
+        
+        /// <summary>
+        /// ⭐ 分组项 - 放下（完成排序）
+        /// </summary>
+        private void GroupComboBoxItem_Drop(object sender, DragEventArgs e)
+        {
+            // 隐藏所有指示线
+            HideAllGroupDropIndicators();
+            
+            if (_draggedGroup == null) return;
+            
+            var comboBoxItem = sender as ComboBoxItem;
+            if (comboBoxItem != null)
+            {
+                var targetGroup = comboBoxItem.Content as ConversationGroup;
+                if (targetGroup != null && targetGroup != _draggedGroup)
+                {
+                    int draggedIndex = _viewModel.Groups.IndexOf(_draggedGroup);
+                    int targetIndex = _viewModel.Groups.IndexOf(targetGroup);
+                    
+                    // ⭐ 根据放置位置调整目标索引
+                    // 如果放在下半部分，插入到目标之后
+                    if (_dropAtBottom)
+                    {
+                        targetIndex++;
+                    }
+                    
+                    // 如果从上往下拖，需要减1（因为移除后索引会变）
+                    if (draggedIndex < targetIndex)
+                    {
+                        targetIndex--;
+                    }
+                    
+                    // 确保索引有效
+                    targetIndex = Math.Max(0, Math.Min(targetIndex, _viewModel.Groups.Count - 1));
+                    
+                    if (draggedIndex != targetIndex)
+                    {
+                        // 移动分组
+                        _viewModel.Groups.RemoveAt(draggedIndex);
+                        _viewModel.Groups.Insert(targetIndex, _draggedGroup);
+                        
+                        // 更新所有分组的 SortOrder
+                        for (int i = 0; i < _viewModel.Groups.Count; i++)
+                        {
+                            _viewModel.Groups[i].SortOrder = i;
+                        }
+                        
+                        // 保存
+                        _viewModel.SaveData();
+                        
+                        System.Diagnostics.Debug.WriteLine($"✅ 分组已移动：{_draggedGroup.Name} → 位置 {targetIndex}");
+                    }
+                }
+            }
+            
+            _currentDragOverItem = null;
+            _dropAtBottom = false;
+            _draggedGroup = null;
+        }
+        
+        /// <summary>
+        /// ⭐ 创建主题化按钮
+        /// </summary>
+        private Button CreateThemedButton(string text, Color bgColor, Color textColor)
+        {
+            var button = new Button
+            {
+                Height = 38,
+                FontSize = 13,
+                FontWeight = FontWeights.Medium,
+                Cursor = Cursors.Hand,
+                Background = new SolidColorBrush(bgColor),
+                Foreground = new SolidColorBrush(textColor),
+                BorderThickness = new Thickness(0)
+            };
+            
+            // 创建圆角模板
+            var template = new ControlTemplate(typeof(Button));
+            var borderFactory = new FrameworkElementFactory(typeof(Border));
+            borderFactory.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            borderFactory.SetValue(Border.PaddingProperty, new Thickness(16, 8, 16, 8));
+            
+            var contentFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+            contentFactory.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            contentFactory.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            borderFactory.AppendChild(contentFactory);
+            
+            template.VisualTree = borderFactory;
+            button.Template = template;
+            button.Content = text;
+            
+            // 悬停效果
+            button.MouseEnter += (s, e) => button.Opacity = 0.85;
+            button.MouseLeave += (s, e) => button.Opacity = 1;
+            
+            return button;
+        }
+        
+        /// <summary>
+        /// 隐藏所有分组拖放指示线
+        /// </summary>
+        private void HideAllGroupDropIndicators()
+        {
+            try
+            {
+                // 遍历所有 ComboBoxItem 隐藏指示线
+                foreach (var item in GroupComboBox.Items)
+                {
+                    var container = GroupComboBox.ItemContainerGenerator.ContainerFromItem(item) as ComboBoxItem;
+                    if (container != null)
+                    {
+                        var indicatorTop = FindVisualChild<Border>(container, "GroupDropIndicatorTop");
+                        var indicatorBottom = FindVisualChild<Border>(container, "GroupDropIndicatorBottom");
+                        if (indicatorTop != null) indicatorTop.Visibility = Visibility.Collapsed;
+                        if (indicatorBottom != null) indicatorBottom.Visibility = Visibility.Collapsed;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 隐藏指示线失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 查找可视化子元素
+        /// </summary>
+        private T FindVisualChild<T>(DependencyObject parent, string name) where T : FrameworkElement
+        {
+            if (parent == null) return null;
+            
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T element && element.Name == name)
+                    return element;
+                
+                var result = FindVisualChild<T>(child, name);
+                if (result != null)
+                    return result;
+            }
+            return null;
+        }
+
         /// <summary>
         /// ⭐ 右键菜单 - 重命名分组
         /// </summary>
@@ -1867,77 +2195,96 @@ namespace OMNINET
                     return;
                 }
                 
+                // ⭐ 设置新名称（ConversationGroup.Name 现在支持属性通知，UI 会自动更新）
                 group.Name = newName;
                 _viewModel.SaveData();
                 
-                // 刷新下拉框显示
-                GroupComboBox.Items.Refresh();
+                // ⭐ 强制刷新 ComboBox 选中项显示（解决下拉框关闭后显示不更新的问题）
+                var selectedGroup = _viewModel.SelectedGroup;
+                if (selectedGroup == group)
+                {
+                    _viewModel.SelectedGroup = null;
+                    _viewModel.SelectedGroup = selectedGroup;
+                }
                 
                 System.Diagnostics.Debug.WriteLine($"✅ 分组已重命名为：{newName}");
             }
         }
         
         /// <summary>
-        /// ⭐ 删除分组（核心方法）
+        /// ⭐ 删除分组（核心方法，调用美化对话框）
         /// </summary>
         private void DeleteGroup(ConversationGroup group)
         {
-            if (group == null || _viewModel.Groups.Count <= 1)
-            {
-                MessageBox.Show("至少需要保留一个分组！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            // 检查该分组下是否有对话
-            var conversationsInGroup = _viewModel.AppData.Conversations
-                .Where(c => c.GroupId == group.Id)
-                .ToList();
-
-            if (conversationsInGroup.Count > 0)
-            {
-                var result = MessageBox.Show(
-                    $"分组 '{group.Name}' 下有 {conversationsInGroup.Count} 个对话。\n\n" +
-                    "删除分组将同时删除其中的所有对话，此操作不可恢复。\n\n确定要删除吗？",
-                    "确认删除",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-                    
-                if (result != MessageBoxResult.Yes)
-                {
-                    return;
-                }
-                
-                // 删除分组下的所有对话
-                foreach (var conv in conversationsInGroup)
-                {
-                    _viewModel.AppData.Conversations.Remove(conv);
-                }
-            }
-            
-            // 删除分组
-            _viewModel.Groups.Remove(group);
-            
-            // 如果删除的是当前选中的分组，切换到第一个分组
-            if (_viewModel.SelectedGroup == group || _viewModel.SelectedGroup == null)
-            {
-                _viewModel.SelectedGroup = _viewModel.Groups.FirstOrDefault();
-            }
-            
-            _viewModel.SaveData();
-            System.Diagnostics.Debug.WriteLine($"✅ 分组 '{group.Name}' 已删除");
+            // 统一调用美化的删除对话框
+            ShowDeleteGroupDialog(group);
         }
 
         /// <summary>
-        /// 删除分组按钮点击
+        /// 删除按钮 - PreviewMouseDown（阻止事件冒泡到 ComboBoxItem）
+        /// </summary>
+        private void DeleteGroupButton_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            // ⭐ 设置标志，防止触发拖动
+            _isDeleteButtonClicked = true;
+            _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+            System.Diagnostics.Debug.WriteLine("🔘 删除按钮 PreviewMouseDown - 阻止拖动");
+            // 不设置 e.Handled = true，让 Click 事件可以正常触发
+        }
+        
+        /// <summary>
+        /// 删除分组按钮点击（× 按钮）
         /// </summary>
         private void DeleteGroupButton_Click(object sender, RoutedEventArgs e)
         {
+            System.Diagnostics.Debug.WriteLine("🗑️ 删除分组按钮被点击！");
+            
             // 阻止事件冒泡到 ComboBox
             e.Handled = true;
+            
+            // ⭐ 重置拖动相关状态
+            _isDeleteButtonClicked = false;
+            _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+            _isGroupDragging = false;
+            _draggedGroup = null;
             
             var button = sender as Button;
             var group = button?.Tag as ConversationGroup;
             
+            if (group == null)
+            {
+                System.Diagnostics.Debug.WriteLine("❌ 获取分组失败，Tag 为空");
+                return;
+            }
+            
+            // ⭐ 保存分组引用（避免闭包问题）
+            var groupToDelete = group;
+            System.Diagnostics.Debug.WriteLine($"🗑️ 准备删除分组：{groupToDelete.Name} (Id: {groupToDelete.Id})");
+            
+            // 关闭下拉框后再执行删除
+            GroupComboBox.IsDropDownOpen = false;
+            
+            // ⭐ 使用更高的调度优先级，确保对话框显示
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    System.Diagnostics.Debug.WriteLine($"🗑️ 开始显示删除对话框：{groupToDelete.Name}");
+                    ShowDeleteGroupDialog(groupToDelete);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"❌ 显示删除对话框失败：{ex.Message}");
+                    MessageBox.Show($"删除操作失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }), System.Windows.Threading.DispatcherPriority.Normal);
+        }
+        
+        /// <summary>
+        /// ⭐ 显示删除分组对话框（适应主题）
+        /// </summary>
+        private void ShowDeleteGroupDialog(ConversationGroup group)
+        {
             if (group == null || _viewModel.Groups.Count <= 1)
             {
                 MessageBox.Show("至少需要保留一个分组！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1951,100 +2298,167 @@ namespace OMNINET
 
             if (conversationsInGroup.Count > 0)
             {
+                // ⭐ 检测当前主题
+                bool isDarkMode = Helpers.ThemeManager.IsSystemDarkMode();
+                if (_viewModel.AppData?.TraySettings?.ThemeMode == 1) isDarkMode = true;
+                else if (_viewModel.AppData?.TraySettings?.ThemeMode == 0) isDarkMode = false;
+                
+                // ⭐ 主题颜色
+                var bgColor = isDarkMode ? Color.FromRgb(30, 32, 38) : Color.FromRgb(255, 255, 255);
+                var textColor = isDarkMode ? Color.FromRgb(230, 230, 235) : Color.FromRgb(33, 33, 33);
+                var textSecondaryColor = isDarkMode ? Color.FromRgb(160, 165, 180) : Color.FromRgb(100, 100, 100);
+                var borderColor = isDarkMode ? Color.FromRgb(60, 65, 75) : Color.FromRgb(220, 220, 220);
+                var inputBgColor = isDarkMode ? Color.FromRgb(40, 42, 50) : Color.FromRgb(248, 248, 250);
+                var accentColor = Color.FromRgb(99, 102, 241);  // 主题紫色
+                var dangerColor = Color.FromRgb(239, 68, 68);   // 危险红色
+                
+                System.Diagnostics.Debug.WriteLine($"🎨 创建删除对话框 - 主题: {(isDarkMode ? "暗夜" : "明亮")}");
+                
                 // 创建自定义对话框
                 var dialog = new Window
                 {
                     Title = "删除分组",
-                    Width = 420,
-                    Height = 260,
+                    Width = 450,
+                    Height = 320,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Owner = this,
                     ResizeMode = ResizeMode.NoResize,
-                    Background = this.Resources["ContentBackgroundBrush"] as System.Windows.Media.Brush
+                    WindowStyle = WindowStyle.None,
+                    AllowsTransparency = true,
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    Topmost = true,  // ⭐ 确保对话框在最前面
+                    ShowInTaskbar = false
+                };
+                
+                // 外层 Border（圆角 + 阴影）
+                var outerBorder = new Border
+                {
+                    Background = new SolidColorBrush(bgColor),
+                    CornerRadius = new CornerRadius(12),
+                    BorderBrush = new SolidColorBrush(borderColor),
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(10),
+                    Effect = new System.Windows.Media.Effects.DropShadowEffect
+                    {
+                        Color = Colors.Black,
+                        BlurRadius = 20,
+                        ShadowDepth = 0,
+                        Opacity = isDarkMode ? 0.5 : 0.15
+                    }
                 };
 
-                var mainPanel = new StackPanel { Margin = new Thickness(20) };
+                var mainPanel = new StackPanel { Margin = new Thickness(24) };
 
-                // 标题
+                // 标题栏（带关闭按钮）
+                var titleBar = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+                titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                
                 var titleText = new TextBlock
                 {
-                    Text = $"删除分组 '{group.Name}'",
-                    FontSize = 16,
+                    Text = $"🗑️ 删除分组「{group.Name}」",
+                    FontSize = 18,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = this.Resources["TextBrush"] as System.Windows.Media.Brush,
-                    Margin = new Thickness(0, 0, 0, 15)
+                    Foreground = new SolidColorBrush(textColor),
+                    VerticalAlignment = VerticalAlignment.Center
                 };
-                mainPanel.Children.Add(titleText);
+                Grid.SetColumn(titleText, 0);
+                titleBar.Children.Add(titleText);
+                
+                var closeBtn = new Button
+                {
+                    Content = "✕",
+                    Width = 32,
+                    Height = 32,
+                    FontSize = 14,
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    Foreground = new SolidColorBrush(textSecondaryColor),
+                    BorderThickness = new Thickness(0),
+                    Cursor = Cursors.Hand
+                };
+                closeBtn.Click += (s, args) => dialog.Close();
+                Grid.SetColumn(closeBtn, 1);
+                titleBar.Children.Add(closeBtn);
+                mainPanel.Children.Add(titleBar);
 
-                // 提示信息
+                // 提示信息（带图标）
+                var infoPanel = new Border
+                {
+                    Background = new SolidColorBrush(isDarkMode ? Color.FromArgb(30, 239, 68, 68) : Color.FromArgb(20, 239, 68, 68)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(60, 239, 68, 68)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(12),
+                    Margin = new Thickness(0, 0, 0, 20)
+                };
                 var infoText = new TextBlock
                 {
-                    Text = $"该分组下有 {conversationsInGroup.Count} 个对话，请选择如何处理：",
+                    Text = $"⚠️ 该分组下有 {conversationsInGroup.Count} 个对话，请选择处理方式：",
                     FontSize = 13,
-                    Foreground = this.Resources["TextBrush"] as System.Windows.Media.Brush,
-                    Margin = new Thickness(0, 0, 0, 20),
+                    Foreground = new SolidColorBrush(isDarkMode ? Color.FromRgb(255, 180, 180) : Color.FromRgb(180, 50, 50)),
                     TextWrapping = TextWrapping.Wrap
                 };
-                mainPanel.Children.Add(infoText);
+                infoPanel.Child = infoText;
+                mainPanel.Children.Add(infoPanel);
 
                 // 选择目标分组
-                var targetGroupPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 20) };
+                var targetGroupPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
                 var targetGroupLabel = new TextBlock
                 {
-                    Text = "移动到分组：",
-                    FontSize = 12,
-                    Foreground = this.Resources["TextSecondaryBrush"] as System.Windows.Media.Brush,
-                    Margin = new Thickness(0, 0, 0, 5)
+                    Text = "移动对话到其他分组：",
+                    FontSize = 13,
+                    Foreground = new SolidColorBrush(textSecondaryColor),
+                    Margin = new Thickness(0, 0, 0, 8)
                 };
                 targetGroupPanel.Children.Add(targetGroupLabel);
 
+                var comboBorder = new Border
+                {
+                    Background = new SolidColorBrush(inputBgColor),
+                    BorderBrush = new SolidColorBrush(borderColor),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8)
+                };
                 var targetGroupCombo = new ComboBox
                 {
                     ItemsSource = _viewModel.Groups.Where(g => g.Id != group.Id).ToList(),
                     DisplayMemberPath = "Name",
                     SelectedIndex = 0,
-                    Height = 36,
-                    Foreground = this.Resources["TextBrush"] as System.Windows.Media.Brush,
-                    Background = this.Resources["InputBackgroundBrush"] as System.Windows.Media.Brush
+                    Height = 40,
+                    FontSize = 14,
+                    Padding = new Thickness(12, 8, 12, 8),
+                    Foreground = new SolidColorBrush(textColor),
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    BorderThickness = new Thickness(0)
                 };
-                targetGroupPanel.Children.Add(targetGroupCombo);
+                comboBorder.Child = targetGroupCombo;
+                targetGroupPanel.Children.Add(comboBorder);
                 mainPanel.Children.Add(targetGroupPanel);
 
                 // 按钮区域
-                var buttonPanel = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Margin = new Thickness(0, 10, 0, 0)
-                };
+                var buttonPanel = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+                buttonPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                buttonPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                buttonPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-                var moveButton = new Button
-                {
-                    Content = "移动对话",
-                    Width = 100,
-                    Height = 36,
-                    Margin = new Thickness(0, 0, 10, 0),
-                    Cursor = Cursors.Hand
-                };
+                // 移动按钮（主色调）
+                var moveButton = CreateThemedButton("📦 移动对话", accentColor, Colors.White);
                 moveButton.Click += (s, args) =>
                 {
                     dialog.DialogResult = true;
                     dialog.Tag = targetGroupCombo.SelectedItem;
                 };
+                Grid.SetColumn(moveButton, 0);
+                buttonPanel.Children.Add(moveButton);
 
-                var deleteButton = new Button
-                {
-                    Content = "删除对话",
-                    Width = 100,
-                    Height = 36,
-                    Margin = new Thickness(0, 0, 10, 0),
-                    Cursor = Cursors.Hand
-                };
+                // 删除按钮（危险色）
+                var deleteButton = CreateThemedButton("🗑️ 删除对话", dangerColor, Colors.White);
+                deleteButton.Margin = new Thickness(8, 0, 8, 0);
                 deleteButton.Click += (s, args) =>
                 {
                     var confirmResult = MessageBox.Show(
-                        $"确定要删除该分组及其下的 {conversationsInGroup.Count} 个对话吗？此操作不可恢复！",
-                        "确认删除",
+                        $"确定要删除该分组及其下的 {conversationsInGroup.Count} 个对话吗？\n\n此操作不可恢复！",
+                        "⚠️ 确认删除",
                         MessageBoxButton.YesNo,
                         MessageBoxImage.Warning);
 
@@ -2055,24 +2469,29 @@ namespace OMNINET
                         dialog.Close();
                     }
                 };
-
-                var cancelButton = new Button
-                {
-                    Content = "取消",
-                    Width = 100,
-                    Height = 36,
-                    Cursor = Cursors.Hand
-                };
-                cancelButton.Click += (s, args) => dialog.Close();
-
-                buttonPanel.Children.Add(moveButton);
+                Grid.SetColumn(deleteButton, 1);
                 buttonPanel.Children.Add(deleteButton);
+
+                // 取消按钮（次要色）
+                var cancelButton = CreateThemedButton("取消", isDarkMode ? Color.FromRgb(55, 60, 70) : Color.FromRgb(230, 230, 235), textColor);
+                cancelButton.Click += (s, args) => dialog.Close();
+                Grid.SetColumn(cancelButton, 2);
                 buttonPanel.Children.Add(cancelButton);
+
                 mainPanel.Children.Add(buttonPanel);
+                outerBorder.Child = mainPanel;
+                dialog.Content = outerBorder;
+                
+                // 允许拖动窗口
+                outerBorder.MouseLeftButtonDown += (s, args) => { try { dialog.DragMove(); } catch { } };
 
-                dialog.Content = mainPanel;
-
+                System.Diagnostics.Debug.WriteLine($"📋 对话框已构建，准备显示...");
+                System.Diagnostics.Debug.WriteLine($"📋 对话框大小: {dialog.Width}x{dialog.Height}");
+                System.Diagnostics.Debug.WriteLine($"📋 Owner: {dialog.Owner?.GetType().Name}");
+                
                 var result = dialog.ShowDialog();
+                
+                System.Diagnostics.Debug.WriteLine($"📋 对话框已关闭，结果: {result}, Tag: {dialog.Tag}");
 
                 if (result == true)
                 {
@@ -2111,9 +2530,11 @@ namespace OMNINET
             }
             else
             {
-                // 没有对话，直接删除
+                // 没有对话，显示简单确认对话框
+                System.Diagnostics.Debug.WriteLine($"📋 分组 '{group.Name}' 无对话，显示简单确认");
+                
                 var result = MessageBox.Show(
-                    $"确定要删除分组 '{group.Name}' 吗？",
+                    $"确定要删除空分组「{group.Name}」吗？",
                     "确认删除",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);

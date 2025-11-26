@@ -74,19 +74,35 @@ namespace OMNINET.Models
     }
 
     /// <summary>
-    /// 对话分组
+    /// 对话分组（支持属性通知和拖动排序）
     /// </summary>
-    public class ConversationGroup
+    public class ConversationGroup : ViewModelBase
     {
         public string Id { get; set; }
-        public string Name { get; set; }
+        
+        private string _name;
+        /// <summary>
+        /// 分组名称（支持属性通知，修改后UI会自动更新）
+        /// </summary>
+        public string Name
+        {
+            get => _name;
+            set => SetProperty(ref _name, value);
+        }
+        
         public string Description { get; set; }
         public DateTime CreatedAt { get; set; }
+        
+        /// <summary>
+        /// 排序顺序（用于拖拽排序）
+        /// </summary>
+        public int SortOrder { get; set; }
 
         public ConversationGroup()
         {
             Id = Guid.NewGuid().ToString();
             CreatedAt = DateTime.Now;
+            SortOrder = 0;
         }
     }
 }

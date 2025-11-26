@@ -34,6 +34,9 @@
         <SolidColorBrush x:Key="SecondaryButtonBorderBrush" Color="#78000000"/>
         <SolidColorBrush x:Key="HoverBackgroundBrush" Color="#F0F0F0"/>
         
+        <!-- ⭐ 下拉框背景 - 半透明毛玻璃效果 -->
+        <SolidColorBrush x:Key="DropdownBackgroundBrush" Color="#F0FFFFFF"/>
+        
         <!-- 图标按钮颜色 - 默认明亮模式 -->
         <SolidColorBrush x:Key="NewConversationIconBrush" Color="#FF6366F1"/>
         <SolidColorBrush x:Key="NewConversationBackgroundBrush" Color="#326366F1"/>
