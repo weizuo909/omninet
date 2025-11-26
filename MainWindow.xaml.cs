@@ -1795,6 +1795,139 @@ namespace OMNINET
         }
 
         /// <summary>
+        /// ⭐ 右键菜单 - 重命名分组
+        /// </summary>
+        private void RenameGroupMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var group = menuItem?.Tag as ConversationGroup;
+            
+            if (group != null)
+            {
+                RenameGroup(group);
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 右键菜单 - 删除分组
+        /// </summary>
+        private void DeleteGroupMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            var group = menuItem?.Tag as ConversationGroup;
+            
+            if (group != null)
+            {
+                DeleteGroup(group);
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ F2 快捷键 - 重命名分组
+        /// </summary>
+        private void GroupComboBoxItem_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.F2)
+            {
+                var comboBoxItem = sender as ComboBoxItem;
+                var group = comboBoxItem?.Content as ConversationGroup;
+                
+                if (group != null)
+                {
+                    e.Handled = true;
+                    RenameGroup(group);
+                }
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 重命名分组（核心方法）
+        /// </summary>
+        private void RenameGroup(ConversationGroup group)
+        {
+            if (group == null) return;
+            
+            // 关闭下拉框
+            GroupComboBox.IsDropDownOpen = false;
+            
+            var dialog = new InputDialog("重命名分组", "请输入新的分组名称：", group.Name)
+            {
+                Owner = this
+            };
+            
+            if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.InputText))
+            {
+                var newName = dialog.InputText.Trim();
+                
+                // 检查名称是否重复
+                if (_viewModel.Groups.Any(g => g.Id != group.Id && g.Name == newName))
+                {
+                    MessageBox.Show($"已存在名为 '{newName}' 的分组，请使用其他名称。", "提示", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                
+                group.Name = newName;
+                _viewModel.SaveData();
+                
+                // 刷新下拉框显示
+                GroupComboBox.Items.Refresh();
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 分组已重命名为：{newName}");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 删除分组（核心方法）
+        /// </summary>
+        private void DeleteGroup(ConversationGroup group)
+        {
+            if (group == null || _viewModel.Groups.Count <= 1)
+            {
+                MessageBox.Show("至少需要保留一个分组！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 检查该分组下是否有对话
+            var conversationsInGroup = _viewModel.AppData.Conversations
+                .Where(c => c.GroupId == group.Id)
+                .ToList();
+
+            if (conversationsInGroup.Count > 0)
+            {
+                var result = MessageBox.Show(
+                    $"分组 '{group.Name}' 下有 {conversationsInGroup.Count} 个对话。\n\n" +
+                    "删除分组将同时删除其中的所有对话，此操作不可恢复。\n\n确定要删除吗？",
+                    "确认删除",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                    
+                if (result != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+                
+                // 删除分组下的所有对话
+                foreach (var conv in conversationsInGroup)
+                {
+                    _viewModel.AppData.Conversations.Remove(conv);
+                }
+            }
+            
+            // 删除分组
+            _viewModel.Groups.Remove(group);
+            
+            // 如果删除的是当前选中的分组，切换到第一个分组
+            if (_viewModel.SelectedGroup == group || _viewModel.SelectedGroup == null)
+            {
+                _viewModel.SelectedGroup = _viewModel.Groups.FirstOrDefault();
+            }
+            
+            _viewModel.SaveData();
+            System.Diagnostics.Debug.WriteLine($"✅ 分组 '{group.Name}' 已删除");
+        }
+
+        /// <summary>
         /// 删除分组按钮点击
         /// </summary>
         private void DeleteGroupButton_Click(object sender, RoutedEventArgs e)

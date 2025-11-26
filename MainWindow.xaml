@@ -840,11 +840,28 @@
                         </ComboBox.Style>
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
-                                <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
+                                <Grid Tag="{Binding}">
+                                    <!-- ⭐ 右键菜单 - 支持重命名 -->
+                                    <Grid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="重命名 (F2)" Click="RenameGroupMenuItem_Click" Tag="{Binding}">
+                                                <MenuItem.Icon>
+                                                    <TextBlock Text="✏️" FontSize="14"/>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator/>
+                                            <MenuItem Header="删除分组" Click="DeleteGroupMenuItem_Click" Tag="{Binding}">
+                                                <MenuItem.Icon>
+                                                    <TextBlock Text="🗑️" FontSize="14"/>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
+                                    
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                                    </Grid.ColumnDefinitions>
                         
                                     <!-- 分组名称 -->
                                     <TextBlock Grid.Column="0"
@@ -898,6 +915,8 @@
                                 <Setter Property="Background" Value="Transparent"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                 <Setter Property="Padding" Value="12,8"/>
+                                <Setter Property="Focusable" Value="True"/>
+                                <EventSetter Event="PreviewKeyDown" Handler="GroupComboBoxItem_PreviewKeyDown"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ComboBoxItem">
