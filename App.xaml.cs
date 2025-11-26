@@ -5,6 +5,8 @@ using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using OMNINET.Helpers;
 using OMNINET.Views;
 
@@ -79,9 +81,11 @@ namespace OMNINET
             
             // ⭐ 显示主窗口（只有通过验证才能到达这里）
             System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
-            mainWindow.Show();
-            mainWindow.Activate(); // ✅ 激活窗口，确保它获得焦点
-            System.Diagnostics.Debug.WriteLine("✓ 主窗口已显示并激活");
+            
+            // ⭐ 主窗口入场动画（高级感过渡效果）
+            PlayMainWindowEntranceAnimation(mainWindow);
+            
+            System.Diagnostics.Debug.WriteLine("✓ 主窗口已显示并播放入场动画");
 
             // 检查是否首次运行
             if (ShortcutHelper.IsFirstRun())
@@ -118,6 +122,113 @@ namespace OMNINET
                     // 忽略错误，不影响程序启动
                     System.Diagnostics.Debug.WriteLine($"创建快捷方式失败: {ex.Message}");
                 }
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 主窗口入场动画（科技感过渡效果）
+        /// </summary>
+        private void PlayMainWindowEntranceAnimation(Window mainWindow)
+        {
+            try
+            {
+                // ═══════════════════════════════════════════════════════════
+                // 1. 设置初始状态：透明 + 缩小 + 下移
+                // ═══════════════════════════════════════════════════════════
+                mainWindow.Opacity = 0;
+                mainWindow.RenderTransformOrigin = new Point(0.5, 0.5);
+                
+                var transformGroup = new TransformGroup();
+                var scaleTransform = new ScaleTransform(0.88, 0.88);  // 更小的初始缩放
+                var translateTransform = new TranslateTransform(0, 50);  // 更大的位移
+                transformGroup.Children.Add(scaleTransform);
+                transformGroup.Children.Add(translateTransform);
+                mainWindow.RenderTransform = transformGroup;
+                
+                // ═══════════════════════════════════════════════════════════
+                // 2. 显示窗口（此时透明不可见）
+                // ═══════════════════════════════════════════════════════════
+                mainWindow.Show();
+                mainWindow.Activate();
+                
+                // ═══════════════════════════════════════════════════════════
+                // 3. 创建科技感入场动画
+                // ═══════════════════════════════════════════════════════════
+                var storyboard = new Storyboard();
+                
+                // 淡入动画（透明度 0 → 1）
+                var fadeIn = new DoubleAnimation
+                {
+                    From = 0,
+                    To = 1,
+                    Duration = TimeSpan.FromMilliseconds(800),
+                    BeginTime = TimeSpan.FromMilliseconds(80), // 稍微延迟开始
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                Storyboard.SetTarget(fadeIn, mainWindow);
+                Storyboard.SetTargetProperty(fadeIn, new PropertyPath(Window.OpacityProperty));
+                storyboard.Children.Add(fadeIn);
+                
+                // 缩放X动画（0.88 → 1）- 弹性效果
+                var scaleXAnimation = new DoubleAnimation
+                {
+                    From = 0.88,
+                    To = 1,
+                    Duration = TimeSpan.FromMilliseconds(900),
+                    BeginTime = TimeSpan.FromMilliseconds(50),
+                    EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 }
+                };
+                Storyboard.SetTarget(scaleXAnimation, mainWindow);
+                Storyboard.SetTargetProperty(scaleXAnimation, new PropertyPath("RenderTransform.Children[0].ScaleX"));
+                storyboard.Children.Add(scaleXAnimation);
+                
+                // 缩放Y动画（0.88 → 1）- 弹性效果
+                var scaleYAnimation = new DoubleAnimation
+                {
+                    From = 0.88,
+                    To = 1,
+                    Duration = TimeSpan.FromMilliseconds(900),
+                    BeginTime = TimeSpan.FromMilliseconds(50),
+                    EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 }
+                };
+                Storyboard.SetTarget(scaleYAnimation, mainWindow);
+                Storyboard.SetTargetProperty(scaleYAnimation, new PropertyPath("RenderTransform.Children[0].ScaleY"));
+                storyboard.Children.Add(scaleYAnimation);
+                
+                // 上移动画（50 → 0）- 从下方滑入
+                var translateYAnimation = new DoubleAnimation
+                {
+                    From = 50,
+                    To = 0,
+                    Duration = TimeSpan.FromMilliseconds(850),
+                    BeginTime = TimeSpan.FromMilliseconds(30),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                Storyboard.SetTarget(translateYAnimation, mainWindow);
+                Storyboard.SetTargetProperty(translateYAnimation, new PropertyPath("RenderTransform.Children[1].Y"));
+                storyboard.Children.Add(translateYAnimation);
+                
+                // 动画完成后清理变换
+                storyboard.Completed += (s, e) =>
+                {
+                    mainWindow.RenderTransform = null;
+                    mainWindow.Opacity = 1;
+                    System.Diagnostics.Debug.WriteLine("✓ 主窗口入场动画完成");
+                };
+                
+                // 播放动画
+                storyboard.Begin();
+                
+                System.Diagnostics.Debug.WriteLine("✓ 主窗口入场动画开始播放");
+            }
+            catch (Exception ex)
+            {
+                // 如果动画失败，确保窗口可见
+                mainWindow.Opacity = 1;
+                mainWindow.RenderTransform = null;
+                mainWindow.Show();
+                mainWindow.Activate();
+                System.Diagnostics.Debug.WriteLine($"⚠️ 入场动画失败: {ex.Message}");
             }
         }
     }

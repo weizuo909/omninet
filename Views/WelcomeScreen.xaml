@@ -30,12 +30,124 @@
                 </DoubleAnimation.EasingFunction>
             </DoubleAnimation>
             
-            <!-- 呼吸灯效果 -->
-            <DoubleAnimation Storyboard.TargetName="GlowRing"
+            <!-- ⭐ 外层光晕呼吸 + 缩放 -->
+            <DoubleAnimation Storyboard.TargetName="GlowRing1"
                            Storyboard.TargetProperty="Opacity"
-                           From="0.3" To="0.8" Duration="0:0:2"
+                           From="0.1" To="0.7" Duration="0:0:2"
                            AutoReverse="True"
+                           RepeatBehavior="Forever">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="GlowRing1Scale"
+                           Storyboard.TargetProperty="ScaleX"
+                           From="1" To="1.15" Duration="0:0:2"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="GlowRing1Scale"
+                           Storyboard.TargetProperty="ScaleY"
+                           From="1" To="1.15" Duration="0:0:2"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            
+            <!-- ⭐ 中层光晕呼吸（错开节奏） -->
+            <DoubleAnimation Storyboard.TargetName="GlowRing2"
+                           Storyboard.TargetProperty="Opacity"
+                           From="0.3" To="0.9" Duration="0:0:1.5"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever"
+                           BeginTime="0:0:0.3">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="GlowRing2Scale"
+                           Storyboard.TargetProperty="ScaleX"
+                           From="1" To="1.08" Duration="0:0:1.5"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever"
+                           BeginTime="0:0:0.3">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="GlowRing2Scale"
+                           Storyboard.TargetProperty="ScaleY"
+                           From="1" To="1.08" Duration="0:0:1.5"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever"
+                           BeginTime="0:0:0.3">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            
+            <!-- ⭐ 内层强光脉冲 -->
+            <DoubleAnimation Storyboard.TargetName="GlowRing3"
+                           Storyboard.TargetProperty="Opacity"
+                           From="0.5" To="1" Duration="0:0:1"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever"
+                           BeginTime="0:0:0.5">
+                <DoubleAnimation.EasingFunction>
+                    <QuadraticEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            
+            <!-- ⭐ Logo 缓慢旋转 -->
+            <DoubleAnimation Storyboard.TargetName="LogoRotateTransform"
+                           Storyboard.TargetProperty="Angle"
+                           From="0" To="360" Duration="0:0:30"
                            RepeatBehavior="Forever"/>
+            
+            <!-- ⭐ Logo 呼吸缩放（更明显） -->
+            <DoubleAnimation Storyboard.TargetName="LogoScaleTransform"
+                           Storyboard.TargetProperty="ScaleX"
+                           From="1" To="1.06" Duration="0:0:2"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="LogoScaleTransform"
+                           Storyboard.TargetProperty="ScaleY"
+                           From="1" To="1.06" Duration="0:0:2"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            
+            <!-- ⭐ Logo 阴影脉冲 -->
+            <DoubleAnimation Storyboard.TargetName="LogoShadow"
+                           Storyboard.TargetProperty="BlurRadius"
+                           From="20" To="40" Duration="0:0:1.5"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="LogoShadow"
+                           Storyboard.TargetProperty="Opacity"
+                           From="0.5" To="0.9" Duration="0:0:1.5"
+                           AutoReverse="True"
+                           RepeatBehavior="Forever">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
         </Storyboard>
     </Window.Resources>
     
@@ -114,38 +226,78 @@
                        HorizontalAlignment="Center"
                        Margin="60,0">
                 
-                <!-- Logo -->
-                <Viewbox Width="120" Height="120" Margin="0,0,0,40">
-                    <Canvas Width="100" Height="100">
-                        <!-- 呼吸光环 -->
-                        <Ellipse x:Name="GlowRing"
-                                Width="100" Height="100"
-                                Opacity="0.3">
+                <!-- Logo 容器 -->
+                <Grid Width="200" Height="200" Margin="0,0,0,30">
+                    <!-- ⭐ 最外层扩散光晕 -->
+                    <Ellipse x:Name="GlowRing1"
+                            Width="200" Height="200"
+                            Opacity="0.3"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform>
+                            <ScaleTransform x:Name="GlowRing1Scale" ScaleX="1" ScaleY="1"/>
+                        </Ellipse.RenderTransform>
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="Transparent" Offset="0.4"/>
+                                <GradientStop Color="#5042A5F5" Offset="0.6"/>
+                                <GradientStop Color="#3064B5F6" Offset="0.8"/>
+                                <GradientStop Color="Transparent" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    
+                    <!-- ⭐ 中层光晕 -->
+                    <Ellipse x:Name="GlowRing2"
+                            Width="160" Height="160"
+                            Opacity="0.5"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform>
+                            <ScaleTransform x:Name="GlowRing2Scale" ScaleX="1" ScaleY="1"/>
+                        </Ellipse.RenderTransform>
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="Transparent" Offset="0.5"/>
+                                <GradientStop Color="#6090CAF9" Offset="0.7"/>
+                                <GradientStop Color="#40B3E5FC" Offset="0.85"/>
+                                <GradientStop Color="Transparent" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    
+                    <!-- ⭐ 内层强光脉冲 -->
+                    <Ellipse x:Name="GlowRing3"
+                            Width="135" Height="135"
+                            Opacity="0.6">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="Transparent" Offset="0.7"/>
+                                <GradientStop Color="#80B3E5FC" Offset="0.85"/>
+                                <GradientStop Color="#50E3F2FD" Offset="0.95"/>
+                                <GradientStop Color="Transparent" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    
+                    <!-- ⭐ Logo 图片 -->
+                    <Grid Width="130" Height="130" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <TransformGroup>
+                                <RotateTransform x:Name="LogoRotateTransform" Angle="0"/>
+                                <ScaleTransform x:Name="LogoScaleTransform" ScaleX="1" ScaleY="1"/>
+                            </TransformGroup>
+                        </Grid.RenderTransform>
+                        
+                        <!-- 图片 + 动态阴影 -->
+                        <Ellipse Width="120" Height="120">
+                            <Ellipse.Effect>
+                                <DropShadowEffect x:Name="LogoShadow" Color="#42A5F5" BlurRadius="25" ShadowDepth="0" Opacity="0.6"/>
+                            </Ellipse.Effect>
                             <Ellipse.Fill>
-                                <RadialGradientBrush>
-                                    <GradientStop Color="#6667B5F6" Offset="0.7"/>
-                                    <GradientStop Color="Transparent" Offset="1"/>
-                                </RadialGradientBrush>
+                                <ImageBrush ImageSource="pack://application:,,,/app_icon1.png" Stretch="UniformToFill"/>
                             </Ellipse.Fill>
                         </Ellipse>
-                        
-                        <!-- 主图标 - 简约设计 -->
-                        <Path Data="M 50,20 L 70,40 L 70,60 L 50,80 L 30,60 L 30,40 Z"
-                              Fill="#FF42A5F5"
-                              Stroke="#FF64B5F6"
-                              StrokeThickness="2"/>
-                        
-                        <!-- 装饰点 -->
-                        <Ellipse Width="6" Height="6" Canvas.Left="47" Canvas.Top="17" Fill="White"/>
-                        <Ellipse Width="6" Height="6" Canvas.Left="47" Canvas.Top="77" Fill="White"/>
-                        <Ellipse Width="6" Height="6" Canvas.Left="27" Canvas.Top="47" Fill="White"/>
-                        <Ellipse Width="6" Height="6" Canvas.Left="67" Canvas.Top="47" Fill="White"/>
-                        
-                        <!-- 连接线 -->
-                        <Path Data="M 50,20 L 50,50 M 50,50 L 30,40 M 50,50 L 70,40 M 50,50 L 30,60 M 50,50 L 70,60 M 50,50 L 50,80"
-                              Stroke="White" StrokeThickness="1" Opacity="0.6"/>
-                    </Canvas>
-                </Viewbox>
+                    </Grid>
+                </Grid>
                 
                 <!-- 品牌名称 -->
                 <TextBlock Text="OMNINET"

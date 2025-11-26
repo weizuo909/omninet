@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -21,8 +22,6 @@ namespace OMNINET.Views
     /// </summary>
     public partial class WelcomeScreen : Window
     {
-        private DispatcherTimer _timer;
-        private DispatcherTimer _progressTimer;
         private double _progress = 0;
         private AppData _appData;
         private DataService _dataService;
@@ -94,9 +93,6 @@ namespace OMNINET.Views
         /// </summary>
         private void CloseWindow()
         {
-            _timer?.Stop();
-            _progressTimer?.Stop();
-            
             System.Diagnostics.Debug.WriteLine("⚠️ 用户点击关闭按钮，开始优雅退出");
             
             try
@@ -302,69 +298,87 @@ namespace OMNINET.Views
         }
 
         /// <summary>
-        /// ⭐ 正常启动流程（已激活）
+        /// ⭐ 正常启动流程（已激活）- 进度条完成后自动过渡
         /// </summary>
-        private void StartNormalBoot()
+        private async void StartNormalBoot()
         {
-            // 只启动进度条动画，不重复播放淡入动画
-            // （淡入动画已在 WelcomeScreen_Loaded 中播放过了）
-            StartProgressAnimation();
-
-            // 3秒后自动关闭
-            _timer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(3)
-            };
-            _timer.Tick += (s, args) =>
-            {
-                System.Diagnostics.Debug.WriteLine("✓ 定时器触发，准备关闭欢迎界面");
-                _timer.Stop();
-                _progressTimer?.Stop();
-                
-                try
-                {
-                    System.Diagnostics.Debug.WriteLine("✓ 开始淡出动画");
-                    // 淡出动画
-                    var fadeOut = new DoubleAnimation
-                    {
-                        From = 1,
-                        To = 0,
-                        Duration = TimeSpan.FromSeconds(0.5)
-                    };
-                    fadeOut.Completed += (ss, ee) =>
-                    {
-                        System.Diagnostics.Debug.WriteLine("✓ 淡出动画完成，准备关闭窗口");
-                        try
-                        {
-                            DialogResult = true;
-                            System.Diagnostics.Debug.WriteLine("✓ DialogResult已设置为true");
-                        }
-                        catch
-                        {
-                            Close();
-                        }
-                    };
-                    RootGrid.BeginAnimation(OpacityProperty, fadeOut);
-                    System.Diagnostics.Debug.WriteLine("✓ 淡出动画已启动");
-                }
-                catch (Exception ex)
-                {
-                    // 如果动画失败，直接关闭
-                    System.Diagnostics.Debug.WriteLine($"✗ 淡出动画失败: {ex.Message}");
-                    try
-                    {
-                        DialogResult = true;
-                    }
-                    catch
-                    {
-                        Close();
-                    }
-                }
-            };
-            _timer.Start();
-            System.Diagnostics.Debug.WriteLine("✓ 定时器已启动，将在3秒后触发");
+            // 启动进度条动画（等待完成）
+            await RunAllProgressSteps();
+            
+            // 进度条完成后立即开始过渡动画
+            await StartTransitionToMainWindow();
         }
-
+        
+        /// <summary>
+        /// ⭐ 开始过渡到主窗口（科技感淡出效果）
+        /// </summary>
+        private async Task StartTransitionToMainWindow()
+        {
+            System.Diagnostics.Debug.WriteLine("✓ 进度完成，开始过渡动画");
+            
+            try
+            {
+                // 创建科技感过渡效果
+                var storyboard = new Storyboard();
+                
+                // 1. 整体淡出
+                var fadeOut = new DoubleAnimation
+                {
+                    From = 1,
+                    To = 0,
+                    Duration = TimeSpan.FromMilliseconds(500),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                };
+                Storyboard.SetTarget(fadeOut, RootGrid);
+                Storyboard.SetTargetProperty(fadeOut, new PropertyPath(OpacityProperty));
+                storyboard.Children.Add(fadeOut);
+                
+                // 2. 轻微缩小效果（科技感）
+                RootGrid.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+                var scaleTransform = new ScaleTransform(1, 1);
+                RootGrid.RenderTransform = scaleTransform;
+                
+                var scaleDown = new DoubleAnimation
+                {
+                    From = 1,
+                    To = 0.96,
+                    Duration = TimeSpan.FromMilliseconds(450),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                };
+                Storyboard.SetTarget(scaleDown, RootGrid);
+                Storyboard.SetTargetProperty(scaleDown, new PropertyPath("RenderTransform.ScaleX"));
+                storyboard.Children.Add(scaleDown);
+                
+                var scaleDownY = new DoubleAnimation
+                {
+                    From = 1,
+                    To = 0.96,
+                    Duration = TimeSpan.FromMilliseconds(450),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                };
+                Storyboard.SetTarget(scaleDownY, RootGrid);
+                Storyboard.SetTargetProperty(scaleDownY, new PropertyPath("RenderTransform.ScaleY"));
+                storyboard.Children.Add(scaleDownY);
+                
+                // 使用 TaskCompletionSource 等待动画完成
+                var tcs = new TaskCompletionSource<bool>();
+                storyboard.Completed += (s, e) => tcs.SetResult(true);
+                storyboard.Begin();
+                
+                await tcs.Task;
+                
+                System.Diagnostics.Debug.WriteLine("✓ 过渡动画完成，关闭启动页");
+                
+                // 关闭启动页
+                DialogResult = true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"✗ 过渡动画失败: {ex.Message}");
+                DialogResult = true;
+            }
+        }
+        
         /// <summary>
         /// ⭐ API Key 输入框文本改变事件
         /// </summary>
@@ -663,103 +677,163 @@ namespace OMNINET.Views
             }
         }
 
-        private void StartProgressAnimation()
+        /// <summary>
+        /// ⭐ 进度步骤的核心实现（可等待）
+        /// </summary>
+        private async Task RunAllProgressSteps()
         {
             _progress = 0;
-            _progressTimer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromMilliseconds(30)
-            };
+            // ⭐ 步骤1：初始化引擎
+            await RunLoadingStep("🔧 正在初始化引擎...", "启动应用程序核心组件", 8, async () => {
+                await Task.Run(() => {
+                    var _ = typeof(System.Windows.Controls.WebBrowser);
+                    var __ = typeof(Newtonsoft.Json.JsonConvert);
+                    var ___ = typeof(System.Windows.Controls.ComboBox);
+                });
+            });
             
-            _progressTimer.Tick += (s, e) =>
-            {
-                _progress += 1.2; // 稍微快一点
-                
-                if (_progress <= 100)
-                {
-                    // 更新进度百分比显示
-                    ProgressText.Text = $"{Math.Floor(_progress)}%";
-                    
-                    // 更新进度条宽度（320是进度条容器宽度）
-                    var animation = new DoubleAnimation
+            // ⭐ 步骤2：验证数据完整性
+            await RunLoadingStep("📁 正在验证数据完整性...", $"已加载 {_appData?.ApiConfigs?.Count ?? 0} 个API配置", 16, async () => {
+                await Task.Run(() => {
+                    if (_appData?.Conversations != null)
                     {
-                        To = _progress * 3.2, // 320 * progress / 100
-                        Duration = TimeSpan.FromMilliseconds(30),
-                        EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+                        foreach (var conv in _appData.Conversations) { var _ = conv.Messages?.Count; }
+                    }
+                });
+            });
+            
+            // ⭐ 步骤3：索引对话记录
+            await RunLoadingStep("💬 正在索引对话记录...", $"共 {_appData?.Conversations?.Count ?? 0} 条对话", 24, async () => {
+                await Task.Run(() => {
+                    if (_appData?.Conversations != null)
+                    {
+                        var grouped = _appData.Conversations.GroupBy(c => c.GroupId ?? "默认分组").ToList();
+                    }
+                });
+            });
+            
+            // ⭐ 步骤4：加载模型库
+            await RunLoadingStep("🤖 正在加载模型库...", "预加载AI模型配置", 32, async () => {
+                await Task.Run(() => {
+                    var models = Services.ModelConfigRepository.GetAllModels();
+                    System.Diagnostics.Debug.WriteLine($"✓ 预加载模型库: {models?.Count ?? 0} 个模型");
+                });
+            });
+            
+            // ⭐ 步骤5：初始化快捷短语
+            await RunLoadingStep("⚡ 正在初始化快捷短语...", $"共 {_appData?.QuickPhrases?.Count ?? 0} 条快捷短语", 40, async () => {
+                await Task.Run(() => {
+                    if (_appData?.QuickPhrases != null)
+                    {
+                        foreach (var phrase in _appData.QuickPhrases) { var _ = phrase.Content; }
+                    }
+                });
+            });
+            
+            // ⭐ 步骤6：预加载设置页面组件
+            await RunLoadingStep("⚙️ 正在预加载设置组件...", "准备设置页面控件", 50, async () => {
+                await Dispatcher.InvokeAsync(() => {
+                    // 预加载设置页面用到的控件类型
+                    var _ = typeof(System.Windows.Controls.TabControl);
+                    var __ = typeof(System.Windows.Controls.Slider);
+                    var ___ = typeof(System.Windows.Controls.CheckBox);
+                    var ____ = typeof(System.Windows.Controls.ListBox);
+                    var _____ = typeof(System.Windows.Controls.RadioButton);
+                });
+            });
+            
+            // ⭐ 步骤7：预编译主题资源
+            await RunLoadingStep("🎨 正在预编译主题资源...", "加载所有界面样式", 60, async () => {
+                await Dispatcher.InvokeAsync(() => {
+                    // 预加载所有主题资源
+                    var resources = new[] {
+                        "WindowBackgroundBrush", "TextBrush", "TextSecondaryBrush",
+                        "BorderBrush", "AccentBrush", "SidebarBackgroundBrush",
+                        "InputBackgroundBrush", "ButtonBackgroundBrush"
                     };
-                    ProgressBar.BeginAnimation(WidthProperty, animation);
-                    
-                    // 更新加载状态文字（更详细的步骤）
-                    if (_progress < 10)
+                    foreach (var res in resources)
                     {
-                        LoadingText.Text = "🔧 正在初始化引擎...";
-                        LoadingDetail.Text = "启动应用程序核心组件";
+                        var _ = Application.Current.TryFindResource(res);
                     }
-                    else if (_progress < 20)
-                    {
-                        LoadingText.Text = "📁 正在加载数据文件...";
-                        LoadingDetail.Text = "读取本地配置和对话记录";
-                    }
-                    else if (_progress < 30)
-                    {
-                        LoadingText.Text = "🔌 正在加载 API 配置...";
-                        LoadingDetail.Text = $"已加载 {_appData?.ApiConfigs?.Count ?? 0} 个API配置";
-                    }
-                    else if (_progress < 40)
-                    {
-                        LoadingText.Text = "💬 正在加载对话记录...";
-                        LoadingDetail.Text = $"已加载 {_appData?.Conversations?.Count ?? 0} 条对话";
-                    }
-                    else if (_progress < 50)
-                    {
-                        LoadingText.Text = "🤖 正在加载模型库...";
-                        LoadingDetail.Text = "加载可用的AI模型列表";
-                    }
-                    else if (_progress < 60)
-                    {
-                        LoadingText.Text = "⚡ 正在初始化快捷短语...";
-                        LoadingDetail.Text = $"已加载 {_appData?.QuickPhrases?.Count ?? 0} 条快捷短语";
-                    }
-                    else if (_progress < 70)
-                    {
-                        LoadingText.Text = "🎨 正在应用主题设置...";
-                        LoadingDetail.Text = "加载用户界面样式";
-                    }
-                    else if (_progress < 80)
-                    {
-                        LoadingText.Text = "🌐 正在启动本地服务...";
-                        LoadingDetail.Text = "启动图片服务器和本地功能";
-                    }
-                    else if (_progress < 90)
-                    {
-                        LoadingText.Text = "🖼️ 正在准备用户界面...";
-                        LoadingDetail.Text = "渲染聊天窗口和控件";
-                    }
-                    else if (_progress < 100)
-                    {
-                        LoadingText.Text = "✨ 即将完成...";
-                        LoadingDetail.Text = "最后的准备工作";
-                    }
-                    else
-                    {
-                        LoadingText.Text = "✅ 启动完成！";
-                        LoadingDetail.Text = "欢迎使用 OMNINET 万智天网";
-                        ProgressText.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80)); // 绿色
-                    }
-                }
-                else
-                {
-                    _progressTimer.Stop();
-                }
-            };
+                });
+            });
             
-            _progressTimer.Start();
+            // ⭐ 步骤8：预热网络组件
+            await RunLoadingStep("🌐 正在预热网络组件...", "初始化HTTP客户端", 70, async () => {
+                await Task.Run(() => {
+                    using (var client = new System.Net.Http.HttpClient()) { client.Timeout = TimeSpan.FromSeconds(1); }
+                });
+            });
+            
+            // ⭐ 步骤9：预加载WebView2
+            await RunLoadingStep("🖼️ 正在准备聊天界面...", "预加载WebView2渲染引擎", 80, async () => {
+                await Task.Run(() => { 
+                    var _ = typeof(Microsoft.Web.WebView2.Wpf.WebView2);
+                    var __ = typeof(Microsoft.Web.WebView2.Core.CoreWebView2);
+                });
+            });
+            
+            // ⭐ 步骤10：预加载字体和图标
+            await RunLoadingStep("🔤 正在加载字体资源...", "准备界面字体", 90, async () => {
+                await Dispatcher.InvokeAsync(() => {
+                    var fonts = System.Windows.Media.Fonts.SystemFontFamilies;
+                    System.Diagnostics.Debug.WriteLine($"✓ 系统字体数量: {fonts.Count}");
+                });
+            });
+            
+            // ⭐ 步骤11：最后准备
+            await RunLoadingStep("✨ 即将完成...", "正在进行最后的准备工作", 100, async () => {
+                await Task.Delay(150); // 稍微停留让用户看到100%
+            });
+            
+            LoadingText.Text = "✅ 启动完成！";
+            LoadingDetail.Text = "欢迎使用 OMNINET 万智天网";
+            ProgressText.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));
+            
+            // 完成后稍微停留
+            await Task.Delay(200);
+        }
+        
+        /// <summary>
+        /// 执行加载步骤
+        /// </summary>
+        private async Task RunLoadingStep(string text, string detail, int targetProgress, Func<Task> action)
+        {
+            LoadingText.Text = text;
+            LoadingDetail.Text = detail;
+            
+            try { await action(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"⚠️ 加载异常: {ex.Message}"); }
+            
+            await AnimateProgressTo(targetProgress);
+        }
+        
+        /// <summary>
+        /// 动画过渡到目标进度（平滑过渡）
+        /// </summary>
+        private async Task AnimateProgressTo(int targetProgress)
+        {
+            while (_progress < targetProgress)
+            {
+                _progress += 1; // 每次增加1%，更平滑
+                if (_progress > targetProgress) _progress = targetProgress;
+                
+                ProgressText.Text = $"{(int)_progress}%";
+                
+                var animation = new DoubleAnimation
+                {
+                    To = _progress * 3.2,
+                    Duration = TimeSpan.FromMilliseconds(25),
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+                };
+                ProgressBar.BeginAnimation(WidthProperty, animation);
+                
+                await Task.Delay(25); // 增加延迟，让进度条更平滑
+            }
         }
 
         protected override void OnClosed(EventArgs e)
         {
-            _timer?.Stop();
-            _progressTimer?.Stop();
             base.OnClosed(e);
         }
         
