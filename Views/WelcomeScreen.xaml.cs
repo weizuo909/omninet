@@ -314,60 +314,97 @@ namespace OMNINET.Views
         /// </summary>
         private async Task StartTransitionToMainWindow()
         {
-            System.Diagnostics.Debug.WriteLine("✓ 进度完成，开始过渡动画");
+            System.Diagnostics.Debug.WriteLine("✓ 进度完成，开始科技感过渡动画");
             
             try
             {
-                // 创建科技感过渡效果
-                var storyboard = new Storyboard();
+                // ═══════════════════════════════════════════════════════════
+                // 阶段1：Logo 收缩闪光效果（科技感）
+                // ═══════════════════════════════════════════════════════════
+                var phase1 = new Storyboard();
                 
-                // 1. 整体淡出
+                // Logo 区域快速闪烁
+                var flashIn = new DoubleAnimation
+                {
+                    From = 1,
+                    To = 1.5,
+                    Duration = TimeSpan.FromMilliseconds(150),
+                    AutoReverse = true
+                };
+                Storyboard.SetTarget(flashIn, ContentPanel);
+                Storyboard.SetTargetProperty(flashIn, new PropertyPath(OpacityProperty));
+                phase1.Children.Add(flashIn);
+                
+                var tcs1 = new TaskCompletionSource<bool>();
+                phase1.Completed += (s, e) => tcs1.SetResult(true);
+                phase1.Begin();
+                await tcs1.Task;
+                
+                // ═══════════════════════════════════════════════════════════
+                // 阶段2：整体科技感退场
+                // ═══════════════════════════════════════════════════════════
+                RootGrid.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+                var transformGroup = new TransformGroup();
+                transformGroup.Children.Add(new ScaleTransform(1, 1));
+                transformGroup.Children.Add(new TranslateTransform(0, 0));
+                RootGrid.RenderTransform = transformGroup;
+                
+                var phase2 = new Storyboard();
+                
+                // 淡出（较慢）
                 var fadeOut = new DoubleAnimation
                 {
                     From = 1,
                     To = 0,
-                    Duration = TimeSpan.FromMilliseconds(500),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                    Duration = TimeSpan.FromMilliseconds(800),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
                 };
                 Storyboard.SetTarget(fadeOut, RootGrid);
                 Storyboard.SetTargetProperty(fadeOut, new PropertyPath(OpacityProperty));
-                storyboard.Children.Add(fadeOut);
+                phase2.Children.Add(fadeOut);
                 
-                // 2. 轻微缩小效果（科技感）
-                RootGrid.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
-                var scaleTransform = new ScaleTransform(1, 1);
-                RootGrid.RenderTransform = scaleTransform;
-                
-                var scaleDown = new DoubleAnimation
+                // 缩小效果
+                var scaleDownX = new DoubleAnimation
                 {
                     From = 1,
-                    To = 0.96,
-                    Duration = TimeSpan.FromMilliseconds(450),
+                    To = 0.85,
+                    Duration = TimeSpan.FromMilliseconds(750),
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                 };
-                Storyboard.SetTarget(scaleDown, RootGrid);
-                Storyboard.SetTargetProperty(scaleDown, new PropertyPath("RenderTransform.ScaleX"));
-                storyboard.Children.Add(scaleDown);
+                Storyboard.SetTarget(scaleDownX, RootGrid);
+                Storyboard.SetTargetProperty(scaleDownX, new PropertyPath("RenderTransform.Children[0].ScaleX"));
+                phase2.Children.Add(scaleDownX);
                 
                 var scaleDownY = new DoubleAnimation
                 {
                     From = 1,
-                    To = 0.96,
-                    Duration = TimeSpan.FromMilliseconds(450),
+                    To = 0.85,
+                    Duration = TimeSpan.FromMilliseconds(750),
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                 };
                 Storyboard.SetTarget(scaleDownY, RootGrid);
-                Storyboard.SetTargetProperty(scaleDownY, new PropertyPath("RenderTransform.ScaleY"));
-                storyboard.Children.Add(scaleDownY);
+                Storyboard.SetTargetProperty(scaleDownY, new PropertyPath("RenderTransform.Children[0].ScaleY"));
+                phase2.Children.Add(scaleDownY);
                 
-                // 使用 TaskCompletionSource 等待动画完成
-                var tcs = new TaskCompletionSource<bool>();
-                storyboard.Completed += (s, e) => tcs.SetResult(true);
-                storyboard.Begin();
+                // 向上轻微移动（退场感）
+                var moveUp = new DoubleAnimation
+                {
+                    From = 0,
+                    To = -30,
+                    Duration = TimeSpan.FromMilliseconds(700),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                };
+                Storyboard.SetTarget(moveUp, RootGrid);
+                Storyboard.SetTargetProperty(moveUp, new PropertyPath("RenderTransform.Children[1].Y"));
+                phase2.Children.Add(moveUp);
                 
-                await tcs.Task;
+                var tcs2 = new TaskCompletionSource<bool>();
+                phase2.Completed += (s, e) => tcs2.SetResult(true);
+                phase2.Begin();
                 
-                System.Diagnostics.Debug.WriteLine("✓ 过渡动画完成，关闭启动页");
+                await tcs2.Task;
+                
+                System.Diagnostics.Debug.WriteLine("✓ 科技感过渡动画完成，关闭启动页");
                 
                 // 关闭启动页
                 DialogResult = true;

@@ -126,21 +126,21 @@ namespace OMNINET
         }
         
         /// <summary>
-        /// ⭐ 主窗口入场动画（科技感过渡效果）
+        /// ⭐ 主窗口入场动画（科技感过渡效果 - 拉满版）
         /// </summary>
         private void PlayMainWindowEntranceAnimation(Window mainWindow)
         {
             try
             {
                 // ═══════════════════════════════════════════════════════════
-                // 1. 设置初始状态：透明 + 缩小 + 下移
+                // 1. 设置初始状态：完全透明 + 更小 + 更大位移
                 // ═══════════════════════════════════════════════════════════
                 mainWindow.Opacity = 0;
                 mainWindow.RenderTransformOrigin = new Point(0.5, 0.5);
                 
                 var transformGroup = new TransformGroup();
-                var scaleTransform = new ScaleTransform(0.88, 0.88);  // 更小的初始缩放
-                var translateTransform = new TranslateTransform(0, 50);  // 更大的位移
+                var scaleTransform = new ScaleTransform(0.8, 0.8);  // 更小的初始缩放
+                var translateTransform = new TranslateTransform(0, 80);  // 更大的初始位移
                 transformGroup.Children.Add(scaleTransform);
                 transformGroup.Children.Add(translateTransform);
                 mainWindow.RenderTransform = transformGroup;
@@ -152,56 +152,56 @@ namespace OMNINET
                 mainWindow.Activate();
                 
                 // ═══════════════════════════════════════════════════════════
-                // 3. 创建科技感入场动画
+                // 3. 创建科技感入场动画（更慢、更有冲击力）
                 // ═══════════════════════════════════════════════════════════
                 var storyboard = new Storyboard();
                 
-                // 淡入动画（透明度 0 → 1）
+                // 淡入动画（透明度 0 → 1）- 1秒钟
                 var fadeIn = new DoubleAnimation
                 {
                     From = 0,
                     To = 1,
-                    Duration = TimeSpan.FromMilliseconds(800),
-                    BeginTime = TimeSpan.FromMilliseconds(80), // 稍微延迟开始
+                    Duration = TimeSpan.FromMilliseconds(1000),
+                    BeginTime = TimeSpan.FromMilliseconds(100),
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 };
                 Storyboard.SetTarget(fadeIn, mainWindow);
                 Storyboard.SetTargetProperty(fadeIn, new PropertyPath(Window.OpacityProperty));
                 storyboard.Children.Add(fadeIn);
                 
-                // 缩放X动画（0.88 → 1）- 弹性效果
+                // 缩放X动画（0.8 → 1）- 弹性效果，更明显
                 var scaleXAnimation = new DoubleAnimation
                 {
-                    From = 0.88,
+                    From = 0.8,
                     To = 1,
-                    Duration = TimeSpan.FromMilliseconds(900),
+                    Duration = TimeSpan.FromMilliseconds(1200),
                     BeginTime = TimeSpan.FromMilliseconds(50),
-                    EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 }
+                    EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.4 }
                 };
                 Storyboard.SetTarget(scaleXAnimation, mainWindow);
                 Storyboard.SetTargetProperty(scaleXAnimation, new PropertyPath("RenderTransform.Children[0].ScaleX"));
                 storyboard.Children.Add(scaleXAnimation);
                 
-                // 缩放Y动画（0.88 → 1）- 弹性效果
+                // 缩放Y动画（0.8 → 1）- 弹性效果，更明显
                 var scaleYAnimation = new DoubleAnimation
                 {
-                    From = 0.88,
+                    From = 0.8,
                     To = 1,
-                    Duration = TimeSpan.FromMilliseconds(900),
+                    Duration = TimeSpan.FromMilliseconds(1200),
                     BeginTime = TimeSpan.FromMilliseconds(50),
-                    EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 }
+                    EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.4 }
                 };
                 Storyboard.SetTarget(scaleYAnimation, mainWindow);
                 Storyboard.SetTargetProperty(scaleYAnimation, new PropertyPath("RenderTransform.Children[0].ScaleY"));
                 storyboard.Children.Add(scaleYAnimation);
                 
-                // 上移动画（50 → 0）- 从下方滑入
+                // 上移动画（80 → 0）- 从下方滑入，更慢更流畅
                 var translateYAnimation = new DoubleAnimation
                 {
-                    From = 50,
+                    From = 80,
                     To = 0,
-                    Duration = TimeSpan.FromMilliseconds(850),
-                    BeginTime = TimeSpan.FromMilliseconds(30),
+                    Duration = TimeSpan.FromMilliseconds(1100),
+                    BeginTime = TimeSpan.FromMilliseconds(0),
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 };
                 Storyboard.SetTarget(translateYAnimation, mainWindow);
@@ -219,7 +219,7 @@ namespace OMNINET
                 // 播放动画
                 storyboard.Begin();
                 
-                System.Diagnostics.Debug.WriteLine("✓ 主窗口入场动画开始播放");
+                System.Diagnostics.Debug.WriteLine("✓ 主窗口入场动画开始播放（科技感拉满版）");
             }
             catch (Exception ex)
             {
