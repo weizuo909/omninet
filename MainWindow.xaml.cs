@@ -1800,6 +1800,7 @@ namespace OMNINET
         private Point _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
         private ConversationGroup _draggedGroup;
         private ComboBoxItem _currentDragOverItem;
+        private ComboBoxItem _groupDragSourceItem;  // ⭐ 记录鼠标按下时的分组项
         private bool _isDeleteButtonClicked = false;  // 标记是否点击了删除按钮
         private bool _isGroupDragging = false;  // 标记是否正在拖动分组
         private bool _dropAtBottom = false;     // 标记是否放在目标项下方
@@ -1836,6 +1837,7 @@ namespace OMNINET
                 {
                     // 点击的是按钮，设置无效的拖动起点，禁止拖动
                     _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+                    _groupDragSourceItem = null;
                     _isDeleteButtonClicked = true;
                     System.Diagnostics.Debug.WriteLine("🔼 点击的是删除按钮，禁止拖动");
                     return;
@@ -1845,6 +1847,16 @@ namespace OMNINET
             
             _isDeleteButtonClicked = false;
             _groupDragStartPoint = e.GetPosition(null);
+            _groupDragSourceItem = sender as ComboBoxItem;  // ⭐ 记住按下的分组项
+            
+            // ⭐ 如果点击的是默认分组，立即设为无效，禁止拖动
+            var group = _groupDragSourceItem?.Content as ConversationGroup;
+            if (group != null && group.Name == "默认分组")
+            {
+                _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+                _groupDragSourceItem = null;
+                System.Diagnostics.Debug.WriteLine("🔒 默认分组不能拖动");
+            }
         }
         
         /// <summary>
@@ -1852,8 +1864,15 @@ namespace OMNINET
         /// </summary>
         private void GroupComboBoxItem_PreviewMouseMove(object sender, MouseEventArgs e)
         {
-            // ⭐ 如果点击的是删除按钮，或拖动起点无效，不启动拖动
-            if (_isDeleteButtonClicked || _groupDragStartPoint.X == double.MinValue)
+            // ⭐ 如果点击的是删除按钮，或拖动起点无效，或没有记录源分组项，不启动拖动
+            if (_isDeleteButtonClicked || _groupDragStartPoint.X == double.MinValue || _groupDragSourceItem == null)
+            {
+                return;
+            }
+            
+            // ⭐ 确保只能拖动最初点击的分组项（防止鼠标移动到其他项上时触发那个项的拖动）
+            var currentItem = sender as ComboBoxItem;
+            if (currentItem != _groupDragSourceItem)
             {
                 return;
             }
@@ -1867,45 +1886,42 @@ namespace OMNINET
                 if (Math.Abs(diff.X) > SystemParameters.MinimumHorizontalDragDistance ||
                     Math.Abs(diff.Y) > SystemParameters.MinimumVerticalDragDistance)
                 {
-                    var comboBoxItem = sender as ComboBoxItem;
-                    if (comboBoxItem != null)
+                    _draggedGroup = _groupDragSourceItem.Content as ConversationGroup;
+                    if (_draggedGroup != null)
                     {
-                        _draggedGroup = comboBoxItem.Content as ConversationGroup;
-                        if (_draggedGroup != null)
+                        // ⭐ 先标记开始拖动（在 DoDragDrop 之前！）
+                        _isGroupDragging = true;
+                        System.Diagnostics.Debug.WriteLine($"🔄 开始拖动分组：{_draggedGroup.Name}");
+                        
+                        // ⭐ 确保下拉框打开
+                        GroupComboBox.IsDropDownOpen = true;
+                        
+                        try
                         {
-                            // ⭐ 先标记开始拖动（在 DoDragDrop 之前！）
-                            _isGroupDragging = true;
-                            System.Diagnostics.Debug.WriteLine($"🔄 开始拖动分组：{_draggedGroup.Name}");
+                            // ⭐ 捕获鼠标
+                            _groupDragSourceItem.CaptureMouse();
                             
-                            // ⭐ 确保下拉框打开
-                            GroupComboBox.IsDropDownOpen = true;
+                            DragDrop.DoDragDrop(_groupDragSourceItem, _draggedGroup, DragDropEffects.Move);
+                        }
+                        catch (System.Runtime.InteropServices.COMException ex)
+                        {
+                            // ⭐ 捕获拖放期间的 COM 异常
+                            System.Diagnostics.Debug.WriteLine($"⚠️ 拖放操作被中断: {ex.Message}");
+                        }
+                        finally
+                        {
+                            // ⭐ 释放鼠标捕获
+                            try { _groupDragSourceItem.ReleaseMouseCapture(); } catch { }
                             
-                            try
+                            // ⭐ 拖动结束（延迟一帧清除标志，确保 DropDownClosed 事件能正确处理）
+                            Dispatcher.BeginInvoke(new Action(() =>
                             {
-                                // ⭐ 捕获鼠标
-                                comboBoxItem.CaptureMouse();
-                                
-                                DragDrop.DoDragDrop(comboBoxItem, _draggedGroup, DragDropEffects.Move);
-                            }
-                            catch (System.Runtime.InteropServices.COMException ex)
-                            {
-                                // ⭐ 捕获拖放期间的 COM 异常
-                                System.Diagnostics.Debug.WriteLine($"⚠️ 拖放操作被中断: {ex.Message}");
-                            }
-                            finally
-                            {
-                                // ⭐ 释放鼠标捕获
-                                try { comboBoxItem.ReleaseMouseCapture(); } catch { }
-                                
-                                // ⭐ 拖动结束（延迟一帧清除标志，确保 DropDownClosed 事件能正确处理）
-                                Dispatcher.BeginInvoke(new Action(() =>
-                                {
-                                    _isGroupDragging = false;
-                                    _draggedGroup = null;
-                                    _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
-                                    System.Diagnostics.Debug.WriteLine("✓ 分组拖动结束");
-                                }), System.Windows.Threading.DispatcherPriority.Background);
-                            }
+                                _isGroupDragging = false;
+                                _draggedGroup = null;
+                                _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+                                _groupDragSourceItem = null;
+                                System.Diagnostics.Debug.WriteLine("✓ 分组拖动结束");
+                            }), System.Windows.Threading.DispatcherPriority.Background);
                         }
                     }
                 }
@@ -1917,11 +1933,24 @@ namespace OMNINET
         /// </summary>
         private void GroupComboBoxItem_DragOver(object sender, DragEventArgs e)
         {
-            e.Effects = DragDropEffects.Move;
             e.Handled = true;
             
             var comboBoxItem = sender as ComboBoxItem;
             if (comboBoxItem == null) return;
+            
+            var targetGroup = comboBoxItem.Content as ConversationGroup;
+            
+            // ⭐ 默认分组不显示任何拖放指示线 - 默认分组始终固定在首位
+            if (targetGroup != null && targetGroup.Name == "默认分组")
+            {
+                // 不允许放到默认分组位置（上半部分和下半部分都不行）
+                e.Effects = DragDropEffects.None;
+                HideAllGroupDropIndicators();
+                _currentDragOverItem = null;
+                return;
+            }
+            
+            e.Effects = DragDropEffects.Move;
             
             // 获取鼠标在当前项中的位置
             Point position = e.GetPosition(comboBoxItem);
@@ -2007,6 +2036,25 @@ namespace OMNINET
                     if (draggedIndex < targetIndex)
                     {
                         targetIndex--;
+                    }
+                    
+                    // ⭐ 确保不会放到默认分组前面（默认分组应始终在位置0）
+                    // 查找默认分组的位置
+                    int defaultGroupIndex = -1;
+                    for (int i = 0; i < _viewModel.Groups.Count; i++)
+                    {
+                        if (_viewModel.Groups[i].Name == "默认分组")
+                        {
+                            defaultGroupIndex = i;
+                            break;
+                        }
+                    }
+                    
+                    // 如果默认分组在位置0，且目标位置是0，则调整为1
+                    if (defaultGroupIndex == 0 && targetIndex == 0)
+                    {
+                        targetIndex = 1;
+                        System.Diagnostics.Debug.WriteLine("🔒 默认分组固定在首位，调整目标位置为 1");
                     }
                     
                     // 确保索引有效
@@ -2103,7 +2151,7 @@ namespace OMNINET
         }
         
         /// <summary>
-        /// 查找可视化子元素
+        /// 查找可视化子元素（按名称）
         /// </summary>
         private T FindVisualChild<T>(DependencyObject parent, string name) where T : FrameworkElement
         {
@@ -2120,6 +2168,46 @@ namespace OMNINET
                     return result;
             }
             return null;
+        }
+        
+        /// <summary>
+        /// 查找可视化子元素（按类型）
+        /// </summary>
+        private T FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            if (parent == null) return null;
+            
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T typedChild)
+                    return typedChild;
+                
+                var result = FindVisualChild<T>(child);
+                if (result != null)
+                    return result;
+            }
+            return null;
+        }
+        
+        /// <summary>
+        /// 设置所有 Border 的背景色（递归）
+        /// </summary>
+        private void SetAllBordersBackground(DependencyObject parent, Brush background, Brush borderBrush)
+        {
+            if (parent == null) return;
+            
+            if (parent is Border border)
+            {
+                border.Background = background;
+                border.BorderBrush = borderBrush;
+            }
+            
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                SetAllBordersBackground(child, background, borderBrush);
+            }
         }
 
         /// <summary>
@@ -2228,6 +2316,7 @@ namespace OMNINET
             // ⭐ 设置标志，防止触发拖动
             _isDeleteButtonClicked = true;
             _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+            _groupDragSourceItem = null;
             System.Diagnostics.Debug.WriteLine("🔘 删除按钮 PreviewMouseDown - 阻止拖动");
             // 不设置 e.Handled = true，让 Click 事件可以正常触发
         }
@@ -2245,6 +2334,7 @@ namespace OMNINET
             // ⭐ 重置拖动相关状态
             _isDeleteButtonClicked = false;
             _groupDragStartPoint = new Point(double.MinValue, double.MinValue);
+            _groupDragSourceItem = null;
             _isGroupDragging = false;
             _draggedGroup = null;
             
@@ -2431,6 +2521,54 @@ namespace OMNINET
                     Background = System.Windows.Media.Brushes.Transparent,
                     BorderThickness = new Thickness(0)
                 };
+                
+                // ⭐ 设置 ComboBox 下拉项的样式（自适应主题）
+                var itemContainerStyle = new Style(typeof(ComboBoxItem));
+                itemContainerStyle.Setters.Add(new Setter(ComboBoxItem.ForegroundProperty, new SolidColorBrush(textColor)));
+                itemContainerStyle.Setters.Add(new Setter(ComboBoxItem.BackgroundProperty, new SolidColorBrush(inputBgColor)));
+                itemContainerStyle.Setters.Add(new Setter(ComboBoxItem.PaddingProperty, new Thickness(12, 8, 12, 8)));
+                
+                // 悬停效果
+                var hoverTrigger = new Trigger { Property = ComboBoxItem.IsMouseOverProperty, Value = true };
+                hoverTrigger.Setters.Add(new Setter(ComboBoxItem.BackgroundProperty, 
+                    new SolidColorBrush(isDarkMode ? Color.FromRgb(60, 65, 80) : Color.FromRgb(230, 232, 240))));
+                itemContainerStyle.Triggers.Add(hoverTrigger);
+                
+                // 选中效果
+                var selectedTrigger = new Trigger { Property = ComboBoxItem.IsSelectedProperty, Value = true };
+                selectedTrigger.Setters.Add(new Setter(ComboBoxItem.BackgroundProperty, 
+                    new SolidColorBrush(isDarkMode ? Color.FromRgb(70, 75, 95) : Color.FromRgb(210, 215, 230))));
+                itemContainerStyle.Triggers.Add(selectedTrigger);
+                
+                targetGroupCombo.ItemContainerStyle = itemContainerStyle;
+                
+                // ⭐ 设置下拉框背景色
+                var popupBgColor = isDarkMode ? Color.FromRgb(35, 38, 45) : Color.FromRgb(255, 255, 255);
+                var popupBorderColor = isDarkMode ? Color.FromRgb(55, 60, 70) : Color.FromRgb(200, 200, 200);
+                
+                // ⭐ 设置系统颜色资源（用于下拉列表背景）
+                targetGroupCombo.Resources[SystemColors.WindowBrushKey] = new SolidColorBrush(popupBgColor);
+                targetGroupCombo.Resources[SystemColors.WindowTextBrushKey] = new SolidColorBrush(textColor);
+                targetGroupCombo.Resources[SystemColors.HighlightBrushKey] = new SolidColorBrush(isDarkMode ? Color.FromRgb(70, 75, 95) : Color.FromRgb(210, 215, 230));
+                targetGroupCombo.Resources[SystemColors.HighlightTextBrushKey] = new SolidColorBrush(textColor);
+                
+                // ⭐ 监听下拉框打开事件，遍历并设置所有 Border 的背景色
+                targetGroupCombo.DropDownOpened += (s, args) =>
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        // 查找并设置 Popup 内所有 Border 的背景
+                        var popup = FindVisualChild<System.Windows.Controls.Primitives.Popup>(targetGroupCombo);
+                        if (popup?.Child != null)
+                        {
+                            SetAllBordersBackground(popup.Child, new SolidColorBrush(popupBgColor), new SolidColorBrush(popupBorderColor));
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Render);
+                };
+                
+                // ⭐ 强制设置 ComboBox 的文字颜色（选中项显示区域）
+                targetGroupCombo.Foreground = new SolidColorBrush(textColor);
+                
                 comboBorder.Child = targetGroupCombo;
                 targetGroupPanel.Children.Add(comboBorder);
                 mainPanel.Children.Add(targetGroupPanel);
@@ -2530,16 +2668,132 @@ namespace OMNINET
             }
             else
             {
-                // 没有对话，显示简单确认对话框
-                System.Diagnostics.Debug.WriteLine($"📋 分组 '{group.Name}' 无对话，显示简单确认");
+                // 没有对话，显示美化的确认对话框
+                System.Diagnostics.Debug.WriteLine($"📋 分组 '{group.Name}' 无对话，显示美化确认对话框");
                 
-                var result = MessageBox.Show(
-                    $"确定要删除空分组「{group.Name}」吗？",
-                    "确认删除",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-
-                if (result == MessageBoxResult.Yes)
+                // ⭐ 检测当前主题
+                bool isDarkMode = Helpers.ThemeManager.IsSystemDarkMode();
+                if (_viewModel.AppData?.TraySettings?.ThemeMode == 1) isDarkMode = true;
+                else if (_viewModel.AppData?.TraySettings?.ThemeMode == 0) isDarkMode = false;
+                
+                // ⭐ 主题颜色
+                var bgColor = isDarkMode ? Color.FromRgb(30, 32, 38) : Color.FromRgb(255, 255, 255);
+                var textColor = isDarkMode ? Color.FromRgb(230, 230, 235) : Color.FromRgb(33, 33, 33);
+                var textSecondaryColor = isDarkMode ? Color.FromRgb(160, 165, 180) : Color.FromRgb(100, 100, 100);
+                var borderColor = isDarkMode ? Color.FromRgb(60, 65, 75) : Color.FromRgb(220, 220, 220);
+                var dangerColor = Color.FromRgb(239, 68, 68);
+                
+                // 创建确认对话框
+                var dialog = new Window
+                {
+                    Title = "确认删除",
+                    Width = 380,
+                    Height = 200,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = this,
+                    ResizeMode = ResizeMode.NoResize,
+                    WindowStyle = WindowStyle.None,
+                    AllowsTransparency = true,
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    Topmost = true,
+                    ShowInTaskbar = false
+                };
+                
+                // 外层 Border
+                var outerBorder = new Border
+                {
+                    Background = new SolidColorBrush(bgColor),
+                    CornerRadius = new CornerRadius(12),
+                    BorderBrush = new SolidColorBrush(borderColor),
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(10),
+                    Effect = new System.Windows.Media.Effects.DropShadowEffect
+                    {
+                        Color = Colors.Black,
+                        BlurRadius = 20,
+                        ShadowDepth = 0,
+                        Opacity = isDarkMode ? 0.5 : 0.15
+                    }
+                };
+                
+                var mainPanel = new StackPanel { Margin = new Thickness(24) };
+                
+                // 标题栏
+                var titleBar = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+                titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                titleBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                
+                var titleText = new TextBlock
+                {
+                    Text = $"🗑️ 删除空分组",
+                    FontSize = 18,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(textColor),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(titleText, 0);
+                titleBar.Children.Add(titleText);
+                
+                var closeBtn = new Button
+                {
+                    Content = "✕",
+                    Width = 32,
+                    Height = 32,
+                    FontSize = 14,
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    Foreground = new SolidColorBrush(textSecondaryColor),
+                    BorderThickness = new Thickness(0),
+                    Cursor = Cursors.Hand
+                };
+                closeBtn.Click += (s, args) => dialog.Close();
+                Grid.SetColumn(closeBtn, 1);
+                titleBar.Children.Add(closeBtn);
+                mainPanel.Children.Add(titleBar);
+                
+                // 提示信息
+                var infoText = new TextBlock
+                {
+                    Text = $"确定要删除空分组「{group.Name}」吗？",
+                    FontSize = 14,
+                    Foreground = new SolidColorBrush(textColor),
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 24)
+                };
+                mainPanel.Children.Add(infoText);
+                
+                // 按钮区域
+                var buttonPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right
+                };
+                
+                // 删除按钮
+                var deleteButton = CreateThemedButton("🗑️ 删除", dangerColor, Colors.White);
+                deleteButton.Width = 100;
+                deleteButton.Margin = new Thickness(0, 0, 10, 0);
+                deleteButton.Click += (s, args) =>
+                {
+                    dialog.DialogResult = true;
+                };
+                buttonPanel.Children.Add(deleteButton);
+                
+                // 取消按钮
+                var cancelButton = CreateThemedButton("取消", isDarkMode ? Color.FromRgb(55, 60, 70) : Color.FromRgb(230, 230, 235), textColor);
+                cancelButton.Width = 100;
+                cancelButton.Click += (s, args) => dialog.Close();
+                buttonPanel.Children.Add(cancelButton);
+                
+                mainPanel.Children.Add(buttonPanel);
+                outerBorder.Child = mainPanel;
+                dialog.Content = outerBorder;
+                
+                // 允许拖动窗口
+                outerBorder.MouseLeftButtonDown += (s, args) => { try { dialog.DragMove(); } catch { } };
+                
+                var result = dialog.ShowDialog();
+                
+                if (result == true)
                 {
                     _viewModel.AppData.Groups.Remove(group);
                     _viewModel.Groups.Remove(group);

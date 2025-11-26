@@ -411,12 +411,26 @@ namespace OMNINET.ViewModels
                 Groups.Add(group);
             }
 
-            // 如果没有分组，创建默认分组
-            if (Groups.Count == 0)
+            // ⭐ 确保默认分组存在（不可删除）
+            var defaultGroup = Groups.FirstOrDefault(g => g.Name == "默认分组");
+            if (defaultGroup == null)
             {
-                var defaultGroup = new ConversationGroup { Name = "默认分组" };
-                Groups.Add(defaultGroup);
-                _appData.Groups.Add(defaultGroup);
+                defaultGroup = new ConversationGroup { Name = "默认分组", SortOrder = -1 }; // SortOrder = -1 确保始终在最前
+                Groups.Insert(0, defaultGroup);
+                _appData.Groups.Insert(0, defaultGroup);
+                System.Diagnostics.Debug.WriteLine("✅ 已恢复默认分组");
+            }
+            else
+            {
+                // 确保默认分组在第一位
+                int currentIndex = Groups.IndexOf(defaultGroup);
+                if (currentIndex > 0)
+                {
+                    Groups.Move(currentIndex, 0);
+                    _appData.Groups.Remove(defaultGroup);
+                    _appData.Groups.Insert(0, defaultGroup);
+                }
+                defaultGroup.SortOrder = -1; // 确保始终排在最前
             }
 
             SelectedGroup = Groups.FirstOrDefault();
@@ -1309,12 +1323,26 @@ namespace OMNINET.ViewModels
                 Groups.Add(group);
             }
             
-            // 如果没有分组，创建默认分组
-            if (Groups.Count == 0)
+            // ⭐ 确保默认分组存在（不可删除）
+            var defaultGroup = Groups.FirstOrDefault(g => g.Name == "默认分组");
+            if (defaultGroup == null)
             {
-                var defaultGroup = new ConversationGroup { Name = "默认分组" };
-                Groups.Add(defaultGroup);
-                _appData.Groups.Add(defaultGroup);
+                defaultGroup = new ConversationGroup { Name = "默认分组", SortOrder = -1 };
+                Groups.Insert(0, defaultGroup);
+                _appData.Groups.Insert(0, defaultGroup);
+                System.Diagnostics.Debug.WriteLine("✅ 已恢复默认分组");
+            }
+            else
+            {
+                // 确保默认分组在第一位
+                int currentIndex = Groups.IndexOf(defaultGroup);
+                if (currentIndex > 0)
+                {
+                    Groups.Move(currentIndex, 0);
+                    _appData.Groups.Remove(defaultGroup);
+                    _appData.Groups.Insert(0, defaultGroup);
+                }
+                defaultGroup.SortOrder = -1;
             }
             
             // ⭐ 2. 如果当前选中的分组不存在了，选择第一个分组

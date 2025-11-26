@@ -870,7 +870,7 @@
                                               VerticalAlignment="Center"
                                               Foreground="{DynamicResource TextBrush}"/>
                                     
-                                    <!-- 删除按钮 -->
+                                    <!-- 删除按钮（默认分组隐藏） -->
                                     <Button Grid.Column="1"
                                            Width="20" Height="20"
                                            Background="Transparent"
@@ -883,6 +883,7 @@
                                            Tag="{Binding}">
                                         <Button.Style>
                                             <Style TargetType="Button">
+                                                <Setter Property="Visibility" Value="Visible"/>
                                                 <Setter Property="Template">
                                                     <Setter.Value>
                                                         <ControlTemplate TargetType="Button">
@@ -906,6 +907,12 @@
                                                         </ControlTemplate>
                                                     </Setter.Value>
                                                 </Setter>
+                                                <!-- 默认分组不显示删除按钮 -->
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Name}" Value="默认分组">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
                                             </Style>
                                         </Button.Style>
                                     </Button>
