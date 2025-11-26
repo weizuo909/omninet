@@ -2633,7 +2633,7 @@ namespace OMNINET
                 contentTextFactory.SetValue(TextBlock.FontSizeProperty, 14.0);
                 gridFactory.AppendChild(contentTextFactory);
                 
-                // Popup - 下拉列表
+                // Popup - 下拉列表（带丝滑展开动画）
                 var popupFactory = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.Popup));
                 popupFactory.SetValue(System.Windows.Controls.Primitives.Popup.PlacementProperty, System.Windows.Controls.Primitives.PlacementMode.Bottom);
                 popupFactory.SetBinding(System.Windows.Controls.Primitives.Popup.IsOpenProperty,
@@ -2642,6 +2642,7 @@ namespace OMNINET
                         RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
                     });
                 popupFactory.SetValue(System.Windows.Controls.Primitives.Popup.AllowsTransparencyProperty, true);
+                popupFactory.SetValue(System.Windows.Controls.Primitives.Popup.PopupAnimationProperty, System.Windows.Controls.Primitives.PopupAnimation.Slide);  // ⭐ 丝滑展开动画
                 
                 var popupBorderFactory = new FrameworkElementFactory(typeof(Border));
                 popupBorderFactory.SetValue(Border.BackgroundProperty, new SolidColorBrush(popupBgColor));
