@@ -2011,9 +2011,16 @@ namespace OMNINET
                 string plainText = Clipboard.GetText(TextDataFormat.UnicodeText);
                 if (string.IsNullOrEmpty(plainText)) return;
 
-                // 临时清空剪贴板，然后只放入纯文本
-                Clipboard.Clear();
-                Clipboard.SetText(plainText, TextDataFormat.UnicodeText);
+                // 直接设置纯文本（快速重试，不阻塞）
+                for (int i = 0; i < 5; i++)
+                {
+                    try
+                    {
+                        Clipboard.SetDataObject(plainText, false);
+                        break;
+                    }
+                    catch { }
+                }
 
                 // 使用 TextBox 自带的 Paste 方法（此时剪贴板只有纯文本）
                 textBox.Paste();

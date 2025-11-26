@@ -377,33 +377,12 @@ namespace OMNINET.Services
                 requestDict["temperature"] = config.Temperature;
             }
 
-            // ⭐ MaxTokens 处理：0 表示不限制，传一个超大值；否则用用户设置的值
+            // ⭐ MaxTokens 处理：0 表示不限制（不发送参数，由API使用默认最大值）
             if (config.MaxTokens > 0)
             {
                 requestDict["max_tokens"] = config.MaxTokens;
             }
-            else
-            {
-                // 设置为 0 时，根据模型智能选择合适的值
-                // Claude Sonnet: 8192, GPT-4: 16384, 其他: 8192
-                int defaultMaxTokens = 8192;
-                
-                if (config.Model.Contains("claude"))
-                {
-                    defaultMaxTokens = 8192;  // Claude 系列默认 8192
-                }
-                else if (config.Model.Contains("gpt-4") || config.Model.Contains("gpt-4o"))
-                {
-                    defaultMaxTokens = 16384;  // GPT-4 系列支持更大
-                }
-                else if (config.Model.Contains("deepseek"))
-                {
-                    defaultMaxTokens = 8192;  // DeepSeek 默认 8192
-                }
-                
-                requestDict["max_tokens"] = defaultMaxTokens;
-                System.Diagnostics.Debug.WriteLine($"⭐ MaxTokens=0，已智能设置为 {defaultMaxTokens} (模型: {config.Model})");
-            }
+            // MaxTokens = 0 时不添加该参数，让API使用其默认最大值
 
             // ⭐ 高级参数支持
             var advParams = config.AdvancedParams;

@@ -303,39 +303,40 @@ namespace OMNINET.Helpers
 
             copyButton.Template = template;
 
-            // 复制按钮点击事件
-            copyButton.Click += (sender, e) =>
+            // 复制按钮点击事件（异步、丝滑、防重复点击）
+            copyButton.Click += async (sender, e) =>
             {
-                try
+                var btn = sender as Button;
+                if (btn == null || !btn.IsEnabled) return;
+                
+                if (btn.Tag is string codeContent)
                 {
-                    var btn = sender as Button;
-                    if (btn?.Tag is string codeContent)
+                    // 立即禁用按钮，防止重复点击
+                    btn.IsEnabled = false;
+                    
+                    var originalContent = btn.Content;
+                    var originalForeground = btn.Foreground;
+                    
+                    // 异步复制到剪贴板（在独立STA线程执行，不阻塞UI）
+                    bool success = await CopyToClipboardAsync(codeContent);
+                    
+                    // 丝滑反馈
+                    if (success)
                     {
-                        Clipboard.SetText(codeContent);
-                        // 修改按钮文本以提供反馈
-                        var originalContent = btn.Content;
                         btn.Content = "✓ 已复制";
                         btn.Foreground = new SolidColorBrush(Color.FromRgb(76, 175, 80));  // 绿色
-                        
-                        // 2秒后恢复原始文本
-                        var timer = new System.Windows.Threading.DispatcherTimer
-                        {
-                            Interval = TimeSpan.FromSeconds(2)
-                        };
-                        timer.Tick += (s, args) =>
-                        {
-                            btn.Content = originalContent;
-                            btn.Foreground = isDarkMode
-                                ? new SolidColorBrush(Color.FromRgb(180, 180, 180))
-                                : new SolidColorBrush(Color.FromRgb(80, 80, 80));
-                            timer.Stop();
-                        };
-                        timer.Start();
                     }
-                }
-                catch
-                {
-                    // 复制失败时静默处理
+                    else
+                    {
+                        btn.Content = "✗ 重试";
+                        btn.Foreground = new SolidColorBrush(Color.FromRgb(231, 76, 60));  // 红色
+                    }
+                    
+                    // 1秒后恢复原始状态（缩短等待时间）
+                    await System.Threading.Tasks.Task.Delay(1000);
+                    btn.Content = originalContent;
+                    btn.Foreground = originalForeground;
+                    btn.IsEnabled = true;
                 }
             };
 
@@ -813,6 +814,48 @@ namespace OMNINET.Helpers
                     System.Diagnostics.Debug.WriteLine($"✗ 提取Inline内容失败: {ex.Message}");
                 }
             }
+        }
+        
+        /// <summary>
+        /// 异步复制到剪贴板（使用独立STA线程，完全不阻塞UI）
+        /// </summary>
+        private static System.Threading.Tasks.Task<bool> CopyToClipboardAsync(string text, int maxRetries = 3)
+        {
+            var tcs = new System.Threading.Tasks.TaskCompletionSource<bool>();
+            
+            // 在独立的STA线程中执行剪贴板操作，完全不阻塞UI
+            var thread = new System.Threading.Thread(() =>
+            {
+                for (int i = 0; i < maxRetries; i++)
+                {
+                    try
+                    {
+                        // 使用 SetText 比 SetDataObject 更快更轻量
+                        Clipboard.SetText(text);
+                        tcs.TrySetResult(true);
+                        return;
+                    }
+                    catch (System.Runtime.InteropServices.COMException)
+                    {
+                        System.Threading.Thread.Sleep(30);
+                    }
+                    catch (System.Runtime.InteropServices.ExternalException)
+                    {
+                        System.Threading.Thread.Sleep(30);
+                    }
+                    catch (Exception)
+                    {
+                        System.Threading.Thread.Sleep(30);
+                    }
+                }
+                tcs.TrySetResult(false);
+            });
+            
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+            
+            return tcs.Task;
         }
     }
 }

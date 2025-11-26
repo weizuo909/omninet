@@ -1307,19 +1307,77 @@ namespace OMNINET.Views
         }
 
         /// <summary>
-        /// 复制 JSON 预览到剪贴板
+        /// 复制 JSON 预览到剪贴板（异步、丝滑、无弹窗）
         /// </summary>
-        private void CopyJsonPreview_Click(object sender, RoutedEventArgs e)
+        private async void CopyJsonPreview_Click(object sender, RoutedEventArgs e)
         {
-            try
+            var button = sender as Button;
+            if (button == null) return;
+            
+            var originalContent = button.Content;
+            button.IsEnabled = false;
+            
+            bool success = await CopyToClipboardAsync(TxtJsonPreview.Text);
+            
+            // 丝滑反馈：按钮文字变化
+            if (success)
             {
-                Clipboard.SetText(TxtJsonPreview.Text);
-                MessageBox.Show("✅ 已复制到剪贴板！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                button.Content = "✓ 已复制";
+                button.Background = new SolidColorBrush(Color.FromRgb(46, 204, 113)); // 绿色
             }
-            catch (Exception ex)
+            else
             {
-                MessageBox.Show($"复制失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                button.Content = "✗ 失败";
+                button.Background = new SolidColorBrush(Color.FromRgb(231, 76, 60)); // 红色
             }
+            
+            // 1秒后恢复原状（缩短等待时间）
+            await System.Threading.Tasks.Task.Delay(1000);
+            button.Content = originalContent;
+            button.Background = new SolidColorBrush(Color.FromRgb(52, 152, 219)); // 原蓝色
+            button.IsEnabled = true;
+        }
+        
+        /// <summary>
+        /// 异步复制到剪贴板（使用独立STA线程，完全不阻塞UI）
+        /// </summary>
+        private System.Threading.Tasks.Task<bool> CopyToClipboardAsync(string text, int maxRetries = 3)
+        {
+            var tcs = new System.Threading.Tasks.TaskCompletionSource<bool>();
+            
+            // 在独立的STA线程中执行剪贴板操作，完全不阻塞UI
+            var thread = new System.Threading.Thread(() =>
+            {
+                for (int i = 0; i < maxRetries; i++)
+                {
+                    try
+                    {
+                        // 使用 SetText 比 SetDataObject 更快更轻量
+                        Clipboard.SetText(text);
+                        tcs.TrySetResult(true);
+                        return;
+                    }
+                    catch (System.Runtime.InteropServices.COMException)
+                    {
+                        System.Threading.Thread.Sleep(30);
+                    }
+                    catch (System.Runtime.InteropServices.ExternalException)
+                    {
+                        System.Threading.Thread.Sleep(30);
+                    }
+                    catch (Exception)
+                    {
+                        System.Threading.Thread.Sleep(30);
+                    }
+                }
+                tcs.TrySetResult(false);
+            });
+            
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+            
+            return tcs.Task;
         }
 
         /// <summary>
