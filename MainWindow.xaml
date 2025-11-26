@@ -977,6 +977,12 @@
                                                 <Trigger Property="IsSelected" Value="True">
                                                     <Setter TargetName="border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
                                                 </Trigger>
+                                                <!-- ⭐ 默认分组特殊淡底色（固定项标识） -->
+                                                <DataTrigger Binding="{Binding Name}" Value="默认分组">
+                                                    <Setter TargetName="border" Property="Background" Value="{DynamicResource DefaultGroupBackgroundBrush}"/>
+                                                    <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource DefaultGroupBorderBrush}"/>
+                                                    <Setter TargetName="border" Property="BorderThickness" Value="1"/>
+                                                </DataTrigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Setter.Value>

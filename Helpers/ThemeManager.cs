@@ -117,6 +117,10 @@ namespace OMNINET.Helpers
                 resources["ExportBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(35, 96, 165, 250));
                 resources["SettingsIconBrush"] = new SolidColorBrush(Color.FromRgb(156, 163, 175));            // 深灰 #9CA3AF
                 resources["SettingsBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(35, 156, 163, 175));
+                
+                // ⭐ 默认分组特殊背景 - 暗夜模式（淡紫色调，表示固定项）
+                resources["DefaultGroupBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(25, 139, 92, 246));     // 淡紫色 #8B5CF6
+                resources["DefaultGroupBorderBrush"] = new SolidColorBrush(Color.FromArgb(40, 139, 92, 246));         // 淡紫色边框
             }
             else
             {
@@ -160,6 +164,10 @@ namespace OMNINET.Helpers
                 resources["ExportBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(45, 59, 130, 246));
                 resources["SettingsIconBrush"] = new SolidColorBrush(Color.FromRgb(107, 114, 128));                 // 中灰 #6B7280
                 resources["SettingsBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(45, 107, 114, 128));
+                
+                // ⭐ 默认分组特殊背景 - 明亮模式（淡蓝紫色调，表示固定项）
+                resources["DefaultGroupBackgroundBrush"] = new SolidColorBrush(Color.FromArgb(20, 99, 102, 241));     // 淡紫蓝 #6366F1
+                resources["DefaultGroupBorderBrush"] = new SolidColorBrush(Color.FromArgb(35, 99, 102, 241));         // 淡紫蓝边框
             }
 
             // 强制刷新所有打开的窗口

@@ -2512,20 +2512,40 @@ namespace OMNINET
                 var targetGroupCombo = new ComboBox
                 {
                     ItemsSource = _viewModel.Groups.Where(g => g.Id != group.Id).ToList(),
-                    DisplayMemberPath = "Name",
                     SelectedIndex = 0,
                     Height = 40,
                     FontSize = 14,
                     Padding = new Thickness(12, 8, 12, 8),
                     Foreground = new SolidColorBrush(textColor),
-                    Background = System.Windows.Media.Brushes.Transparent,
+                    Background = new SolidColorBrush(inputBgColor),
                     BorderThickness = new Thickness(0)
                 };
+                
+                // ⭐ 使用 ItemTemplate 替代 DisplayMemberPath，确保文字颜色正确
+                var itemTemplate = new DataTemplate();
+                var textBlockFactory = new FrameworkElementFactory(typeof(TextBlock));
+                textBlockFactory.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Name"));
+                textBlockFactory.SetValue(TextBlock.ForegroundProperty, new SolidColorBrush(textColor));
+                textBlockFactory.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+                itemTemplate.VisualTree = textBlockFactory;
+                targetGroupCombo.ItemTemplate = itemTemplate;
+                
+                // ⭐ 设置下拉框背景色
+                var popupBgColor = isDarkMode ? Color.FromRgb(35, 38, 45) : Color.FromRgb(255, 255, 255);
+                var popupBorderColor = isDarkMode ? Color.FromRgb(55, 60, 70) : Color.FromRgb(200, 200, 200);
+                
+                // ⭐ 设置系统颜色资源（确保未展开时选中项和下拉列表都显示正确）
+                targetGroupCombo.Resources[SystemColors.ControlBrushKey] = new SolidColorBrush(inputBgColor);
+                targetGroupCombo.Resources[SystemColors.ControlTextBrushKey] = new SolidColorBrush(textColor);
+                targetGroupCombo.Resources[SystemColors.WindowBrushKey] = new SolidColorBrush(popupBgColor);
+                targetGroupCombo.Resources[SystemColors.WindowTextBrushKey] = new SolidColorBrush(textColor);
+                targetGroupCombo.Resources[SystemColors.HighlightBrushKey] = new SolidColorBrush(isDarkMode ? Color.FromRgb(70, 75, 95) : Color.FromRgb(210, 215, 230));
+                targetGroupCombo.Resources[SystemColors.HighlightTextBrushKey] = new SolidColorBrush(textColor);
                 
                 // ⭐ 设置 ComboBox 下拉项的样式（自适应主题）
                 var itemContainerStyle = new Style(typeof(ComboBoxItem));
                 itemContainerStyle.Setters.Add(new Setter(ComboBoxItem.ForegroundProperty, new SolidColorBrush(textColor)));
-                itemContainerStyle.Setters.Add(new Setter(ComboBoxItem.BackgroundProperty, new SolidColorBrush(inputBgColor)));
+                itemContainerStyle.Setters.Add(new Setter(ComboBoxItem.BackgroundProperty, new SolidColorBrush(popupBgColor)));
                 itemContainerStyle.Setters.Add(new Setter(ComboBoxItem.PaddingProperty, new Thickness(12, 8, 12, 8)));
                 
                 // 悬停效果
@@ -2541,16 +2561,6 @@ namespace OMNINET
                 itemContainerStyle.Triggers.Add(selectedTrigger);
                 
                 targetGroupCombo.ItemContainerStyle = itemContainerStyle;
-                
-                // ⭐ 设置下拉框背景色
-                var popupBgColor = isDarkMode ? Color.FromRgb(35, 38, 45) : Color.FromRgb(255, 255, 255);
-                var popupBorderColor = isDarkMode ? Color.FromRgb(55, 60, 70) : Color.FromRgb(200, 200, 200);
-                
-                // ⭐ 设置系统颜色资源（用于下拉列表背景）
-                targetGroupCombo.Resources[SystemColors.WindowBrushKey] = new SolidColorBrush(popupBgColor);
-                targetGroupCombo.Resources[SystemColors.WindowTextBrushKey] = new SolidColorBrush(textColor);
-                targetGroupCombo.Resources[SystemColors.HighlightBrushKey] = new SolidColorBrush(isDarkMode ? Color.FromRgb(70, 75, 95) : Color.FromRgb(210, 215, 230));
-                targetGroupCombo.Resources[SystemColors.HighlightTextBrushKey] = new SolidColorBrush(textColor);
                 
                 // ⭐ 监听下拉框打开事件，遍历并设置所有 Border 的背景色
                 targetGroupCombo.DropDownOpened += (s, args) =>
@@ -2568,6 +2578,95 @@ namespace OMNINET
                 
                 // ⭐ 强制设置 ComboBox 的文字颜色（选中项显示区域）
                 targetGroupCombo.Foreground = new SolidColorBrush(textColor);
+                
+                // ⭐ 为 ComboBox 创建自定义模板，确保选中项文字颜色正确（参考 GroupComboBox 的实现）
+                var comboTemplate = new ControlTemplate(typeof(ComboBox));
+                var gridFactory = new FrameworkElementFactory(typeof(Grid));
+                
+                // ToggleButton - 用于打开下拉框
+                var toggleFactory = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.ToggleButton));
+                toggleFactory.SetValue(System.Windows.Controls.Primitives.ToggleButton.FocusableProperty, false);
+                toggleFactory.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, 
+                    new System.Windows.Data.Binding("IsDropDownOpen") 
+                    { 
+                        RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent),
+                        Mode = System.Windows.Data.BindingMode.TwoWay
+                    });
+                toggleFactory.SetValue(System.Windows.Controls.Primitives.ToggleButton.BackgroundProperty, new SolidColorBrush(inputBgColor));
+                toggleFactory.SetValue(System.Windows.Controls.Primitives.ToggleButton.BorderThicknessProperty, new Thickness(0));
+                
+                // ToggleButton 内部模板
+                var toggleTemplate = new ControlTemplate(typeof(System.Windows.Controls.Primitives.ToggleButton));
+                var toggleBorderFactory = new FrameworkElementFactory(typeof(Border));
+                toggleBorderFactory.SetValue(Border.BackgroundProperty, new SolidColorBrush(inputBgColor));
+                toggleBorderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+                
+                var toggleGridFactory = new FrameworkElementFactory(typeof(Grid));
+                toggleGridFactory.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+                
+                // 下拉箭头
+                var arrowFactory = new FrameworkElementFactory(typeof(System.Windows.Shapes.Path));
+                arrowFactory.SetValue(System.Windows.Shapes.Path.DataProperty, Geometry.Parse("M 0 0 L 4 4 L 8 0 Z"));
+                arrowFactory.SetValue(System.Windows.Shapes.Path.FillProperty, new SolidColorBrush(textColor));
+                arrowFactory.SetValue(System.Windows.Shapes.Path.HorizontalAlignmentProperty, HorizontalAlignment.Right);
+                arrowFactory.SetValue(System.Windows.Shapes.Path.VerticalAlignmentProperty, VerticalAlignment.Center);
+                arrowFactory.SetValue(System.Windows.Shapes.Path.MarginProperty, new Thickness(0, 0, 10, 0));
+                toggleGridFactory.AppendChild(arrowFactory);
+                
+                toggleBorderFactory.AppendChild(toggleGridFactory);
+                toggleTemplate.VisualTree = toggleBorderFactory;
+                toggleFactory.SetValue(System.Windows.Controls.Primitives.ToggleButton.TemplateProperty, toggleTemplate);
+                
+                gridFactory.AppendChild(toggleFactory);
+                
+                // ⭐ 关键：使用 TextBlock 显示选中项，明确设置文字颜色
+                var contentTextFactory = new FrameworkElementFactory(typeof(TextBlock));
+                contentTextFactory.SetValue(TextBlock.IsHitTestVisibleProperty, false);
+                contentTextFactory.SetBinding(TextBlock.TextProperty, 
+                    new System.Windows.Data.Binding("SelectedItem.Name") 
+                    { 
+                        RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+                    });
+                contentTextFactory.SetValue(TextBlock.ForegroundProperty, new SolidColorBrush(textColor));
+                contentTextFactory.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+                contentTextFactory.SetValue(TextBlock.MarginProperty, new Thickness(12, 0, 30, 0));
+                contentTextFactory.SetValue(TextBlock.FontSizeProperty, 14.0);
+                gridFactory.AppendChild(contentTextFactory);
+                
+                // Popup - 下拉列表
+                var popupFactory = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.Popup));
+                popupFactory.SetValue(System.Windows.Controls.Primitives.Popup.PlacementProperty, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+                popupFactory.SetBinding(System.Windows.Controls.Primitives.Popup.IsOpenProperty,
+                    new System.Windows.Data.Binding("IsDropDownOpen") 
+                    { 
+                        RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+                    });
+                popupFactory.SetValue(System.Windows.Controls.Primitives.Popup.AllowsTransparencyProperty, true);
+                
+                var popupBorderFactory = new FrameworkElementFactory(typeof(Border));
+                popupBorderFactory.SetValue(Border.BackgroundProperty, new SolidColorBrush(popupBgColor));
+                popupBorderFactory.SetValue(Border.BorderBrushProperty, new SolidColorBrush(popupBorderColor));
+                popupBorderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+                popupBorderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+                popupBorderFactory.SetValue(Border.MarginProperty, new Thickness(0, 4, 0, 0));
+                popupBorderFactory.SetValue(Border.PaddingProperty, new Thickness(4));
+                popupBorderFactory.SetBinding(Border.MinWidthProperty,
+                    new System.Windows.Data.Binding("ActualWidth") 
+                    { 
+                        RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+                    });
+                
+                var scrollFactory = new FrameworkElementFactory(typeof(ScrollViewer));
+                scrollFactory.SetValue(ScrollViewer.MaxHeightProperty, 200.0);
+                
+                var itemsPresenterFactory = new FrameworkElementFactory(typeof(ItemsPresenter));
+                scrollFactory.AppendChild(itemsPresenterFactory);
+                popupBorderFactory.AppendChild(scrollFactory);
+                popupFactory.AppendChild(popupBorderFactory);
+                gridFactory.AppendChild(popupFactory);
+                
+                comboTemplate.VisualTree = gridFactory;
+                targetGroupCombo.Template = comboTemplate;
                 
                 comboBorder.Child = targetGroupCombo;
                 targetGroupPanel.Children.Add(comboBorder);
