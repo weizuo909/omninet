@@ -715,13 +715,12 @@ namespace OMNINET.ViewModels
                     EnableWebSearch && IsWebSearchActuallySupported,
                     chunk =>
                     {
-                        // 使用 Dispatcher 确保在UI线程更新，使用 Normal 优先级确保及时更新
+                        // 🚀 使用 Render 优先级确保流式输出与屏幕刷新同步，更丝滑
                         Application.Current.Dispatcher.InvokeAsync(() =>
                         {
                             // 直接修改 Content，会自动触发 PropertyChanged 事件
                             assistantMessage.Content += chunk;
-                            System.Diagnostics.Debug.WriteLine($"🔄 [ViewModel传递] Chunk长度: {chunk.Length}, 消息总长度: {assistantMessage.Content.Length}");
-                        }, System.Windows.Threading.DispatcherPriority.Normal);
+                        }, System.Windows.Threading.DispatcherPriority.Render);
                     },
                     step =>
                     {
