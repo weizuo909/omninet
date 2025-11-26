@@ -4237,8 +4237,8 @@ namespace OMNINET
             // ✅ 创建圆角边框容器（跟随主题）
             var mainBorder = new Border
             {
-                Background = (SolidColorBrush)this.TryFindResource("WindowBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(255, 255, 255)),
-                BorderBrush = (SolidColorBrush)this.TryFindResource("BorderBrush") ?? new SolidColorBrush(Color.FromRgb(220, 220, 220)),
+                Background = this.TryFindResource("WindowBackgroundBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(255, 255, 255)),
+                BorderBrush = this.TryFindResource("BorderBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(220, 220, 220)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(12)
             };
@@ -4249,8 +4249,8 @@ namespace OMNINET
             var titleBar = new Border
             {
                 Height = 50,
-                Background = (SolidColorBrush)this.TryFindResource("SidebarBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(250, 250, 250)),
-                BorderBrush = (SolidColorBrush)this.TryFindResource("BorderBrush") ?? new SolidColorBrush(Color.FromRgb(220, 220, 220)),
+                Background = this.TryFindResource("SidebarBackgroundBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(250, 250, 250)),
+                BorderBrush = this.TryFindResource("BorderBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(220, 220, 220)),
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 CornerRadius = new CornerRadius(12, 12, 0, 0),
                 VerticalAlignment = VerticalAlignment.Top
@@ -4266,7 +4266,7 @@ namespace OMNINET
                 Text = "⌨️ 键盘快捷方式",
                 FontSize = 16,
                 FontWeight = FontWeights.Bold,
-                Foreground = (SolidColorBrush)this.TryFindResource("TextBrush") ?? new SolidColorBrush(Color.FromRgb(51, 51, 51)),
+                Foreground = this.TryFindResource("TextBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(51, 51, 51)),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(20, 0, 0, 0)
             };
@@ -4282,7 +4282,7 @@ namespace OMNINET
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = (SolidColorBrush)this.TryFindResource("TextSecondaryBrush") ?? new SolidColorBrush(Color.FromRgb(128, 128, 128)),
+                Foreground = this.TryFindResource("TextSecondaryBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(128, 128, 128)),
                 Cursor = Cursors.Hand
             };
             
@@ -4302,7 +4302,7 @@ namespace OMNINET
             closeButton.MouseLeave += (s, e) =>
             {
                 ((Button)s).Background = Brushes.Transparent;
-                ((Button)s).Foreground = (SolidColorBrush)this.TryFindResource("TextSecondaryBrush") ?? new SolidColorBrush(Color.FromRgb(128, 128, 128));
+                ((Button)s).Foreground = this.TryFindResource("TextSecondaryBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(128, 128, 128));
             };
             
             titleGrid.Children.Add(closeButton);
@@ -4404,14 +4404,14 @@ namespace OMNINET
                                 Text = "+",
                                 Margin = new Thickness(5, 0, 5, 0),
                                 VerticalAlignment = VerticalAlignment.Center,
-                                Foreground = (SolidColorBrush)this.TryFindResource("TextSecondaryBrush") ?? new SolidColorBrush(Color.FromRgb(128, 128, 128))
+                                Foreground = this.TryFindResource("TextSecondaryBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(128, 128, 128))
                             });
                         }
                         
                         var keyBorder = new Border
                         {
-                            Background = (SolidColorBrush)this.TryFindResource("InputBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(255, 255, 255)),
-                            BorderBrush = (SolidColorBrush)this.TryFindResource("BorderBrush") ?? new SolidColorBrush(Color.FromRgb(200, 200, 200)),
+                            Background = this.TryFindResource("InputBackgroundBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(255, 255, 255)),
+                            BorderBrush = this.TryFindResource("BorderBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(200, 200, 200)),
                             BorderThickness = new Thickness(1),
                             CornerRadius = new CornerRadius(4),
                             Padding = new Thickness(8, 4, 8, 4),
@@ -4420,7 +4420,7 @@ namespace OMNINET
                                 Text = key.Trim(),
                                 FontSize = 12,
                                 FontWeight = FontWeights.Medium,
-                                Foreground = (SolidColorBrush)this.TryFindResource("TextBrush") ?? new SolidColorBrush(Color.FromRgb(51, 51, 51))
+                                Foreground = this.TryFindResource("TextBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(51, 51, 51))
                             }
                         };
                         keysPanel.Children.Add(keyBorder);
@@ -4434,7 +4434,7 @@ namespace OMNINET
                     {
                         Text = item.Description,
                         FontSize = 14,
-                        Foreground = (SolidColorBrush)this.TryFindResource("TextBrush") ?? new SolidColorBrush(Color.FromRgb(85, 85, 85)),
+                        Foreground = this.TryFindResource("TextBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(85, 85, 85)),
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     Grid.SetColumn(description, 1);
@@ -4445,9 +4445,19 @@ namespace OMNINET
             }
             
             // 底部提示（跟随主题颜色）
-            // ⭐ 判断当前是暗黑还是明亮模式
-            var windowBg = (SolidColorBrush)this.TryFindResource("WindowBackgroundBrush") ?? new SolidColorBrush(Color.FromRgb(255, 255, 255));
-            bool isDarkMode = windowBg.Color.R < 128; // 简单判断：背景色较暗则为暗黑模式
+            // ⭐ 判断当前是暗黑还是明亮模式（安全处理壁纸背景情况）
+            var windowBgBrush = this.TryFindResource("WindowBackgroundBrush");
+            bool isDarkMode = false;
+            if (windowBgBrush is SolidColorBrush solidBrush)
+            {
+                isDarkMode = solidBrush.Color.R < 128; // 简单判断：背景色较暗则为暗黑模式
+            }
+            else
+            {
+                // 壁纸模式下，通过 TextBrush 判断主题（暗黑模式下文字为浅色）
+                var textBrush = this.TryFindResource("TextBrush") as SolidColorBrush;
+                isDarkMode = textBrush != null && textBrush.Color.R > 180;
+            }
             
             var tipBorder = new Border
             {
