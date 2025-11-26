@@ -33,6 +33,8 @@ namespace OMNINET
         private bool _isFromCloseDialog = false; // 标记是否来自关闭确认对话框
         private Window _shortcutsWindow = null; // 快捷键列表窗口实例
         private SettingsWindow _preloadedSettingsWindow = null; // ⭐ 预加载的设置窗口实例
+        private DateTime _lastEscPressTime = DateTime.MinValue; // ⭐ 上次按 ESC 的时间（用于双击检测）
+        private System.Windows.Threading.DispatcherTimer _escTimer = null; // ⭐ ESC 双击检测定时器
         // private System.Windows.Threading.DispatcherTimer _focusTrackingTimer; // 智能焦点跟随定时器 - 已禁用
         
         
@@ -1195,6 +1197,119 @@ namespace OMNINET
             if (e.Key == Key.OemQuestion && Keyboard.Modifiers == ModifierKeys.Control) // OemQuestion = /
             {
                 ToggleKeyboardShortcuts();
+                e.Handled = true;
+                return;
+            }
+            
+            // ✅ ESC（无修饰键）：双击直接退出，单击弹出退出弹窗
+            if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                // 检查是否有弹窗或特殊状态需要处理（不干预这些情况）
+                // 如快捷键列表窗口已打开，则关闭它
+                if (_shortcutsWindow != null)
+                {
+                    _shortcutsWindow.Close();
+                    _shortcutsWindow = null;
+                    e.Handled = true;
+                    return;
+                }
+                
+                var now = DateTime.Now;
+                var timeSinceLastEsc = (now - _lastEscPressTime).TotalMilliseconds;
+                _lastEscPressTime = now;
+                
+                // 如果定时器正在运行，说明这是第二次按 ESC（双击）
+                if (_escTimer != null && _escTimer.IsEnabled)
+                {
+                    // 停止定时器
+                    _escTimer.Stop();
+                    _escTimer = null;
+                    
+                    // 双击 ESC：直接退出程序
+                    System.Diagnostics.Debug.WriteLine("✓ 双击 ESC 检测到，直接退出程序");
+                    _isReallyClosing = true;
+                    
+                    _imageServer?.Stop();
+                    _imageServer?.Dispose();
+                    SaveUiLayout();
+                    
+                    try
+                    {
+                        _viewModel?.SaveData();
+                        System.Diagnostics.Debug.WriteLine("✓ 双击ESC退出，配置已保存");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✗ 保存配置失败：{ex.Message}");
+                    }
+                    
+                    Application.Current.Shutdown();
+                }
+                else
+                {
+                    // 第一次按 ESC：启动定时器，等待可能的第二次按键
+                    _escTimer = new System.Windows.Threading.DispatcherTimer
+                    {
+                        Interval = TimeSpan.FromMilliseconds(400) // 400ms 等待双击
+                    };
+                    
+                    _escTimer.Tick += (s, args) =>
+                    {
+                        // 定时器触发：说明没有双击，弹出退出确认窗口
+                        _escTimer.Stop();
+                        _escTimer = null;
+                        
+                        System.Diagnostics.Debug.WriteLine("✓ 单击 ESC，弹出退出确认窗口");
+                        
+                        var result = ShowCloseConfirmDialog();
+                        
+                        switch (result)
+                        {
+                            case CloseAction.MinimizeToTray:
+                                _isFromCloseDialog = true;
+                                if (_notifyIcon != null && _notifyIcon.Visible)
+                                {
+                                    HideWindow();
+                                }
+                                else
+                                {
+                                    WindowState = WindowState.Minimized;
+                                }
+                                Task.Run(async () =>
+                                {
+                                    await Task.Delay(200);
+                                    _isFromCloseDialog = false;
+                                });
+                                break;
+                                
+                            case CloseAction.MinimizeToTaskbar:
+                                _isFromCloseDialog = true;
+                                WindowState = WindowState.Minimized;
+                                Task.Run(async () =>
+                                {
+                                    await Task.Delay(200);
+                                    _isFromCloseDialog = false;
+                                });
+                                break;
+                                
+                            case CloseAction.Exit:
+                                _isReallyClosing = true;
+                                _imageServer?.Stop();
+                                _imageServer?.Dispose();
+                                SaveUiLayout();
+                                try
+                                {
+                                    _viewModel?.SaveData();
+                                }
+                                catch { }
+                                Application.Current.Shutdown();
+                                break;
+                        }
+                    };
+                    
+                    _escTimer.Start();
+                }
+                
                 e.Handled = true;
                 return;
             }
@@ -4009,25 +4124,47 @@ namespace OMNINET
         }
         
         /// <summary>
-        /// 显示关闭确认对话框
+        /// 显示关闭确认对话框（现代无边框设计，适应暗夜/明亮模式）
         /// </summary>
         private CloseAction ShowCloseConfirmDialog()
         {
             CloseAction selectedAction = CloseAction.Cancel;
             
+            // ⭐ 判断当前主题模式
+            var windowBgBrush = this.TryFindResource("WindowBackgroundBrush");
+            bool isDarkMode = false;
+            if (windowBgBrush is SolidColorBrush solidBrush)
+            {
+                isDarkMode = solidBrush.Color.R < 128;
+            }
+            else
+            {
+                var textBrush = this.TryFindResource("TextBrush") as SolidColorBrush;
+                isDarkMode = textBrush != null && textBrush.Color.R > 180;
+            }
+            
+            // 主题颜色定义
+            var bgColor = isDarkMode ? Color.FromRgb(32, 32, 36) : Color.FromRgb(255, 255, 255);
+            var cardBgColor = isDarkMode ? Color.FromRgb(44, 44, 50) : Color.FromRgb(248, 250, 252);
+            var borderColor = isDarkMode ? Color.FromRgb(60, 60, 68) : Color.FromRgb(226, 232, 240);
+            var textColor = isDarkMode ? Color.FromRgb(240, 240, 245) : Color.FromRgb(30, 41, 59);
+            var textSecondaryColor = isDarkMode ? Color.FromRgb(160, 160, 175) : Color.FromRgb(100, 116, 139);
+            var hoverBgColor = isDarkMode ? Color.FromRgb(55, 55, 62) : Color.FromRgb(241, 245, 249);
+            
             var dialog = new Window
             {
                 Title = "关闭确认",
-                Width = 420,
-                Height = 320,  // 增加高度，确保所有按钮都能显示
+                Width = 380,
+                Height = 390,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
-                WindowStyle = WindowStyle.ToolWindow,
-                Background = new SolidColorBrush(Color.FromRgb(250, 250, 250))
+                WindowStyle = WindowStyle.None,
+                AllowsTransparency = true,
+                Background = Brushes.Transparent
             };
             
-            // ✅ 添加 ESC 键支持
+            // ✅ 键盘事件
             dialog.KeyDown += (s, args) =>
             {
                 if (args.Key == Key.Escape)
@@ -4037,132 +4174,312 @@ namespace OMNINET
                 }
             };
             
-            var stackPanel = new StackPanel { Margin = new Thickness(25) };
-            
-            // 标题
-            stackPanel.Children.Add(new TextBlock
+            // 主容器（带阴影效果）
+            var mainBorder = new Border
             {
-                Text = "您想如何处理窗口？",
-                FontSize = 16,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(51, 51, 51)),
-                Margin = new Thickness(0, 0, 0, 15)
-            });
+                Background = new SolidColorBrush(bgColor),
+                BorderBrush = new SolidColorBrush(borderColor),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(16),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    BlurRadius = 20,
+                    ShadowDepth = 4,
+                    Opacity = isDarkMode ? 0.5 : 0.15,
+                    Color = Colors.Black
+                }
+            };
             
-            // 说明文字
-            stackPanel.Children.Add(new TextBlock
+            var rootGrid = new Grid();
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(52) }); // 标题栏
+            rootGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 内容
+            
+            // ═══════════════════════════════════════════════════════════
+            // 自定义标题栏
+            // ═══════════════════════════════════════════════════════════
+            var titleBar = new Border
             {
-                Text = "点击关闭按钮后，您可以选择：",
-                FontSize = 13,
-                Foreground = new SolidColorBrush(Color.FromRgb(102, 102, 102)),
-                Margin = new Thickness(0, 0, 0, 15)
-            });
+                Background = Brushes.Transparent,
+                CornerRadius = new CornerRadius(16, 16, 0, 0)
+            };
+            titleBar.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 1) dialog.DragMove(); };
             
-            // 按钮容器
-            var buttonPanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var titleGrid = new Grid();
             
-            // 创建按钮样式模板（带圆角）
-            var buttonTemplate = new ControlTemplate(typeof(Button));
-            var border = new System.Windows.FrameworkElementFactory(typeof(Border));
-            border.SetValue(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-            border.SetValue(Border.PaddingProperty, new Thickness(15, 8, 15, 8)); // 修复：提供完整的4个参数
-            var contentPresenter = new System.Windows.FrameworkElementFactory(typeof(ContentPresenter));
-            contentPresenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            contentPresenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            border.AppendChild(contentPresenter);
-            buttonTemplate.VisualTree = border;
-            
-            // 最小化到托盘按钮
-            var trayButton = new Button
+            // 标题图标和文字
+            var titlePanel = new StackPanel
             {
-                Content = "📥 最小化到托盘（后台运行）",
-                Height = 36,
-                Margin = new Thickness(0, 0, 0, 8),
-                Background = new SolidColorBrush(Color.FromRgb(76, 175, 80)),
-                Foreground = new SolidColorBrush(Colors.White),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                FontSize = 13,
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(20, 0, 0, 0)
+            };
+            
+            var iconText = new TextBlock
+            {
+                Text = "💭",
+                FontSize = 18,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+            titlePanel.Children.Add(iconText);
+            
+            var titleText = new TextBlock
+            {
+                Text = "确认操作",
+                FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
-                Template = buttonTemplate
+                Foreground = new SolidColorBrush(textColor),
+                VerticalAlignment = VerticalAlignment.Center
             };
-            trayButton.Click += (s, args) =>
-            {
-                selectedAction = CloseAction.MinimizeToTray;
-                dialog.Close();
-            };
-            buttonPanel.Children.Add(trayButton);
+            titlePanel.Children.Add(titleText);
+            titleGrid.Children.Add(titlePanel);
             
-            // 最小化到任务栏按钮
-            var taskbarButton = new Button
+            // 关闭按钮
+            var closeBtn = new Button
             {
-                Content = "📋 最小化到任务栏",
+                Content = "✕",
+                Width = 36,
                 Height = 36,
-                Margin = new Thickness(0, 0, 0, 8),
-                Background = new SolidColorBrush(Color.FromRgb(33, 150, 243)),
-                Foreground = new SolidColorBrush(Colors.White),
+                FontSize = 14,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 10, 0),
+                Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Template = buttonTemplate
+                Foreground = new SolidColorBrush(textSecondaryColor),
+                Cursor = Cursors.Hand
             };
-            taskbarButton.Click += (s, args) =>
-            {
-                selectedAction = CloseAction.MinimizeToTaskbar;
-                dialog.Close();
-            };
-            buttonPanel.Children.Add(taskbarButton);
             
-            // 彻底退出按钮
-            var exitButton = new Button
-            {
-                Content = "❌ 彻底退出程序",
-                Height = 36,
-                Margin = new Thickness(0, 0, 0, 10),
-                Background = new SolidColorBrush(Color.FromRgb(244, 67, 54)),
-                Foreground = new SolidColorBrush(Colors.White),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Template = buttonTemplate
-            };
-            exitButton.Click += (s, args) =>
-            {
-                selectedAction = CloseAction.Exit;
-                dialog.Close();
-            };
-            buttonPanel.Children.Add(exitButton);
+            // 关闭按钮模板
+            var closeBtnTemplate = new ControlTemplate(typeof(Button));
+            var closeBtnBorder = new System.Windows.FrameworkElementFactory(typeof(Border));
+            closeBtnBorder.SetValue(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+            closeBtnBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            var closeBtnContent = new System.Windows.FrameworkElementFactory(typeof(ContentPresenter));
+            closeBtnContent.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            closeBtnContent.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            closeBtnBorder.AppendChild(closeBtnContent);
+            closeBtnTemplate.VisualTree = closeBtnBorder;
+            closeBtn.Template = closeBtnTemplate;
             
-            // 取消按钮
-            var cancelButton = new Button
+            closeBtn.MouseEnter += (s, e) =>
             {
-                Content = "取消",
-                Height = 32,
-                Margin = new Thickness(0, 0, 0, 5),
-                Background = new SolidColorBrush(Color.FromRgb(158, 158, 158)),
-                Foreground = new SolidColorBrush(Colors.White),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                FontSize = 12,
-                Template = buttonTemplate
+                ((Button)s).Background = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                ((Button)s).Foreground = Brushes.White;
             };
-            cancelButton.Click += (s, args) =>
+            closeBtn.MouseLeave += (s, e) =>
+            {
+                ((Button)s).Background = Brushes.Transparent;
+                ((Button)s).Foreground = new SolidColorBrush(textSecondaryColor);
+            };
+            closeBtn.Click += (s, e) =>
             {
                 selectedAction = CloseAction.Cancel;
                 dialog.Close();
             };
-            buttonPanel.Children.Add(cancelButton);
+            titleGrid.Children.Add(closeBtn);
             
-            stackPanel.Children.Add(buttonPanel);
-            dialog.Content = stackPanel;
+            titleBar.Child = titleGrid;
+            Grid.SetRow(titleBar, 0);
+            rootGrid.Children.Add(titleBar);
             
-            // 设置默认焦点到最小化到托盘按钮
-            trayButton.Focus();
+            // ═══════════════════════════════════════════════════════════
+            // 内容区域
+            // ═══════════════════════════════════════════════════════════
+            var contentPanel = new StackPanel
+            {
+                Margin = new Thickness(24, 0, 24, 24)
+            };
             
-            // 显示对话框
+            // 提示文字
+            var hintText = new TextBlock
+            {
+                Text = "请选择关闭窗口后的操作方式：",
+                FontSize = 13,
+                Foreground = new SolidColorBrush(textSecondaryColor),
+                Margin = new Thickness(0, 0, 0, 16)
+            };
+            contentPanel.Children.Add(hintText);
+            
+            // ═══════════════════════════════════════════════════════════
+            // 选项按钮区域
+            // ═══════════════════════════════════════════════════════════
+            var optionsPanel = new StackPanel();
+            
+            // 按钮模板（圆角卡片风格）
+            Func<string, string, string, Color, Action, Border> createOptionCard = (icon, title, desc, accentColor, onClick) =>
+            {
+                var card = new Border
+                {
+                    Background = new SolidColorBrush(cardBgColor),
+                    BorderBrush = new SolidColorBrush(borderColor),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    Margin = new Thickness(0, 0, 0, 10),
+                    Padding = new Thickness(14, 12, 14, 12),
+                    Cursor = Cursors.Hand
+                };
+                
+                var cardGrid = new Grid();
+                cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+                cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+                
+                // 图标圆圈
+                var iconBorder = new Border
+                {
+                    Width = 32,
+                    Height = 32,
+                    CornerRadius = new CornerRadius(16),
+                    Background = new SolidColorBrush(Color.FromArgb(30, accentColor.R, accentColor.G, accentColor.B)),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var iconTb = new TextBlock
+                {
+                    Text = icon,
+                    FontSize = 14,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                iconBorder.Child = iconTb;
+                Grid.SetColumn(iconBorder, 0);
+                cardGrid.Children.Add(iconBorder);
+                
+                // 文字区域
+                var textPanel = new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(6, 0, 0, 0)
+                };
+                var titleTb = new TextBlock
+                {
+                    Text = title,
+                    FontSize = 14,
+                    FontWeight = FontWeights.Medium,
+                    Foreground = new SolidColorBrush(textColor)
+                };
+                textPanel.Children.Add(titleTb);
+                
+                if (!string.IsNullOrEmpty(desc))
+                {
+                    var descTb = new TextBlock
+                    {
+                        Text = desc,
+                        FontSize = 11,
+                        Foreground = new SolidColorBrush(textSecondaryColor),
+                        Margin = new Thickness(0, 2, 0, 0)
+                    };
+                    textPanel.Children.Add(descTb);
+                }
+                Grid.SetColumn(textPanel, 1);
+                cardGrid.Children.Add(textPanel);
+                
+                // 箭头
+                var arrowTb = new TextBlock
+                {
+                    Text = "›",
+                    FontSize = 18,
+                    Foreground = new SolidColorBrush(textSecondaryColor),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(arrowTb, 2);
+                cardGrid.Children.Add(arrowTb);
+                
+                card.Child = cardGrid;
+                
+                // 悬停效果
+                card.MouseEnter += (s, e) =>
+                {
+                    card.Background = new SolidColorBrush(hoverBgColor);
+                    card.BorderBrush = new SolidColorBrush(accentColor);
+                };
+                card.MouseLeave += (s, e) =>
+                {
+                    card.Background = new SolidColorBrush(cardBgColor);
+                    card.BorderBrush = new SolidColorBrush(borderColor);
+                };
+                card.MouseLeftButtonUp += (s, e) => onClick();
+                
+                return card;
+            };
+            
+            // 最小化到托盘
+            var trayCard = createOptionCard("🔽", "最小化到托盘", "程序在后台运行，可通过托盘图标恢复",
+                Color.FromRgb(34, 197, 94), () =>
+                {
+                    selectedAction = CloseAction.MinimizeToTray;
+                    dialog.Close();
+                });
+            optionsPanel.Children.Add(trayCard);
+            
+            // 最小化到任务栏
+            var taskbarCard = createOptionCard("📥", "最小化到任务栏", "窗口保留在任务栏中",
+                Color.FromRgb(59, 130, 246), () =>
+                {
+                    selectedAction = CloseAction.MinimizeToTaskbar;
+                    dialog.Close();
+                });
+            optionsPanel.Children.Add(taskbarCard);
+            
+            // 彻底退出
+            var exitCard = createOptionCard("⏻", "彻底退出程序", "关闭程序并释放所有资源",
+                Color.FromRgb(239, 68, 68), () =>
+                {
+                    selectedAction = CloseAction.Exit;
+                    dialog.Close();
+                });
+            optionsPanel.Children.Add(exitCard);
+            
+            contentPanel.Children.Add(optionsPanel);
+            
+            // ═══════════════════════════════════════════════════════════
+            // 取消按钮
+            // ═══════════════════════════════════════════════════════════
+            var cancelBtn = new Button
+            {
+                Content = "取消",
+                Height = 36,
+                FontSize = 13,
+                Margin = new Thickness(0, 6, 0, 0),
+                Background = new SolidColorBrush(isDarkMode ? Color.FromRgb(55, 55, 62) : Color.FromRgb(241, 245, 249)),
+                Foreground = new SolidColorBrush(textSecondaryColor),
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand
+            };
+            
+            var cancelBtnTemplate = new ControlTemplate(typeof(Button));
+            var cancelBtnBorder = new System.Windows.FrameworkElementFactory(typeof(Border));
+            cancelBtnBorder.SetValue(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+            cancelBtnBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            var cancelBtnContent = new System.Windows.FrameworkElementFactory(typeof(ContentPresenter));
+            cancelBtnContent.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cancelBtnContent.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            cancelBtnBorder.AppendChild(cancelBtnContent);
+            cancelBtnTemplate.VisualTree = cancelBtnBorder;
+            cancelBtn.Template = cancelBtnTemplate;
+            
+            cancelBtn.MouseEnter += (s, e) =>
+            {
+                ((Button)s).Background = new SolidColorBrush(isDarkMode ? Color.FromRgb(70, 70, 78) : Color.FromRgb(226, 232, 240));
+            };
+            cancelBtn.MouseLeave += (s, e) =>
+            {
+                ((Button)s).Background = new SolidColorBrush(isDarkMode ? Color.FromRgb(55, 55, 62) : Color.FromRgb(241, 245, 249));
+            };
+            cancelBtn.Click += (s, e) =>
+            {
+                selectedAction = CloseAction.Cancel;
+                dialog.Close();
+            };
+            contentPanel.Children.Add(cancelBtn);
+            
+            Grid.SetRow(contentPanel, 1);
+            rootGrid.Children.Add(contentPanel);
+            
+            mainBorder.Child = rootGrid;
+            dialog.Content = mainBorder;
+            
             dialog.ShowDialog();
             
             return selectedAction;
@@ -4347,7 +4664,8 @@ namespace OMNINET
                     {
                         new { Keys = "Ctrl + Shift + S", Description = "切换边栏显示/隐藏" },
                         new { Keys = "Shift + Esc", Description = "聚焦到输入框" },
-                        new { Keys = "ESC", Description = "万能退出（关闭弹窗/取消操作）" }
+                        new { Keys = "ESC", Description = "弹出退出确认窗口" },
+                        new { Keys = "ESC + ESC", Description = "快速双击直接退出程序" }
                     }
                 },
                 new { Category = "设置与帮助", Items = new[]
