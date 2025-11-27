@@ -63,11 +63,11 @@
             --text-tertiary: #999;
             --border-color: #e0e0e0;
             --border-hover: #667eea;
-            /* ⭐ 用户消息气泡 - 半透明毛玻璃（明亮模式） */
-            --user-msg-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.85) 0%, rgba(139, 92, 246, 0.85) 50%, rgba(168, 85, 247, 0.85) 100%);
-            --user-msg-text: #ffffff;
-            --user-msg-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
-            --user-msg-border: rgba(255, 255, 255, 0.3);
+            /* ⭐ 用户消息气泡 - 半透明（明亮模式）- 淡紫色调 */
+            --user-msg-bg: rgba(240, 235, 255, 0.75);
+            --user-msg-text: #1f2937;
+            --user-msg-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            --user-msg-border: rgba(255, 255, 255, 0.5);
             /* ⭐ AI消息气泡 - 毛玻璃效果 */
             --assistant-msg-bg: rgba(255, 255, 255, 0.75);
             --assistant-msg-text: #1f2937;
@@ -120,11 +120,11 @@
             --text-tertiary: #888;
             --border-color: #464646;
             --border-hover: #667eea;
-            /* ⭐ 用户消息气泡 - 半透明毛玻璃（暗色模式） */
-            --user-msg-bg: linear-gradient(135deg, rgba(79, 70, 229, 0.75) 0%, rgba(124, 58, 237, 0.75) 50%, rgba(147, 51, 234, 0.75) 100%);
-            --user-msg-text: #ffffff;
-            --user-msg-shadow: 0 4px 25px rgba(79, 70, 229, 0.35);
-            --user-msg-border: rgba(255, 255, 255, 0.12);
+            /* ⭐ 用户消息气泡 - 半透明（暗色模式）- 淡紫色调 */
+            --user-msg-bg: rgba(55, 45, 75, 0.7);
+            --user-msg-text: #f3f4f6;
+            --user-msg-shadow: 0 4px 25px rgba(0, 0, 0, 0.25);
+            --user-msg-border: rgba(255, 255, 255, 0.06);
             /* ⭐ AI消息气泡 - 暗色毛玻璃 */
             --assistant-msg-bg: rgba(40, 40, 50, 0.7);
             --assistant-msg-text: #f3f4f6;
@@ -1118,14 +1118,13 @@
             background: var(--user-msg-bg);
             color: var(--user-msg-text);
             border-bottom-right-radius: 4px;
-            /* ⭐ 优化: 渐变边框 + 柔和阴影 */
             border: 1px solid var(--user-msg-border);
             box-shadow: var(--user-msg-shadow);
-            /* 微妙的内发光效果 */
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
-            /* ⭐ 毛玻璃效果 */
-            backdrop-filter: blur(20px) saturate(150%);
-            -webkit-backdrop-filter: blur(20px) saturate(150%);
+            /* ⭐ 毛玻璃效果 - 与AI消息保持一致 */
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            /* ⭐ 更紧凑的内边距 */
+            padding: 10px 14px;
         }
         
         .msg.assistant .msg-content {
@@ -1142,7 +1141,6 @@
         /* ⭐ 气泡悬停效果 - 微妙的浮起感 */
         .msg.user .msg-content:hover {
             transform: translateY(-1px) translateZ(0);
-            box-shadow: 0 6px 25px rgba(99, 102, 241, 0.45);
         }
         
         .msg.assistant .msg-content:hover {
