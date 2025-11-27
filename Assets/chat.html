@@ -63,10 +63,16 @@
             --text-tertiary: #999;
             --border-color: #e0e0e0;
             --border-hover: #667eea;
-            --user-msg-bg: #667eea;
+            /* ⭐ 用户消息气泡 - 半透明毛玻璃（明亮模式） */
+            --user-msg-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.85) 0%, rgba(139, 92, 246, 0.85) 50%, rgba(168, 85, 247, 0.85) 100%);
             --user-msg-text: #ffffff;
-            --assistant-msg-bg: #ffffff;
-            --assistant-msg-text: #333;
+            --user-msg-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
+            --user-msg-border: rgba(255, 255, 255, 0.3);
+            /* ⭐ AI消息气泡 - 毛玻璃效果 */
+            --assistant-msg-bg: rgba(255, 255, 255, 0.75);
+            --assistant-msg-text: #1f2937;
+            --assistant-msg-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            --assistant-msg-border: rgba(255, 255, 255, 0.5);
             --input-bg: rgba(249, 249, 249, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --input-border: #ddd;
             --input-text: #333;
@@ -114,10 +120,16 @@
             --text-tertiary: #888;
             --border-color: #464646;
             --border-hover: #667eea;
-            --user-msg-bg: #1976d2;
+            /* ⭐ 用户消息气泡 - 半透明毛玻璃（暗色模式） */
+            --user-msg-bg: linear-gradient(135deg, rgba(79, 70, 229, 0.75) 0%, rgba(124, 58, 237, 0.75) 50%, rgba(147, 51, 234, 0.75) 100%);
             --user-msg-text: #ffffff;
-            --assistant-msg-bg: #323232;
-            --assistant-msg-text: #ffffff;
+            --user-msg-shadow: 0 4px 25px rgba(79, 70, 229, 0.35);
+            --user-msg-border: rgba(255, 255, 255, 0.12);
+            /* ⭐ AI消息气泡 - 暗色毛玻璃 */
+            --assistant-msg-bg: rgba(40, 40, 50, 0.7);
+            --assistant-msg-text: #f3f4f6;
+            --assistant-msg-shadow: 0 4px 25px rgba(0, 0, 0, 0.25);
+            --assistant-msg-border: rgba(255, 255, 255, 0.06);
             --input-bg: rgba(40, 40, 40, 0.7); /* ⭐⭐ 半透明，支持窗口透明度 */
             --input-border: #464646;
             --input-text: #ffffff;
@@ -1047,15 +1059,17 @@
         }
         
         .msg-content {
-            max-width: 70%;
+            max-width: 100%;  /* ⭐ 在 msg-wrapper 内不需要限制宽度 */
             padding: 14px 18px;
-            border-radius: 12px;
+            border-radius: 16px;
             word-wrap: break-word;
             position: relative;
             overflow: visible;
             /* 🚀 GPU 加速 - 文字更新更丝滑 */
             transform: translateZ(0);
             backface-visibility: hidden;
+            /* ⭐ 平滑过渡动画 */
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
         
         /* ⭐ 引用标注样式 */
@@ -1104,26 +1118,151 @@
             background: var(--user-msg-bg);
             color: var(--user-msg-text);
             border-bottom-right-radius: 4px;
+            /* ⭐ 优化: 渐变边框 + 柔和阴影 */
+            border: 1px solid var(--user-msg-border);
+            box-shadow: var(--user-msg-shadow);
+            /* 微妙的内发光效果 */
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+            /* ⭐ 毛玻璃效果 */
+            backdrop-filter: blur(20px) saturate(150%);
+            -webkit-backdrop-filter: blur(20px) saturate(150%);
         }
         
         .msg.assistant .msg-content {
             background: var(--assistant-msg-bg);
             color: var(--assistant-msg-text);
-            border: 1px solid var(--border-color);
+            border: 1px solid var(--assistant-msg-border);
             border-bottom-left-radius: 4px;
-            box-shadow: var(--shadow-sm);
+            box-shadow: var(--assistant-msg-shadow);
+            /* ⭐ 毛玻璃效果 */
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+        }
+        
+        /* ⭐ 气泡悬停效果 - 微妙的浮起感 */
+        .msg.user .msg-content:hover {
+            transform: translateY(-1px) translateZ(0);
+            box-shadow: 0 6px 25px rgba(99, 102, 241, 0.45);
+        }
+        
+        .msg.assistant .msg-content:hover {
+            transform: translateY(-1px) translateZ(0);
+        }
+        
+        body.dark .msg.user .msg-content:hover {
+            box-shadow: 0 6px 30px rgba(79, 70, 229, 0.5);
         }
         
         .msg.system .msg-content {
-            background: #fff3cd;
+            background: rgba(255, 243, 205, 0.9);
             color: #856404;
-            border: 1px solid #ffeeba;
+            border: 1px solid rgba(255, 238, 186, 0.8);
             font-size: 13px;
             max-width: 90%;
             text-align: center;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
         
-        /* 消息头部（角色 + 时间） */
+        /* ⭐ 暗色主题系统消息 */
+        body.dark .msg.system .msg-content {
+            background: rgba(45, 42, 30, 0.85);
+            color: #fcd34d;
+            border: 1px solid rgba(253, 224, 71, 0.2);
+        }
+        
+        /* ⭐⭐ 消息容器 - 包含头像和内容 */
+        .msg-wrapper {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: 75%;
+        }
+        
+        .msg.user .msg-wrapper {
+            flex-direction: row-reverse;
+        }
+        
+        /* ⭐ 头像样式 */
+        .msg-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            overflow: hidden;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border-color);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .msg-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        /* 默认头像图标 */
+        .msg-avatar-icon {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            background: linear-gradient(135deg, var(--border-hover) 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .msg.user .msg-avatar {
+            border-color: rgba(139, 92, 246, 0.5);
+        }
+        
+        .msg.assistant .msg-avatar {
+            border-color: var(--border-color);
+        }
+        
+        /* ⭐ 消息主体（名称+内容） */
+        .msg-body {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        /* ⭐ 名称显示 */
+        .msg-name {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--text-secondary);
+        }
+        
+        .msg.user .msg-name {
+            text-align: right;
+            color: var(--text-secondary);
+        }
+        
+        .msg.assistant .msg-name {
+            color: var(--border-hover);
+        }
+        
+        /* 暗色主题适配 */
+        body.dark .msg-avatar {
+            border-color: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        body.dark .msg.user .msg-avatar {
+            border-color: rgba(124, 58, 237, 0.5);
+        }
+        
+        body.dark .msg-name {
+            color: var(--text-secondary);
+        }
+        
+        body.dark .msg.assistant .msg-name {
+            color: #a5b4fc;
+        }
+        
+        /* 消息头部（角色 + 时间） - 保留兼容 */
         .msg-header {
             font-size: 11px;
             opacity: 0.7;
@@ -1775,14 +1914,26 @@
         // 当前流式输出的消息元素
         let currentStreamingMsg = null;
         
-        // 🚀 流式输出节流控制 - 使用 requestAnimationFrame 自适应屏幕刷新率
+        // 🚀🚀 流式输出节流控制 - 极速模式，最大化响应速度
         let streamAnimationFrame = null;  // RAF ID
         let pendingStreamUpdate = false;
         let lastStreamUpdateTime = 0;
-        const MIN_STREAM_INTERVAL = 16;   // 最小间隔16ms（约60fps），高刷屏会自动更快
+        const MIN_STREAM_INTERVAL = 8;    // ⚡ 极速模式：最小间隔8ms（约120fps），最大化输出速度
         
         // 发送按钮状态管理
         let isAIResponding = false;
+        
+        // ⭐⭐ 用户和AI配置（由 C# 端设置）
+        let userConfig = {
+            name: '我',           // 用户名称（从全局配置读取）
+            avatar: '',           // 用户头像路径（空则显示默认图标）
+            avatarBase64: ''      // 用户头像Base64数据
+        };
+        
+        let aiConfig = {
+            name: 'AI助手',       // AI名称（当前选择的模型名）
+            avatar: ''            // AI头像（默认使用logo）
+        };
         
         // 重置发送按钮状态（内部函数）
         function _resetSendButton() {
@@ -1911,14 +2062,40 @@
         },
         
         /**
+         * ⭐ 设置用户配置（头像和名称）
+         * @param {Object} config - { name: string, avatar: string, avatarBase64: string }
+         */
+        setUserConfig(config) {
+            if (config) {
+                userConfig.name = config.name || '我';
+                userConfig.avatar = config.avatar || '';
+                userConfig.avatarBase64 = config.avatarBase64 || '';
+                console.log('✅ 用户配置已更新:', userConfig.name);
+            }
+        },
+        
+        /**
+         * ⭐ 设置AI配置（头像和名称）
+         * @param {Object} config - { name: string, avatar: string }
+         */
+        setAiConfig(config) {
+            if (config) {
+                aiConfig.name = config.name || 'AI助手';
+                aiConfig.avatar = config.avatar || '';
+                console.log('✅ AI配置已更新:', aiConfig.name);
+            }
+        },
+        
+        /**
          * 添加消息到聊天区
          * @param {string} role - 'user' | 'assistant' | 'system'
          * @param {string} markdownText - Markdown 格式的消息内容
          * @param {Array} attachments - 附件数组（可选）
          * @param {Object} quote - 引用信息（可选）
          * @param {string} messageId - 消息ID（可选，用于目录定位）
+         * @param {string} modelName - 模型名称（可选，用于显示AI名称）
          */
-        appendMessage(role, markdownText, attachments = null, quote = null, messageId = null) {
+        appendMessage(role, markdownText, attachments = null, quote = null, messageId = null, modelName = null) {
             const msgDiv = document.createElement('div');
             msgDiv.className = `msg ${role}`;
             
@@ -1927,6 +2104,47 @@
                 msgDiv.id = `msg-${messageId}`;
                 msgDiv.setAttribute('data-message-id', messageId);
             }
+            
+            // ⭐⭐ 创建消息容器（头像 + 内容）
+            const wrapperDiv = document.createElement('div');
+            wrapperDiv.className = 'msg-wrapper';
+            
+            // ⭐ 创建头像
+            const avatarDiv = document.createElement('div');
+            avatarDiv.className = 'msg-avatar';
+            
+            if (role === 'user') {
+                // 用户头像
+                if (userConfig.avatarBase64) {
+                    avatarDiv.innerHTML = `<img src="${userConfig.avatarBase64}" alt="用户头像">`;
+                } else if (userConfig.avatar) {
+                    avatarDiv.innerHTML = `<img src="${userConfig.avatar}" alt="用户头像">`;
+                } else {
+                    avatarDiv.innerHTML = `<div class="msg-avatar-icon">👤</div>`;
+                }
+            } else if (role === 'assistant') {
+                // AI头像（使用logo）
+                if (aiConfig.avatar) {
+                    avatarDiv.innerHTML = `<img src="${aiConfig.avatar}" alt="AI">`;
+                } else {
+                    avatarDiv.innerHTML = `<div class="msg-avatar-icon">🤖</div>`;
+                }
+            }
+            
+            // ⭐ 创建消息主体（名称 + 内容）
+            const bodyDiv = document.createElement('div');
+            bodyDiv.className = 'msg-body';
+            
+            // 添加名称
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'msg-name';
+            if (role === 'user') {
+                nameDiv.textContent = userConfig.name || '我';
+            } else if (role === 'assistant') {
+                // 使用传入的模型名称，或默认AI配置名称
+                nameDiv.textContent = modelName || aiConfig.name || 'AI助手';
+            }
+            bodyDiv.appendChild(nameDiv);
             
             // 创建消息内容容器
             const contentDiv = document.createElement('div');
@@ -2188,6 +2406,16 @@
             
             // 只有当有内容时才添加容器
             if (contentDiv.children.length > 0) {
+                bodyDiv.appendChild(contentDiv);
+            }
+            
+            // ⭐⭐ 组装消息结构：wrapper > [avatar, body]
+            if (role !== 'system') {
+                wrapperDiv.appendChild(avatarDiv);
+                wrapperDiv.appendChild(bodyDiv);
+                msgDiv.appendChild(wrapperDiv);
+            } else {
+                // 系统消息不显示头像
                 msgDiv.appendChild(contentDiv);
             }
             
@@ -2210,8 +2438,9 @@
              * 开始流式输出（创建一个新消息容器）
              * @param {string} role - 'user' | 'assistant' | 'system'
              * @param {string} messageId - 消息ID（用于目录定位）
+             * @param {string} modelName - 模型名称（用于显示）
              */
-            startStreaming(role, messageId = null) {
+            startStreaming(role, messageId = null, modelName = null) {
                 const msgDiv = document.createElement('div');
                 msgDiv.className = `msg ${role}`;
                 
@@ -2221,24 +2450,55 @@
                     msgDiv.setAttribute('data-message-id', messageId);
                 }
                 
+                // ⭐⭐ 创建消息容器（头像 + 内容）
+                const wrapperDiv = document.createElement('div');
+                wrapperDiv.className = 'msg-wrapper';
+                
+                // ⭐ 创建头像
+                const avatarDiv = document.createElement('div');
+                avatarDiv.className = 'msg-avatar';
+                
+                if (role === 'assistant') {
+                    // AI头像
+                    if (aiConfig.avatar) {
+                        avatarDiv.innerHTML = `<img src="${aiConfig.avatar}" alt="AI">`;
+                    } else {
+                        avatarDiv.innerHTML = `<div class="msg-avatar-icon">🤖</div>`;
+                    }
+                }
+                
+                // ⭐ 创建消息主体（名称 + 内容）
+                const bodyDiv = document.createElement('div');
+                bodyDiv.className = 'msg-body';
+                
+                // 添加名称
+                const nameDiv = document.createElement('div');
+                nameDiv.className = 'msg-name';
+                nameDiv.textContent = modelName || aiConfig.name || 'AI助手';
+                bodyDiv.appendChild(nameDiv);
+                
                 const contentDiv = document.createElement('div');
                 contentDiv.className = 'msg-content streaming';
                 contentDiv.innerHTML = '';
                 
-                msgDiv.appendChild(contentDiv);
+                bodyDiv.appendChild(contentDiv);
+                wrapperDiv.appendChild(avatarDiv);
+                wrapperDiv.appendChild(bodyDiv);
+                msgDiv.appendChild(wrapperDiv);
                 chatEl.appendChild(msgDiv);
                 
                 currentStreamingMsg = {
                     element: contentDiv,
                     rawText: '',
-                    messageId: messageId  // ⭐ 保存消息ID
+                    messageId: messageId,  // ⭐ 保存消息ID
+                    modelName: modelName   // ⭐ 保存模型名称
                 };
                 
                 this.scrollToBottom();
             },
             
             /**
-             * 追加流式内容块（使用 requestAnimationFrame 自适应帧率）
+             * ⚡⚡ 追加流式内容块（极速模式 - 最大化响应速度）
              * @param {string} chunk - 文本块
              */
             appendStreamChunk(chunk) {
@@ -2248,35 +2508,36 @@
                     // 累积文本
                     currentStreamingMsg.rawText += chunk;
                     
-                    // 🚀 使用 requestAnimationFrame 实现自适应帧率更新
-                    // 这样在 60Hz 屏幕上是 60fps，在 144Hz 屏幕上是 144fps
-                    if (!streamAnimationFrame) {
-                        streamAnimationFrame = requestAnimationFrame(() => {
-                            streamAnimationFrame = null;
-                            
-                            // 检查时间间隔，确保不会过于频繁
-                            const now = performance.now();
-                            const elapsed = now - lastStreamUpdateTime;
-                            
-                            if (elapsed >= MIN_STREAM_INTERVAL) {
-                                lastStreamUpdateTime = now;
+                    // ⚡ 极速模式：直接检查时间间隔，减少 RAF 嵌套
+                    const now = performance.now();
+                    const elapsed = now - lastStreamUpdateTime;
+                    
+                    // 如果距离上次更新已经超过最小间隔，立即更新
+                    if (elapsed >= MIN_STREAM_INTERVAL) {
+                        lastStreamUpdateTime = now;
+                        // 🚀 使用单次 RAF 确保与渲染同步，但不再嵌套
+                        if (!streamAnimationFrame) {
+                            streamAnimationFrame = requestAnimationFrame(() => {
+                                streamAnimationFrame = null;
                                 this._performStreamUpdate();
-                            } else {
-                                // 如果间隔太短，延迟到下一帧
-                                pendingStreamUpdate = true;
-                                streamAnimationFrame = requestAnimationFrame(() => {
-                                    streamAnimationFrame = null;
-                                    if (pendingStreamUpdate) {
-                                        pendingStreamUpdate = false;
-                                        lastStreamUpdateTime = performance.now();
-                                        this._performStreamUpdate();
-                                    }
-                                });
-                            }
-                        });
+                            });
+                        } else {
+                            // 已有等待中的更新，标记需要更新
+                            pendingStreamUpdate = true;
+                        }
                     } else {
-                        // 已经有等待中的更新，标记为需要更新
+                        // 间隔太短，合并到下一次更新
                         pendingStreamUpdate = true;
+                        if (!streamAnimationFrame) {
+                            streamAnimationFrame = requestAnimationFrame(() => {
+                                streamAnimationFrame = null;
+                                if (pendingStreamUpdate) {
+                                    pendingStreamUpdate = false;
+                                    lastStreamUpdateTime = performance.now();
+                                    this._performStreamUpdate();
+                                }
+                            });
+                        }
                     }
                     
                 } catch (err) {

@@ -2230,6 +2230,9 @@ namespace OMNINET.Views
             TxtUserOccupation.Text = profile.Occupation ?? "";
             TxtUserHobbies.Text = profile.Hobbies ?? "";
             
+            // ⭐ 加载头像
+            LoadUserAvatar(profile.AvatarPath);
+            
             // 首选语言
             var language = profile.PreferredLanguage ?? "中文";
             foreach (ComboBoxItem item in CmbUserLanguage.Items)
@@ -2272,6 +2275,95 @@ namespace OMNINET.Views
                 {
                     item.IsSelected = true;
                     break;
+                }
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 加载用户头像
+        /// </summary>
+        private void LoadUserAvatar(string avatarPath)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(avatarPath) && System.IO.File.Exists(avatarPath))
+                {
+                    var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bitmap.UriSource = new Uri(avatarPath, UriKind.Absolute);
+                    bitmap.EndInit();
+                    
+                    UserAvatarImage.Source = bitmap;
+                    UserAvatarImage.Visibility = Visibility.Visible;
+                    UserAvatarIcon.Visibility = Visibility.Collapsed;
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ 已加载用户头像: {avatarPath}");
+                }
+                else
+                {
+                    // 显示默认图标
+                    UserAvatarImage.Source = null;
+                    UserAvatarImage.Visibility = Visibility.Collapsed;
+                    UserAvatarIcon.Visibility = Visibility.Visible;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 加载头像失败: {ex.Message}");
+                UserAvatarImage.Source = null;
+                UserAvatarImage.Visibility = Visibility.Collapsed;
+                UserAvatarIcon.Visibility = Visibility.Visible;
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 更换头像按钮点击事件
+        /// </summary>
+        private void BtnChangeAvatar_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择头像图片",
+                Filter = "图片文件|*.png;*.jpg;*.jpeg;*.gif;*.bmp|所有文件|*.*",
+                Multiselect = false
+            };
+            
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    var sourcePath = dialog.FileName;
+                    
+                    // 复制头像到 AppData 目录
+                    var appDataDir = Services.DataService.GetDataFolderPath();
+                    var avatarsDir = System.IO.Path.Combine(appDataDir, "Avatars");
+                    
+                    if (!System.IO.Directory.Exists(avatarsDir))
+                    {
+                        System.IO.Directory.CreateDirectory(avatarsDir);
+                    }
+                    
+                    // 生成唯一文件名
+                    var ext = System.IO.Path.GetExtension(sourcePath);
+                    var newFileName = $"user_avatar_{DateTime.Now:yyyyMMddHHmmss}{ext}";
+                    var destPath = System.IO.Path.Combine(avatarsDir, newFileName);
+                    
+                    // 复制文件
+                    System.IO.File.Copy(sourcePath, destPath, true);
+                    
+                    // 更新配置
+                    _appData.UserProfile.AvatarPath = destPath;
+                    
+                    // 刷新预览
+                    LoadUserAvatar(destPath);
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ 头像已更新: {destPath}");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"⚠️ 设置头像失败：{ex.Message}", "错误", 
+                        MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }

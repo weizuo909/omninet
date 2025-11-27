@@ -7950,8 +7950,10 @@ namespace OMNINET
                         {
                             // ⭐ 传递消息ID用于目录定位
                             var msgIdJson = System.Text.Json.JsonSerializer.Serialize(msg.Id);
+                            // ⭐⭐ 传递当前模型名称
+                            var modelNameJson = System.Text.Json.JsonSerializer.Serialize(_viewModel?.CurrentApiConfig?.Name ?? "AI助手");
                             await ChatView.CoreWebView2.ExecuteScriptAsync(
-                                $"window.chatApi.startStreaming('{msg.Role.ToString().ToLower()}', {msgIdJson})");
+                                $"window.chatApi.startStreaming('{msg.Role.ToString().ToLower()}', {msgIdJson}, {modelNameJson})");
 
                             // 初始化长度记录
                             _streamingMessageLastLength[msg] = 0;
@@ -8276,6 +8278,12 @@ namespace OMNINET
                 // ⭐ 先同步主题
                 await SyncThemeToWebView();
                 
+                // ⭐⭐ 同步用户配置（头像和名称）
+                await SyncUserConfigToWebView();
+                
+                // ⭐⭐ 同步AI配置（模型名称和头像）
+                await SyncAiConfigToWebView();
+                
                 // ⭐ 同步快捷短语
                 await SyncQuickPhrasesToWebView();
                 
@@ -8350,6 +8358,96 @@ namespace OMNINET
             }
         }
 
+        /// <summary>
+        /// ⭐ 同步用户配置到 WebView2（头像和名称）
+        /// </summary>
+        private async Task SyncUserConfigToWebView()
+        {
+            if (!_isWebViewInitialized || _viewModel == null || _viewModel.AppData == null) return;
+            
+            try
+            {
+                var profile = _viewModel.AppData.UserProfile;
+                var userName = profile?.Name ?? "我";
+                var avatarPath = profile?.AvatarPath ?? "";
+                
+                // 如果有头像，转换为 Base64
+                string avatarBase64 = "";
+                if (!string.IsNullOrEmpty(avatarPath) && System.IO.File.Exists(avatarPath))
+                {
+                    try
+                    {
+                        var bytes = System.IO.File.ReadAllBytes(avatarPath);
+                        var ext = System.IO.Path.GetExtension(avatarPath).ToLower();
+                        var mimeType = ext == ".png" ? "image/png" : 
+                                       ext == ".gif" ? "image/gif" : "image/jpeg";
+                        avatarBase64 = $"data:{mimeType};base64,{Convert.ToBase64String(bytes)}";
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ 读取头像失败: {ex.Message}");
+                    }
+                }
+                
+                var configJson = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    name = userName,
+                    avatar = "",  // 路径方式不适用于 WebView
+                    avatarBase64 = avatarBase64
+                });
+                
+                await ChatView.CoreWebView2.ExecuteScriptAsync($"window.chatApi.setUserConfig({configJson})");
+                System.Diagnostics.Debug.WriteLine($"✅ 用户配置已同步到 WebView: {userName}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步用户配置失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 同步AI配置到 WebView2（模型名称和头像）
+        /// </summary>
+        private async Task SyncAiConfigToWebView()
+        {
+            if (!_isWebViewInitialized || _viewModel == null) return;
+            
+            try
+            {
+                // 获取当前选中的模型名称
+                var modelName = _viewModel.CurrentApiConfig?.Name ?? "AI助手";
+                
+                // AI头像使用应用 logo（转换为 Base64）
+                string aiAvatarBase64 = "";
+                try
+                {
+                    var logoPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app_logo_small.png");
+                    if (System.IO.File.Exists(logoPath))
+                    {
+                        var bytes = System.IO.File.ReadAllBytes(logoPath);
+                        aiAvatarBase64 = $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 读取AI头像失败: {ex.Message}");
+                }
+                
+                var configJson = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    name = modelName,
+                    avatar = aiAvatarBase64
+                });
+                
+                await ChatView.CoreWebView2.ExecuteScriptAsync($"window.chatApi.setAiConfig({configJson})");
+                System.Diagnostics.Debug.WriteLine($"✅ AI配置已同步到 WebView: {modelName}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步AI配置失败: {ex.Message}");
+            }
+        }
+        
         /// <summary>
         /// 同步快捷短语到 WebView2
         /// </summary>

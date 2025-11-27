@@ -54,6 +54,16 @@ namespace OMNINET.Services
         private static readonly string DataFolder = GetDataFolder();
         private static readonly string DataFile = Path.Combine(DataFolder, "data.json");
         
+        /// <summary>
+        /// ⭐ 获取数据文件完整路径（供外部使用）
+        /// </summary>
+        public static string GetDataFilePath() => DataFile;
+        
+        /// <summary>
+        /// ⭐ 获取数据目录路径（供外部使用）
+        /// </summary>
+        public static string GetDataFolderPath() => DataFolder;
+        
         // 调试：输出数据文件路径
         static DataService()
         {

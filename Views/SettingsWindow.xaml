@@ -1415,7 +1415,9 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="10"/>
-                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="100"/>
                                         </Grid.ColumnDefinitions>
                                         
                                         <!-- 称呼/姓名 -->
@@ -1427,8 +1429,46 @@
                                                     VerticalContentAlignment="Center"/>
                                         </StackPanel>
                                         
-                                        <!-- 年龄 -->
+                                        <!-- ⭐ 头像设置 -->
                                         <StackPanel Grid.Column="2">
+                                            <TextBlock Text="头像" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <!-- 头像预览 -->
+                                                <Border x:Name="UserAvatarPreview" 
+                                                        Width="38" Height="38" 
+                                                        CornerRadius="19"
+                                                        BorderThickness="2"
+                                                        BorderBrush="{DynamicResource BorderBrush}"
+                                                        Background="{DynamicResource BackgroundSecondaryBrush}"
+                                                        Margin="0,0,8,0"
+                                                        ToolTip="点击更换头像">
+                                                    <Border.Clip>
+                                                        <EllipseGeometry Center="19,19" RadiusX="19" RadiusY="19"/>
+                                                    </Border.Clip>
+                                                    <Grid>
+                                                        <!-- 默认图标 -->
+                                                        <TextBlock x:Name="UserAvatarIcon" 
+                                                                   Text="👤" 
+                                                                   FontSize="20"
+                                                                   HorizontalAlignment="Center" 
+                                                                   VerticalAlignment="Center"/>
+                                                        <!-- 头像图片 -->
+                                                        <Image x:Name="UserAvatarImage" 
+                                                               Stretch="UniformToFill"
+                                                               Visibility="Collapsed"/>
+                                                    </Grid>
+                                                </Border>
+                                                <!-- 更换按钮 -->
+                                                <Button x:Name="BtnChangeAvatar"
+                                                        Content="更换"
+                                                        Width="50" Height="38"
+                                                        Click="BtnChangeAvatar_Click"
+                                                        ToolTip="选择自定义头像图片"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        
+                                        <!-- 年龄 -->
+                                        <StackPanel Grid.Column="4">
                                             <TextBlock Text="年龄（选填）" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                             <TextBox x:Name="TxtUserAge" 
                                                     ToolTip="例如：25"

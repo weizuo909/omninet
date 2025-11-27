@@ -11,6 +11,11 @@ namespace OMNINET.Models
         /// 称呼/姓名
         /// </summary>
         public string Name { get; set; }
+        
+        /// <summary>
+        /// ⭐ 用户头像路径
+        /// </summary>
+        public string AvatarPath { get; set; }
 
         /// <summary>
         /// 年龄
@@ -60,6 +65,7 @@ namespace OMNINET.Models
         public UserProfile()
         {
             Name = "";
+            AvatarPath = "";  // ⭐ 默认空，使用默认图标
             Age = null;
             Occupation = "";
             Hobbies = "";
