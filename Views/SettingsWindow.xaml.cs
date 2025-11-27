@@ -2431,6 +2431,20 @@ namespace OMNINET.Views
             var dataService = new Services.DataService();
             dataService.SaveData(_appData);
             
+            // ⭐⭐ 同步用户配置到主窗口的 WebView
+            try
+            {
+                var mainWindow = Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
+                if (mainWindow != null)
+                {
+                    mainWindow.RefreshUserConfigInChat();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步用户配置到聊天界面失败: {ex.Message}");
+            }
+            
             MessageBox.Show("✅ 全局配置已保存！\n\n系统提示词已更新，现在可以正常发送消息了。", "保存成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 

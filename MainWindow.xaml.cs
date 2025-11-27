@@ -8335,8 +8335,10 @@ namespace OMNINET
                     
                     // ⭐⭐⭐ 传递消息ID，用于目录定位
                     var messageIdJson = System.Text.Json.JsonSerializer.Serialize(msg.Id);
-                    var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson}, {messageIdJson})";
-                    System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}");
+                    // ⭐⭐ 传递消息记录的模型名称（保持历史消息的模型名称不变）
+                    var modelNameJson = System.Text.Json.JsonSerializer.Serialize(msg.ModelName ?? "");
+                    var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson}, {messageIdJson}, {modelNameJson})";
+                    System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}, 模型: {msg.ModelName ?? "未记录"}");
                     
                     try
                     {
@@ -8485,6 +8487,14 @@ namespace OMNINET
         public async void RefreshQuickPhrasesInChat()
         {
             await SyncQuickPhrasesToWebView();
+        }
+        
+        /// <summary>
+        /// ⭐ 刷新用户配置到聊天界面（供设置窗口调用）
+        /// </summary>
+        public async void RefreshUserConfigInChat()
+        {
+            await SyncUserConfigToWebView();
         }
 
         /// <summary>

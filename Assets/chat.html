@@ -2071,6 +2071,27 @@
                 userConfig.avatar = config.avatar || '';
                 userConfig.avatarBase64 = config.avatarBase64 || '';
                 console.log('✅ 用户配置已更新:', userConfig.name);
+                
+                // ⭐⭐ 动态更新页面上已渲染的用户消息
+                document.querySelectorAll('.msg.user').forEach(msgEl => {
+                    // 更新名称
+                    const nameEl = msgEl.querySelector('.msg-name');
+                    if (nameEl) {
+                        nameEl.textContent = userConfig.name;
+                    }
+                    // 更新头像
+                    const avatarEl = msgEl.querySelector('.msg-avatar');
+                    if (avatarEl) {
+                        if (userConfig.avatarBase64) {
+                            avatarEl.innerHTML = `<img src="${userConfig.avatarBase64}" alt="用户头像">`;
+                        } else if (userConfig.avatar) {
+                            avatarEl.innerHTML = `<img src="${userConfig.avatar}" alt="用户头像">`;
+                        } else {
+                            avatarEl.innerHTML = `<div class="msg-avatar-icon">👤</div>`;
+                        }
+                    }
+                });
+                console.log('✅ 已动态更新页面上的用户消息头像和名称');
             }
         },
         
@@ -2083,6 +2104,16 @@
                 aiConfig.name = config.name || 'AI助手';
                 aiConfig.avatar = config.avatar || '';
                 console.log('✅ AI配置已更新:', aiConfig.name);
+                
+                // ⭐⭐ 动态更新页面上已渲染的 AI 消息头像（名称保持各自的模型名）
+                document.querySelectorAll('.msg.assistant').forEach(msgEl => {
+                    // 只更新头像，不更新名称（名称保持每条消息记录的模型名）
+                    const avatarEl = msgEl.querySelector('.msg-avatar');
+                    if (avatarEl && aiConfig.avatar) {
+                        avatarEl.innerHTML = `<img src="${aiConfig.avatar}" alt="AI">`;
+                    }
+                });
+                console.log('✅ 已动态更新页面上的 AI 消息头像');
             }
         },
         
