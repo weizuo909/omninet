@@ -3099,17 +3099,33 @@ namespace OMNINET
                     return;
                 }
                 
-                // 显示选中数量提示
+                // 显示选中数量提示 - 使用自定义确认对话框
                 string countInfo = conversationsToExport.Count == 1 
                     ? "1 个对话" 
                     : $"{conversationsToExport.Count} 个对话";
-                var confirmResult = MessageBox.Show(
-                    $"即将导出 {countInfo}，是否继续？", 
-                    "确认导出", 
-                    MessageBoxButton.YesNo, 
-                    MessageBoxImage.Question);
                 
-                if (confirmResult != MessageBoxResult.Yes)
+                // 获取当前主题模式
+                bool isDarkForConfirm = false;
+                int themeModeForConfirm = _viewModel?.AppData?.TraySettings?.ThemeMode ?? 2;
+                if (themeModeForConfirm == 2)
+                {
+                    isDarkForConfirm = Helpers.ThemeManager.IsSystemDarkMode();
+                }
+                else
+                {
+                    isDarkForConfirm = themeModeForConfirm == 1;
+                }
+                
+                var confirmResult = ConfirmDialog.Show(
+                    this,
+                    "确认导出",
+                    $"即将导出 {countInfo}，是否继续？",
+                    isDarkForConfirm,
+                    ConfirmDialog.DialogType.Question,
+                    "确定",
+                    "取消");
+                
+                if (confirmResult != true)
                 {
                     return;
                 }
@@ -3127,361 +3143,72 @@ namespace OMNINET
         }
 
         /// <summary>
-        /// 【设置模块】显示导出对话框（统一的导出界面）
+        /// 【设置模块】显示导出对话框（统一的导出界面）- 使用新的现代化对话框
         /// </summary>
         private void ShowExportDialog(System.Collections.Generic.List<Conversation> conversationsToExport)
         {
             try
             {
-                // 显示导出选项对话框
-                var exportDialog = new Window
-            {
-                Title = "🎨 专业导出工具 - 导出对话",
-                Width = 580,
-                Height = 650,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this,
-                ResizeMode = ResizeMode.CanResize,
-                MinWidth = 500,
-                MinHeight = 500,
-                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248, 249, 250))
-            };
-
-            // ⭐ 使用 ScrollViewer 包裹内容，支持滚动
-            var scrollViewer = new System.Windows.Controls.ScrollViewer
-            {
-                VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled,
-                Padding = new Thickness(5)
-            };
-            
-            var stackPanel = new StackPanel { Margin = new Thickness(25, 20, 25, 20) };
-            
-            // 标题和导出数量
-            stackPanel.Children.Add(new TextBlock
-            {
-                Text = $"📥 将导出 {conversationsToExport.Count} 个对话",
-                FontSize = 16,
-                FontWeight = FontWeights.Bold,
-                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 73, 94)),
-                Margin = new Thickness(0, 0, 0, 20)
-            });
-            
-            stackPanel.Children.Add(new TextBlock
-            {
-                Text = "选择导出格式：",
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 73, 94)),
-                Margin = new Thickness(0, 0, 0, 12)
-            });
-
-            // 【设置模块】读取导出格式显示设置
-            var exportSettings = _viewModel?.AppData?.ExportSettings;
-            bool showPdf = exportSettings?.ShowPdfFormat ?? true;
-            bool showWord = exportSettings?.ShowWordFormat ?? true;
-            bool showPpt = exportSettings?.ShowPowerPointFormat ?? true;
-            bool showHtml = exportSettings?.ShowHtmlFormat ?? true;
-            bool showMarkdown = exportSettings?.ShowMarkdownFormat ?? true;
-            bool showText = exportSettings?.ShowPlainTextFormat ?? true;
-            
-            // 【设置模块】根据设置动态创建格式选项
-            System.Windows.Controls.RadioButton pdfRadio = null;
-            System.Windows.Controls.RadioButton wordRadio = null;
-            System.Windows.Controls.RadioButton pptRadio = null;
-            System.Windows.Controls.RadioButton htmlRadio = null;
-            System.Windows.Controls.RadioButton markdownRadio = null;
-            System.Windows.Controls.RadioButton textRadio = null;
-            
-            // ⭐ 创建格式选项分组名称（确保只能选择一个格式）
-            string formatGroupName = "ExportFormatGroup";
-            
-            bool isFirstOption = true; // 用于设置第一个显示的选项为默认选中
-            
-            // PDF格式
-            if (showPdf)
-            {
-                pdfRadio = new System.Windows.Controls.RadioButton
+                // ⭐ 获取当前主题模式
+                bool isDarkMode = false;
+                int themeMode = _viewModel?.AppData?.TraySettings?.ThemeMode ?? 2;
+                if (themeMode == 2)
                 {
-                    GroupName = formatGroupName,
-                    Content = "📄 PDF格式（专业文档，支持打印）",
-                    IsChecked = isFirstOption,
-                    Margin = new Thickness(0, 0, 0, 10),
-                    FontSize = 13
-                };
-                stackPanel.Children.Add(pdfRadio);
-                isFirstOption = false;
-            }
-
-            // Word格式
-            if (showWord)
-            {
-                wordRadio = new System.Windows.Controls.RadioButton
-                {
-                    GroupName = formatGroupName,
-                    Content = "📝 Word格式（可编辑文档，支持Markdown渲染）",
-                    IsChecked = isFirstOption,
-                    Margin = new Thickness(0, 0, 0, 10),
-                    FontSize = 13
-                };
-                stackPanel.Children.Add(wordRadio);
-                isFirstOption = false;
-            }
-
-            // PPT格式
-            if (showPpt)
-            {
-                pptRadio = new System.Windows.Controls.RadioButton
-                {
-                    GroupName = formatGroupName,
-                    Content = "🎨 PowerPoint格式（精美演示文稿）",
-                    IsChecked = isFirstOption,
-                    Margin = new Thickness(0, 0, 0, 10),
-                    FontSize = 13
-                };
-                stackPanel.Children.Add(pptRadio);
-                isFirstOption = false;
-            }
-
-            // HTML格式
-            if (showHtml)
-            {
-                htmlRadio = new System.Windows.Controls.RadioButton
-                {
-                    GroupName = formatGroupName,
-                    Content = "🌐 HTML格式（网页格式，可在浏览器打开）",
-                    IsChecked = isFirstOption,
-                    Margin = new Thickness(0, 0, 0, 10),
-                    FontSize = 13
-                };
-                stackPanel.Children.Add(htmlRadio);
-                isFirstOption = false;
-            }
-
-            // Markdown格式
-            if (showMarkdown)
-            {
-                markdownRadio = new System.Windows.Controls.RadioButton
-                {
-                    GroupName = formatGroupName,
-                    Content = "📑 Markdown格式（纯文本，兼容性最好）",
-                    IsChecked = isFirstOption,
-                    Margin = new Thickness(0, 0, 0, 10),
-                    FontSize = 13
-                };
-                stackPanel.Children.Add(markdownRadio);
-                isFirstOption = false;
-            }
-
-            // 纯文本格式
-            if (showText)
-            {
-                textRadio = new System.Windows.Controls.RadioButton
-                {
-                    GroupName = formatGroupName,
-                    Content = "📃 纯文本格式（简洁格式）",
-                    IsChecked = isFirstOption,
-                    Margin = new Thickness(0, 0, 0, 15),
-                    FontSize = 13
-                };
-                stackPanel.Children.Add(textRadio);
-                isFirstOption = false;
-            }
-            
-            // ⭐ 添加导出方式选择（仅当有多个对话时显示）
-            System.Windows.Controls.RadioButton separateExportRadio = null;
-            System.Windows.Controls.RadioButton mergedExportRadio = null;
-            
-            bool showSeparateExport = exportSettings?.ShowSeparateExportOption ?? true;
-            bool showMergedExport = exportSettings?.ShowMergedExportOption ?? true;
-            
-            if (conversationsToExport.Count > 1 && (showSeparateExport || showMergedExport))
-            {
-                // 分隔线
-                stackPanel.Children.Add(new System.Windows.Controls.Separator { Margin = new Thickness(0, 10, 0, 15) });
-                
-                stackPanel.Children.Add(new TextBlock
-                {
-                    Text = "选择导出方式：",
-                    FontSize = 14,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(52, 73, 94)),
-                    Margin = new Thickness(0, 0, 0, 12)
-                });
-                
-                // ⭐ 创建导出方式分组名称（确保只能选择一个方式）
-                string exportModeGroupName = "ExportModeGroup";
-                bool isFirstExportOption = true;
-                
-                // 单个导出选项
-                if (showSeparateExport)
-                {
-                    separateExportRadio = new System.Windows.Controls.RadioButton
-                    {
-                        GroupName = exportModeGroupName,
-                        Content = $"📁 单个导出（每个对话单独导出为一个文件，共{conversationsToExport.Count}个文件）",
-                        IsChecked = isFirstExportOption,
-                        Margin = new Thickness(0, 0, 0, 10),
-                        FontSize = 13
-                    };
-                    stackPanel.Children.Add(separateExportRadio);
-                    isFirstExportOption = false;
-                }
-                
-                // 合并导出选项
-                if (showMergedExport)
-                {
-                    mergedExportRadio = new System.Windows.Controls.RadioButton
-                    {
-                        GroupName = exportModeGroupName,
-                        Content = $"📄 合并导出（将{conversationsToExport.Count}个对话合并到一个文件）",
-                        IsChecked = isFirstExportOption,
-                        Margin = new Thickness(0, 0, 0, 10),
-                        FontSize = 13
-                    };
-                    stackPanel.Children.Add(mergedExportRadio);
-                }
-            }
-            
-            // 【设置模块】添加快速导出选项
-            bool showImagesOnly = exportSettings?.ShowImagesOnlyOption ?? true;
-            bool showAiOnly = exportSettings?.ShowExportAiOnlyOption ?? true;
-            bool showUserOnly = exportSettings?.ShowExportUserOnlyOption ?? true;
-            
-            CheckBox imagesOnlyCheckBox = null;
-            CheckBox aiOnlyCheckBox = null;
-            CheckBox userOnlyCheckBox = null;
-            
-            if (showImagesOnly || showAiOnly || showUserOnly)
-            {
-                // 分隔线
-                stackPanel.Children.Add(new System.Windows.Controls.Separator { Margin = new Thickness(0, 10, 0, 15) });
-                
-                // 仅导出图片选项
-                if (showImagesOnly)
-                {
-                    imagesOnlyCheckBox = new CheckBox
-                    {
-                        Content = "📷 仅导出图片（将所有图片保存到文件夹）",
-                        Margin = new Thickness(0, 0, 0, 10),
-                        FontSize = 13,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 107, 53))
-                    };
-                    stackPanel.Children.Add(imagesOnlyCheckBox);
-                }
-                
-                // 【设置模块】仅导出AI回复选项
-                if (showAiOnly)
-                {
-                    aiOnlyCheckBox = new CheckBox
-                    {
-                        Content = "🤖 仅导出AI回复（不包含用户问题）",
-                        Margin = new Thickness(0, 0, 0, 10),
-                        FontSize = 13,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(102, 126, 234))
-                    };
-                    stackPanel.Children.Add(aiOnlyCheckBox);
-                }
-                
-                // 【设置模块】仅导出用户问题选项
-                if (showUserOnly)
-                {
-                    userOnlyCheckBox = new CheckBox
-                    {
-                        Content = "👤 仅导出用户问题（不包含AI回复）",
-                        Margin = new Thickness(0, 0, 0, 20),
-                        FontSize = 13,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 139, 34))
-                    };
-                    stackPanel.Children.Add(userOnlyCheckBox);
-                }
-            }
-
-            var buttonPanel = new StackPanel
-            {
-                Orientation = System.Windows.Controls.Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right
-            };
-
-            var exportBtn = new Button
-            {
-                Content = "导出",
-                Width = 80,
-                Height = 32,
-                Margin = new Thickness(0, 0, 10, 0)
-            };
-            exportBtn.Click += (s, args) => {
-                exportDialog.DialogResult = true;
-                exportDialog.Close();
-            };
-
-            var cancelBtn = new Button
-            {
-                Content = "取消",
-                Width = 80,
-                Height = 32
-            };
-            cancelBtn.Click += (s, args) => {
-                exportDialog.DialogResult = false;
-                exportDialog.Close();
-            };
-
-            buttonPanel.Children.Add(exportBtn);
-            buttonPanel.Children.Add(cancelBtn);
-            stackPanel.Children.Add(buttonPanel);
-
-            // ⭐ 将 stackPanel 放入 scrollViewer
-            scrollViewer.Content = stackPanel;
-            exportDialog.Content = scrollViewer;
-
-            if (exportDialog.ShowDialog() == true)
-            {
-                // 【设置模块】判断是否选择了"仅导出图片"
-                if (imagesOnlyCheckBox != null && imagesOnlyCheckBox.IsChecked == true)
-                {
-                    // 仅导出图片
-                    ExportImagesOnly(conversationsToExport);
+                    // 跟随系统
+                    isDarkMode = Helpers.ThemeManager.IsSystemDarkMode();
                 }
                 else
                 {
-                    // 【设置模块】判断是否仅导出AI回复或用户问题
-                    bool isAiOnly = aiOnlyCheckBox != null && aiOnlyCheckBox.IsChecked == true;
-                    bool isUserOnly = userOnlyCheckBox != null && userOnlyCheckBox.IsChecked == true;
+                    isDarkMode = themeMode == 1;
+                }
+                
+                // ⭐ 使用新的现代化导出对话框
+                var exportSettings = _viewModel?.AppData?.ExportSettings ?? new ExportSettings();
+                var exportDialog = new Views.ExportDialog(conversationsToExport.Count, exportSettings, isDarkMode)
+                {
+                    Owner = this
+                };
+                
+                if (exportDialog.ShowDialog() == true)
+                {
+                    // 获取用户选择的结果
+                    string selectedFormat = exportDialog.SelectedFormat;
+                    bool isSeparateExport = exportDialog.IsSeparateExport;
+                    bool isImagesOnly = exportDialog.IsImagesOnly;
+                    bool isAiOnly = exportDialog.IsAiOnly;
+                    bool isUserOnly = exportDialog.IsUserOnly;
                     
-                    // ⭐ 判断导出方式：单个导出 or 合并导出
-                    bool isSeparateExport = separateExportRadio != null && separateExportRadio.IsChecked == true;
-                    
-                    if (isSeparateExport && conversationsToExport.Count > 1)
+                    // 【设置模块】判断是否选择了"仅导出图片"
+                    if (isImagesOnly)
                     {
-                        // ⭐ 单个导出：每个对话单独导出
-                        ExportConversationsSeparately(conversationsToExport,
-                            pdfRadio?.IsChecked == true,
-                            wordRadio?.IsChecked == true,
-                            pptRadio?.IsChecked == true,
-                            htmlRadio?.IsChecked == true,
-                            markdownRadio?.IsChecked == true,
-                            textRadio?.IsChecked == true,
-                            isAiOnly,
-                            isUserOnly);
+                        ExportImagesOnly(conversationsToExport);
                     }
                     else
                     {
-                        // 合并导出（默认行为）
-                        ExportUsingNewService(conversationsToExport, 
-                            pdfRadio?.IsChecked == true, 
-                            wordRadio?.IsChecked == true,
-                            pptRadio?.IsChecked == true,
-                            htmlRadio?.IsChecked == true,
-                            markdownRadio?.IsChecked == true,
-                            textRadio?.IsChecked == true,
-                            isAiOnly,
-                            isUserOnly);
+                        // 转换格式标志
+                        bool isPdf = selectedFormat == "pdf";
+                        bool isWord = selectedFormat == "word";
+                        bool isPpt = false; // 新对话框暂不支持PPT
+                        bool isHtml = selectedFormat == "html";
+                        bool isMarkdown = selectedFormat == "markdown";
+                        bool isText = selectedFormat == "text";
+                        
+                        if (isSeparateExport && conversationsToExport.Count > 1)
+                        {
+                            // ⭐ 单个导出：每个对话单独导出
+                            ExportConversationsSeparately(conversationsToExport,
+                                isPdf, isWord, isPpt, isHtml, isMarkdown, isText,
+                                isAiOnly, isUserOnly);
+                        }
+                        else
+                        {
+                            // 合并导出
+                            ExportUsingNewService(conversationsToExport, 
+                                isPdf, isWord, isPpt, isHtml, isMarkdown, isText,
+                                isAiOnly, isUserOnly);
+                        }
                     }
                 }
-            }
             }
             catch (Exception ex)
             {
