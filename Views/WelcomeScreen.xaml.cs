@@ -703,12 +703,11 @@ namespace OMNINET.Views
                     // 使用默认模型发起测试请求
                     var requestData = new
                     {
-                        model = "gpt-4o-mini",
+                        model = "gpt-5-nano",
                         messages = new[] 
                         { 
                             new { role = "user", content = "Hi" } 
                         },
-                        temperature = 0.7,
                         max_tokens = 1,
                         stream = false
                     };

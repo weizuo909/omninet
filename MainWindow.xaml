@@ -2296,225 +2296,186 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel>
-                                                <!-- 主标题项（可点击定位，可展开/折叠） -->
-                                                <Grid Margin="0,2">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    
-                                                    <!-- 展开/折叠按钮 -->
-                                                    <Button Grid.Column="0"
-                                                            Click="TocExpandToggle_Click"
-                                                    Tag="{Binding}"
-                                                            Width="20" Height="20"
-                                                            Margin="0,0,4,0"
+                                                <!-- 主标题项 - 聊天气泡式布局 -->
+                                                <Grid Margin="4,3">
+                                                    <Button Click="TocItem_Click"
+                                                            Tag="{Binding}"
+                                                            Padding="0"
                                                             Background="Transparent"
                                                             BorderThickness="0"
-                                                            Cursor="Hand"
-                                                            VerticalAlignment="Top"
-                                                            Visibility="{Binding HasChildren, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            Cursor="Hand">
                                                         <Button.Style>
                                                             <Style TargetType="Button">
+                                                                <Setter Property="HorizontalAlignment" Value="Left"/>
                                                                 <Setter Property="Template">
                                                                     <Setter.Value>
                                                                         <ControlTemplate TargetType="Button">
-                                                                            <Border x:Name="toggleBd" Background="Transparent" CornerRadius="4"
-                                                                                    RenderTransformOrigin="0.5,0.5">
-                                                                                <Border.RenderTransform>
-                                                                                    <ScaleTransform x:Name="toggleScale" ScaleX="1" ScaleY="1"/>
-                                                                                </Border.RenderTransform>
-                                                                                <TextBlock x:Name="arrow" FontSize="10" 
-                                                                                          Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                                          RenderTransformOrigin="0.5,0.5">
-                                                                                    <TextBlock.RenderTransform>
-                                                                                        <RotateTransform x:Name="arrowRotate" Angle="0"/>
-                                                                                    </TextBlock.RenderTransform>
-                                                                                    <TextBlock.Style>
-                                                                                        <Style TargetType="TextBlock">
-                                                                                            <Setter Property="Text" Value="▶"/>
-                                                                                        </Style>
-                                                                                    </TextBlock.Style>
-                                                                                </TextBlock>
-                                                                            </Border>
-                                                                            <ControlTemplate.Triggers>
-                                                                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                                                                    <DataTrigger.EnterActions>
-                                                                                        <BeginStoryboard>
-                                                                                            <Storyboard>
-                                                                                                <DoubleAnimation Storyboard.TargetName="arrowRotate" 
-                                                                                                               Storyboard.TargetProperty="Angle"
-                                                                                                               To="90" Duration="0:0:0.2">
-                                                                                                    <DoubleAnimation.EasingFunction>
-                                                                                                        <QuadraticEase EasingMode="EaseOut"/>
-                                                                                                    </DoubleAnimation.EasingFunction>
-                                                                                                </DoubleAnimation>
-                                                                                            </Storyboard>
-                                                                                        </BeginStoryboard>
-                                                                                    </DataTrigger.EnterActions>
-                                                                                    <DataTrigger.ExitActions>
-                                                                                        <BeginStoryboard>
-                                                                                            <Storyboard>
-                                                                                                <DoubleAnimation Storyboard.TargetName="arrowRotate" 
-                                                                                                               Storyboard.TargetProperty="Angle"
-                                                                                                               To="0" Duration="0:0:0.2">
-                                                                                                    <DoubleAnimation.EasingFunction>
-                                                                                                        <QuadraticEase EasingMode="EaseOut"/>
-                                                                                                    </DoubleAnimation.EasingFunction>
-                                                                                                </DoubleAnimation>
-                                                                                            </Storyboard>
-                                                                                        </BeginStoryboard>
-                                                                                    </DataTrigger.ExitActions>
-                                                                                </DataTrigger>
-                                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                                    <Setter TargetName="toggleBd" Property="Background" Value="#1a3498db"/>
-                                                                                    <Setter TargetName="arrow" Property="Foreground" Value="#3498db"/>
-                                                                                    <Trigger.EnterActions>
-                                                                                        <BeginStoryboard>
-                                                                                            <Storyboard>
-                                                                                                <DoubleAnimation Storyboard.TargetName="toggleScale" 
-                                                                                                               Storyboard.TargetProperty="ScaleX"
-                                                                                                               To="1.2" Duration="0:0:0.1"/>
-                                                                                                <DoubleAnimation Storyboard.TargetName="toggleScale" 
-                                                                                                               Storyboard.TargetProperty="ScaleY"
-                                                                                                               To="1.2" Duration="0:0:0.1"/>
-                                                                                            </Storyboard>
-                                                                                        </BeginStoryboard>
-                                                                                    </Trigger.EnterActions>
-                                                                                    <Trigger.ExitActions>
-                                                                                        <BeginStoryboard>
-                                                                                            <Storyboard>
-                                                                                                <DoubleAnimation Storyboard.TargetName="toggleScale" 
-                                                                                                               Storyboard.TargetProperty="ScaleX"
-                                                                                                               To="1" Duration="0:0:0.1"/>
-                                                                                                <DoubleAnimation Storyboard.TargetName="toggleScale" 
-                                                                                                               Storyboard.TargetProperty="ScaleY"
-                                                                                                               To="1" Duration="0:0:0.1"/>
-                                                                                            </Storyboard>
-                                                                                        </BeginStoryboard>
-                                                                                    </Trigger.ExitActions>
-                                                                                </Trigger>
-                                                                                <Trigger Property="IsPressed" Value="True">
-                                                                                    <Trigger.EnterActions>
-                                                                                        <BeginStoryboard>
-                                                                                            <Storyboard>
-                                                                                                <DoubleAnimation Storyboard.TargetName="toggleScale" 
-                                                                                                               Storyboard.TargetProperty="ScaleX"
-                                                                                                               To="0.85" Duration="0:0:0.05"/>
-                                                                                                <DoubleAnimation Storyboard.TargetName="toggleScale" 
-                                                                                                               Storyboard.TargetProperty="ScaleY"
-                                                                                                               To="0.85" Duration="0:0:0.05"/>
-                                                                                            </Storyboard>
-                                                                                        </BeginStoryboard>
-                                                                                    </Trigger.EnterActions>
-                                                                                </Trigger>
-                                                                            </ControlTemplate.Triggers>
+                                                                            <ContentPresenter/>
                                                                         </ControlTemplate>
                                                                     </Setter.Value>
                                                                 </Setter>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding ModelInfo}" Value="User">
+                                                                        <Setter Property="HorizontalAlignment" Value="Right"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
                                                             </Style>
                                                         </Button.Style>
-                                                    </Button>
-                                                    
-                                                    <!-- 没有子项时的占位 -->
-                                                    <Border Grid.Column="0" Width="24"
-                                                            Visibility="{Binding HasChildren, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                                                    
-                                                    <!-- 主内容按钮 -->
-                                                    <Button Grid.Column="1"
-                                                            Click="TocItem_Click"
-                                                            Tag="{Binding}"
-                                                    Padding="8,6"
-                                                    HorizontalContentAlignment="Stretch"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    Cursor="Hand">
-                                                <Button.Style>
-                                                    <Style TargetType="Button">
-                                                        <Setter Property="Template">
-                                                            <Setter.Value>
-                                                                <ControlTemplate TargetType="Button">
-                                                                    <Border x:Name="border"
-                                                                            Background="{TemplateBinding Background}"
-                                                                                    BorderBrush="Transparent"
-                                                                                    BorderThickness="0,0,0,0"
-                                                                            CornerRadius="6"
-                                                                            Padding="{TemplateBinding Padding}">
-                                                                        <ContentPresenter/>
-                                                                    </Border>
-                                                                    <ControlTemplate.Triggers>
-                                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                                            <Setter TargetName="border" Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
-                                                                                    <Setter TargetName="border" Property="BorderBrush" Value="#3498db"/>
-                                                                                    <Setter TargetName="border" Property="BorderThickness" Value="0,0,0,2"/>
-                                                                        </Trigger>
-                                                                    </ControlTemplate.Triggers>
-                                                                </ControlTemplate>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </Style>
-                                                </Button.Style>
-                                                <Grid>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto"/>
-                                                        <RowDefinition Height="Auto"/>
-                                                    </Grid.RowDefinitions>
-                                                    
-                                                    <!-- 标题 -->
-                                                    <TextBlock Grid.Row="0"
-                                                              Text="{Binding Title}"
-                                                                      FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.9}"
-                                                              FontWeight="Medium"
-                                                              FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
-                                                              Foreground="{DynamicResource TextBrush}"
-                                                              TextTrimming="CharacterEllipsis"
-                                                                      TextWrapping="NoWrap"
-                                                                      MaxWidth="260"/>
+                                                        
+                                                        <!-- 消息容器 -->
+                                                        <Grid MaxWidth="280">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
                                                             
-                                                            <!-- 元信息 -->
-                                                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
-                                                                <Border Background="#1a888888" CornerRadius="3" Padding="5,2" Margin="0,0,6,0">
-                                                        <TextBlock Text="{Binding TimeInfo}"
-                                                                              FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.7}"
-                                                                  FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
-                                                                              Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                                </Border>
-                                                                <Border CornerRadius="3" Padding="6,2">
-                                                                    <Border.Style>
-                                                                        <Style TargetType="Border">
-                                                                            <Setter Property="Background" Value="#1a3498db"/>
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding ModelInfo}" Value="User">
-                                                                                    <Setter Property="Background" Value="#1a2ecc71"/>
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </Border.Style>
-                                                        <TextBlock Text="{Binding ModelInfo}"
-                                                                              FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.7}"
-                                                                              FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}">
-                                                                        <TextBlock.Style>
-                                                                            <Style TargetType="TextBlock">
-                                                                                <Setter Property="Foreground" Value="#3498db"/>
-                                                                                <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding ModelInfo}" Value="User">
-                                                                                        <Setter Property="Foreground" Value="#2ecc71"/>
-                                                                                    </DataTrigger>
-                                                                                </Style.Triggers>
-                                                                            </Style>
-                                                                        </TextBlock.Style>
-                                                                    </TextBlock>
-                                                                </Border>
-                                                                <!-- 子项数量提示 -->
-                                                                <TextBlock Text="{Binding Children.Count, StringFormat='({0})'}"
-                                                                          FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.7}"
-                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                          Margin="6,0,0,0"
-                                                                          VerticalAlignment="Center"
-                                                                          Visibility="{Binding HasChildren, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                    </StackPanel>
-                                                </Grid>
+                                                            <!-- 左侧图标 (AI消息时显示) -->
+                                                            <Border Grid.Column="0" 
+                                                                    Width="26" Height="26" 
+                                                                    CornerRadius="13" 
+                                                                    Margin="0,0,6,0"
+                                                                    VerticalAlignment="Top"
+                                                                    Background="#1a3498db">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding ModelInfo}" Value="User">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <TextBlock Text="🤖" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                            
+                                                            <!-- 内容区域 -->
+                                                            <Border Grid.Column="1" 
+                                                                    Padding="10,7" 
+                                                                    CornerRadius="10">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Background" Value="{DynamicResource ListItemHoverBrush}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding ModelInfo}" Value="User">
+                                                                                <Setter Property="Background" Value="#2a6366f1"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=IsMouseOver}" Value="True">
+                                                                                <Setter Property="Background" Value="#333498db"/>
+                                                                            </DataTrigger>
+                                                                            <MultiDataTrigger>
+                                                                                <MultiDataTrigger.Conditions>
+                                                                                    <Condition Binding="{Binding ModelInfo}" Value="User"/>
+                                                                                    <Condition Binding="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=IsMouseOver}" Value="True"/>
+                                                                                </MultiDataTrigger.Conditions>
+                                                                                <Setter Property="Background" Value="#406366f1"/>
+                                                                            </MultiDataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <StackPanel>
+                                                                    <!-- 标题行：标题 + 展开按钮 -->
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Grid.Column="0"
+                                                                                   Text="{Binding Title}"
+                                                                                   FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.85}"
+                                                                                   FontWeight="Medium"
+                                                                                   FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
+                                                                                   Foreground="{DynamicResource TextBrush}"
+                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                   TextWrapping="NoWrap"
+                                                                                   MaxWidth="180"
+                                                                                   VerticalAlignment="Center"/>
+                                                                        <!-- 展开/折叠按钮 (有子项时显示) -->
+                                                                        <Button Grid.Column="1"
+                                                                                Click="TocExpandToggle_Click"
+                                                                                Tag="{Binding}"
+                                                                                Width="18" Height="18"
+                                                                                Margin="6,0,0,0"
+                                                                                Background="Transparent"
+                                                                                BorderThickness="0"
+                                                                                Cursor="Hand"
+                                                                                VerticalAlignment="Center"
+                                                                                Visibility="{Binding HasChildren, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                            <Button.Template>
+                                                                                <ControlTemplate TargetType="Button">
+                                                                                    <Border x:Name="expandBd" Background="#20888888" CornerRadius="4" Padding="2">
+                                                                                        <TextBlock FontSize="8" 
+                                                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                                                  HorizontalAlignment="Center" 
+                                                                                                  VerticalAlignment="Center">
+                                                                                            <TextBlock.Style>
+                                                                                                <Style TargetType="TextBlock">
+                                                                                                    <Setter Property="Text" Value="▼"/>
+                                                                                                    <Style.Triggers>
+                                                                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                                                                                            <Setter Property="Text" Value="▶"/>
+                                                                                                        </DataTrigger>
+                                                                                                    </Style.Triggers>
+                                                                                                </Style>
+                                                                                            </TextBlock.Style>
+                                                                                        </TextBlock>
+                                                                                    </Border>
+                                                                                    <ControlTemplate.Triggers>
+                                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                                            <Setter TargetName="expandBd" Property="Background" Value="#403498db"/>
+                                                                                        </Trigger>
+                                                                                    </ControlTemplate.Triggers>
+                                                                                </ControlTemplate>
+                                                                            </Button.Template>
+                                                                        </Button>
+                                                                    </Grid>
+                                                                    
+                                                                    <!-- 元信息 -->
+                                                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                                        <TextBlock Text="{Binding TimeInfo}"
+                                                                                   FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.65}"
+                                                                                   FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}"
+                                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                                   Margin="0,0,6,0"/>
+                                                                        <TextBlock Text="{Binding ModelInfo}"
+                                                                                   FontSize="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontSize, Converter={StaticResource FontSizeConverter}, ConverterParameter=0.65}"
+                                                                                   FontFamily="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=FontFamily}">
+                                                                            <TextBlock.Style>
+                                                                                <Style TargetType="TextBlock">
+                                                                                    <Setter Property="Foreground" Value="#3498db"/>
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding ModelInfo}" Value="User">
+                                                                                            <Setter Property="Foreground" Value="#2ecc71"/>
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </TextBlock.Style>
+                                                                        </TextBlock>
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            
+                                                            <!-- 右侧图标 (用户消息时显示) -->
+                                                            <Border Grid.Column="2" 
+                                                                    Width="26" Height="26" 
+                                                                    CornerRadius="13" 
+                                                                    Margin="6,0,0,0"
+                                                                    VerticalAlignment="Top"
+                                                                    Background="#1a2ecc71">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding ModelInfo}" Value="User">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <TextBlock Text="👤" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </Grid>
                                                     </Button>
                                                 </Grid>
                                                 
