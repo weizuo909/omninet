@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using System.IO;
 using System.Threading;
@@ -30,8 +33,38 @@ namespace OMNINET.ViewModels
         
         private readonly DataService _dataService;
         private readonly ApiService _apiService;
+        private readonly ConversationMemoryService _memoryService;
         private AppData _appData;
         private CancellationTokenSource _cancellationTokenSource;
+
+        #region 流式输出缓冲区机制
+        
+        /// <summary>
+        /// 流式输出缓冲区（线程安全）
+        /// </summary>
+        private readonly StringBuilder _streamingBuffer = new StringBuilder();
+        
+        /// <summary>
+        /// 缓冲区同步锁
+        /// </summary>
+        private readonly object _streamingBufferLock = new object();
+        
+        /// <summary>
+        /// UI 刷新定时器（用于 Debounce）
+        /// </summary>
+        private DispatcherTimer _streamingUITimer;
+        
+        /// <summary>
+        /// 当前正在流式输出的消息
+        /// </summary>
+        private Message _currentStreamingMessage;
+        
+        /// <summary>
+        /// UI 刷新间隔（毫秒）- 平衡流畅度和性能
+        /// </summary>
+        private const int STREAMING_UI_REFRESH_INTERVAL_MS = 33; // ~30fps
+        
+        #endregion
         
         /// <summary>
         /// 应用数据（公开访问，用于托盘设置等）
@@ -324,6 +357,7 @@ namespace OMNINET.ViewModels
         {
             _dataService = new DataService();
             _apiService = new ApiService();
+            _memoryService = new ConversationMemoryService();
 
             ApiConfigs = new ObservableCollection<ApiConfig>();
             Groups = new ObservableCollection<ConversationGroup>();
@@ -444,6 +478,9 @@ namespace OMNINET.ViewModels
             
             // 🔥 修复：加载数据后重新计算当前分组总费用
             CalculateCurrentGroupTotalCost();
+            
+            // ⭐ 初始化对话记忆/摘要服务
+            InitializeMemoryService();
         }
 
         /// <summary>
@@ -722,6 +759,9 @@ namespace OMNINET.ViewModels
                     });
                 }
                 
+                // ⭐ 初始化流式输出缓冲区
+                InitStreamingBuffer(assistantMessage);
+                
                 // 调用API获取流式响应（使用支持工具的新方法）
                 var result = await _apiService.SendMessageStreamWithToolsAsync(
                     CurrentApiConfig,
@@ -729,12 +769,8 @@ namespace OMNINET.ViewModels
                     EnableWebSearch && IsWebSearchActuallySupported,
                     chunk =>
                     {
-                        // 🚀 使用 Render 优先级确保流式输出与屏幕刷新同步，更丝滑
-                        Application.Current.Dispatcher.InvokeAsync(() =>
-                        {
-                            // 直接修改 Content，会自动触发 PropertyChanged 事件
-                            assistantMessage.Content += chunk;
-                        }, System.Windows.Threading.DispatcherPriority.Render);
+                        // 🚀 使用缓冲区机制：线程安全地追加数据，由定时器刷新 UI
+                        AppendToStreamingBuffer(chunk);
                     },
                     step =>
                     {
@@ -748,10 +784,22 @@ namespace OMNINET.ViewModels
                 
                 var tokenUsage = result.Usage;
                 var receivedAttachments = result.Attachments;
+                var fullResponse = result.Response; // ⭐ 获取完整的 API 响应
 
                 // 在UI线程更新状态
                 Application.Current.Dispatcher.Invoke(() =>
                 {
+                    // ⭐ 停止流式输出定时器并强制最终刷新
+                    FinalizeStreamingBuffer();
+                    
+                    // ⭐⭐ 关键修复：使用 API 返回的完整响应确保数据完整
+                    // 比较缓冲区内容和 API 完整响应，使用更长的那个
+                    if (!string.IsNullOrEmpty(fullResponse) && fullResponse.Length > assistantMessage.Content.Length)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ [ViewModel] 检测到内容不完整: 缓冲区={assistantMessage.Content.Length}字符, API完整响应={fullResponse.Length}字符");
+                        assistantMessage.Content = fullResponse;
+                    }
+                    
                     assistantMessage.IsStreaming = false;
                     
                     System.Diagnostics.Debug.WriteLine($"✅ [ViewModel完成] 最终消息长度: {assistantMessage.Content.Length} 字符");
@@ -871,12 +919,25 @@ namespace OMNINET.ViewModels
 
                 CurrentConversation.UpdatedAt = DateTime.Now;
                 SaveData();
+
+                // ⭐ 触发后台摘要更新（不阻塞前台）
+                try
+                {
+                    _memoryService?.OnMessageReceived(CurrentConversation, userMessage, assistantMessage);
+                }
+                catch (Exception memEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 触发摘要更新失败: {memEx.Message}");
+                }
             }
             catch (OperationCanceledException)
             {
                 // ⭐ 用户主动停止生成
                 Application.Current.Dispatcher.Invoke(() =>
                 {
+                    // ⭐ 停止流式输出定时器并最终刷新
+                    FinalizeStreamingBuffer();
+                    
                     assistantMessage.IsStreaming = false;
                     
                     // 🔔 触发暂停事件，通知 MainWindow 添加暂停标记
@@ -1264,6 +1325,70 @@ namespace OMNINET.ViewModels
         }
 
         /// <summary>
+        /// 初始化对话记忆/摘要服务
+        /// </summary>
+        private void InitializeMemoryService()
+        {
+            try
+            {
+                // 使用默认的 API 配置来配置摘要器
+                // 摘要器使用 gpt-5-nano 模型，该模型应该配置在 API 配置列表中
+                var defaultConfig = _appData?.ApiConfigs?.FirstOrDefault(c => c.IsDefault)
+                    ?? _appData?.ApiConfigs?.FirstOrDefault();
+
+                if (defaultConfig != null && !string.IsNullOrWhiteSpace(defaultConfig.ApiKey))
+                {
+                    // ⭐ 使用 gpt-4o-mini 作为摘要模型（低成本、快速、大多数 API 提供商都支持）
+                    _memoryService.ConfigureSummarizer(
+                        defaultConfig.ApiKey,
+                        defaultConfig.BaseUrl,
+                        "gpt-4o-mini"
+                    );
+
+                    // 订阅摘要更新事件
+                    _memoryService.SummaryUpdated += OnSummaryUpdated;
+
+                    System.Diagnostics.Debug.WriteLine("✅ 对话记忆服务已初始化");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("⚠️ 无法初始化对话记忆服务：没有可用的 API 配置");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 初始化对话记忆服务失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 摘要更新完成的事件处理
+        /// </summary>
+        private void OnSummaryUpdated(object sender, SummaryUpdatedEventArgs e)
+        {
+            try
+            {
+                // 找到对应的对话并更新
+                var conversation = _appData?.Conversations?.FirstOrDefault(c => c.Id == e.ConversationId);
+                if (conversation != null)
+                {
+                    conversation.GlobalSummary = e.NewSummary;
+                    conversation.GlobalSummaryUpToIndex = e.UpToIndex;
+                    conversation.SummaryUpdatedAt = DateTime.Now;
+
+                    // 保存数据
+                    SaveData();
+
+                    System.Diagnostics.Debug.WriteLine($"✅ 对话摘要已更新并保存: {conversation.Title}");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 摘要更新事件处理失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// 计算当前分组所有对话的总费用
         /// </summary>
         private void CalculateCurrentGroupTotalCost()
@@ -1544,39 +1669,85 @@ namespace OMNINET.ViewModels
         /// <summary>
         /// 准备发送给 API 的消息列表
         /// 限制历史消息数量，移除历史消息中的图片附件以节省 token
+        /// ⭐ 支持对话记忆摘要系统：如果启用，会使用历史摘要 + 尾部原文消息
         /// </summary>
         private List<Message> PrepareMessagesForApi(List<Message> allMessages)
         {
-            // 只保留最近 20 条消息（10轮对话）
-            const int MAX_MESSAGES = 20;
-            var recentMessages = allMessages.Count > MAX_MESSAGES 
-                ? allMessages.Skip(allMessages.Count - MAX_MESSAGES).ToList() 
-                : allMessages.ToList();
-
             // 创建副本，避免修改原始数据
             var messagesToSend = new List<Message>();
             
-            // 🔥 强制添加全局用户配置系统提示词（因为是必填项）
+            // 🔥 生成全局用户配置系统提示词（因为是必填项）
+            string userProfileSystemPrompt = null;
             if (_appData?.UserProfile != null)
             {
                 // 临时启用以生成系统提示词
                 bool wasEnabled = _appData.UserProfile.IsEnabled;
                 _appData.UserProfile.IsEnabled = true;
-                
-                var systemPrompt = _appData.UserProfile.GenerateSystemPrompt();
-                if (!string.IsNullOrWhiteSpace(systemPrompt))
+                userProfileSystemPrompt = _appData.UserProfile.GenerateSystemPrompt();
+                _appData.UserProfile.IsEnabled = wasEnabled;
+            }
+
+            // ⭐ 尝试使用对话记忆摘要系统
+            if (CurrentConversation != null && 
+                CurrentConversation.EnableSummary && 
+                _memoryService != null && 
+                _memoryService.IsSummarizerConfigured)
+            {
+                try
+                {
+                    // 获取最新的用户消息（可能有附件）
+                    var latestUserMsg = allMessages.LastOrDefault(m => m.Role == MessageRole.User);
+
+                    // 使用摘要系统构建消息
+                    var summaryMessages = _memoryService.PrepareMessagesWithSummary(
+                        CurrentConversation,
+                        userProfileSystemPrompt,
+                        latestUserMsg);
+
+                    if (summaryMessages != null && summaryMessages.Count > 0)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"✅ 使用对话摘要系统构建消息，共 {summaryMessages.Count} 条");
+                        return summaryMessages;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 摘要系统构建失败，使用传统方式: {ex.Message}");
+                }
+            }
+
+            // 📝 传统方式：只保留最近 20 条消息（10轮对话）
+            const int MAX_MESSAGES = 20;
+            var recentMessages = allMessages.Count > MAX_MESSAGES 
+                ? allMessages.Skip(allMessages.Count - MAX_MESSAGES).ToList() 
+                : allMessages.ToList();
+            
+            // 添加用户配置系统提示词
+            if (!string.IsNullOrWhiteSpace(userProfileSystemPrompt))
+            {
+                messagesToSend.Add(new Message
+                {
+                    Role = MessageRole.System,
+                    Content = userProfileSystemPrompt,
+                    Timestamp = DateTime.Now
+                });
+                System.Diagnostics.Debug.WriteLine($"✅ 已添加全局用户配置到消息中");
+            }
+
+            // ⭐ 如果对话有历史摘要（但摘要服务不可用），仍然使用摘要
+            if (CurrentConversation != null && !string.IsNullOrWhiteSpace(CurrentConversation.GlobalSummary))
+            {
+                var summaryPrompt = _memoryService?.GetSummaryPrompt(CurrentConversation);
+                if (!string.IsNullOrWhiteSpace(summaryPrompt))
                 {
                     messagesToSend.Add(new Message
                     {
                         Role = MessageRole.System,
-                        Content = systemPrompt,
+                        Content = summaryPrompt,
                         Timestamp = DateTime.Now
                     });
-                    System.Diagnostics.Debug.WriteLine($"✅ 已添加全局用户配置到消息中");
+                    System.Diagnostics.Debug.WriteLine($"✅ 已添加历史摘要到消息中");
                 }
-                
-                // 恢复原始状态
-                _appData.UserProfile.IsEnabled = wasEnabled;
             }
             
             for (int i = 0; i < recentMessages.Count; i++)
@@ -1617,7 +1788,7 @@ namespace OMNINET.ViewModels
             }
             
             // ⚠️ 调试：统计最终发送的消息
-            System.Diagnostics.Debug.WriteLine($"📤 PrepareMessagesForApi完成：");
+            System.Diagnostics.Debug.WriteLine($"📤 PrepareMessagesForApi完成（传统方式）：");
             System.Diagnostics.Debug.WriteLine($"   输入消息数: {allMessages.Count}");
             System.Diagnostics.Debug.WriteLine($"   输出消息数: {messagesToSend.Count}");
             var messagesWithAttachments = messagesToSend.Count(m => m.Attachments != null && m.Attachments.Count > 0);
@@ -1802,6 +1973,144 @@ namespace OMNINET.ViewModels
 
             System.Diagnostics.Debug.WriteLine($"🔍 联网搜索状态更新: {WebSearchStatusMessage}");
         }
+
+        #region 优雅关闭
+
+        /// <summary>
+        /// 优雅关闭 ViewModel，停止所有后台任务
+        /// </summary>
+        /// <param name="timeout">最大等待时间</param>
+        public async System.Threading.Tasks.Task ShutdownAsync(TimeSpan timeout)
+        {
+            System.Diagnostics.Debug.WriteLine("🛑 [ViewModel] 开始关闭...");
+
+            // 1. 停止流式输出
+            _streamingUITimer?.Stop();
+            _cancellationTokenSource?.Cancel();
+
+            // 2. 关闭记忆服务（包括后台摘要任务）
+            if (_memoryService != null)
+            {
+                try
+                {
+                    await _memoryService.ShutdownAsync(timeout);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ [ViewModel] 关闭记忆服务时出错: {ex.Message}");
+                }
+            }
+
+            // 3. 释放 CancellationTokenSource
+            try
+            {
+                _cancellationTokenSource?.Dispose();
+                _cancellationTokenSource = null;
+            }
+            catch (ObjectDisposedException)
+            {
+                // 已被释放，忽略
+            }
+
+            System.Diagnostics.Debug.WriteLine("✅ [ViewModel] 已关闭");
+        }
+
+        #endregion
+
+        #region 流式输出缓冲区方法
+
+        /// <summary>
+        /// 初始化流式输出缓冲区
+        /// </summary>
+        private void InitStreamingBuffer(Message targetMessage)
+        {
+            lock (_streamingBufferLock)
+            {
+                _streamingBuffer.Clear();
+                _currentStreamingMessage = targetMessage;
+            }
+
+            // 在 UI 线程创建和启动定时器
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                if (_streamingUITimer == null)
+                {
+                    _streamingUITimer = new DispatcherTimer
+                    {
+                        Interval = TimeSpan.FromMilliseconds(STREAMING_UI_REFRESH_INTERVAL_MS)
+                    };
+                    _streamingUITimer.Tick += StreamingUITimer_Tick;
+                }
+                _streamingUITimer.Start();
+                System.Diagnostics.Debug.WriteLine($"🚀 [StreamingBuffer] 定时器已启动，刷新间隔: {STREAMING_UI_REFRESH_INTERVAL_MS}ms");
+            });
+        }
+
+        /// <summary>
+        /// 向流式输出缓冲区追加数据（线程安全）
+        /// </summary>
+        private void AppendToStreamingBuffer(string chunk)
+        {
+            if (string.IsNullOrEmpty(chunk)) return;
+
+            lock (_streamingBufferLock)
+            {
+                _streamingBuffer.Append(chunk);
+            }
+        }
+
+        /// <summary>
+        /// 定时器刷新 UI（Debounce 机制）
+        /// </summary>
+        private void StreamingUITimer_Tick(object sender, EventArgs e)
+        {
+            string currentContent;
+            Message targetMessage;
+
+            lock (_streamingBufferLock)
+            {
+                if (_currentStreamingMessage == null) return;
+                
+                currentContent = _streamingBuffer.ToString();
+                targetMessage = _currentStreamingMessage;
+            }
+
+            // 仅当内容变化时更新 UI
+            if (targetMessage.Content != currentContent)
+            {
+                targetMessage.Content = currentContent;
+            }
+        }
+
+        /// <summary>
+        /// 结束流式输出，停止定时器并强制最终刷新
+        /// </summary>
+        private void FinalizeStreamingBuffer()
+        {
+            // 停止定时器
+            _streamingUITimer?.Stop();
+
+            string finalContent;
+            Message targetMessage;
+
+            lock (_streamingBufferLock)
+            {
+                finalContent = _streamingBuffer.ToString();
+                targetMessage = _currentStreamingMessage;
+                _currentStreamingMessage = null;
+            }
+
+            // 强制最终刷新，确保所有数据都已同步
+            if (targetMessage != null && targetMessage.Content != finalContent)
+            {
+                targetMessage.Content = finalContent;
+                System.Diagnostics.Debug.WriteLine($"✅ [StreamingBuffer] 最终刷新完成，长度: {finalContent.Length} 字符");
+            }
+
+            System.Diagnostics.Debug.WriteLine($"✅ [StreamingBuffer] 缓冲区已清理，定时器已停止");
+        }
+
+        #endregion
     }
 
     /// <summary>

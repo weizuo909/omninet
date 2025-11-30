@@ -201,6 +201,9 @@
     <Compile Include="Models\ToolStep.cs" />
     <Compile Include="Models\UserProfile.cs" />
     <Compile Include="Models\WebSearchConfig.cs" />
+    <Compile Include="Models\ChatMessageRecord.cs" />
+    <Compile Include="Models\ConversationState.cs" />
+    <Compile Include="Models\ContextBuildOptions.cs" />
     <Compile Include="Services\ApiService.cs" />
     <Compile Include="Services\DataService.cs" />
     <Compile Include="Services\ExchangeRateService.cs" />
@@ -220,6 +223,13 @@
     <Compile Include="Services\Tokenizers\GeminiTokenizer.cs" />
     <Compile Include="Services\Tokenizers\DeepSeekTokenizer.cs" />
     <Compile Include="Services\Tokenizers\GrokTokenizer.cs" />
+    <Compile Include="Services\IMessageSummarizer.cs" />
+    <Compile Include="Services\Gpt5NanoSummarizer.cs" />
+    <Compile Include="Services\ConversationSummaryManager.cs" />
+    <Compile Include="Services\ConversationContextBuilder.cs" />
+    <Compile Include="Services\IMainModelClient.cs" />
+    <Compile Include="Services\ChatOrchestrator.cs" />
+    <Compile Include="Services\ConversationMemoryService.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="Views\InputDialog.xaml.cs">
       <DependentUpon>InputDialog.xaml</DependentUpon>

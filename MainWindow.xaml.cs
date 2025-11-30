@@ -1227,23 +1227,7 @@ namespace OMNINET
                     
                     // 双击 ESC：直接退出程序
                     System.Diagnostics.Debug.WriteLine("✓ 双击 ESC 检测到，直接退出程序");
-                    _isReallyClosing = true;
-                    
-                    _imageServer?.Stop();
-                    _imageServer?.Dispose();
-                    SaveUiLayout();
-                    
-                    try
-                    {
-                        _viewModel?.SaveData();
-                        System.Diagnostics.Debug.WriteLine("✓ 双击ESC退出，配置已保存");
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"✗ 保存配置失败：{ex.Message}");
-                    }
-                    
-                    Application.Current.Shutdown();
+                    PerformGracefulExitAndShutdown();
                 }
                 else
                 {
@@ -1293,16 +1277,7 @@ namespace OMNINET
                                 break;
                                 
                             case CloseAction.Exit:
-                                _isReallyClosing = true;
-                                _imageServer?.Stop();
-                                _imageServer?.Dispose();
-                                SaveUiLayout();
-                                try
-                                {
-                                    _viewModel?.SaveData();
-                                }
-                                catch { }
-                                Application.Current.Shutdown();
+                                PerformGracefulExitAndShutdown();
                                 break;
                         }
                     };
@@ -4298,24 +4273,8 @@ namespace OMNINET
             // 退出程序
             var exitItem = new System.Windows.Forms.ToolStripMenuItem("✕ 退出程序");
             exitItem.Click += (s, e) => {
-                _isReallyClosing = true;
-                
-                // ⭐ 停止本地图片服务器
-                _imageServer?.Stop();
-                _imageServer?.Dispose();
-                
-                // ⭐ 退出前保存所有配置
-                try
-                {
-                    _viewModel?.SaveData();
-                    System.Diagnostics.Debug.WriteLine("✓ 配置已保存（从托盘退出）");
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"✗ 保存配置失败：{ex.Message}");
-                }
-                
-                Application.Current.Shutdown();
+                System.Diagnostics.Debug.WriteLine("✓ 从托盘菜单退出程序");
+                PerformGracefulExitAndShutdown();
             };
             contextMenu.Items.Add(exitItem);
             
@@ -4681,32 +4640,8 @@ namespace OMNINET
                         break;
                         
                     case CloseAction.Exit:
-                        // ⭐ 彻底退出前先保存所有配置
-                        _isReallyClosing = true;
-                        
-                        // ⚠️ 智能焦点跟随已禁用
-                        // _focusTrackingTimer?.Stop();
-                        // System.Diagnostics.Debug.WriteLine("✓ 智能焦点跟随定时器已停止");
-                        
-                        // ⭐ 停止本地图片服务器
-                        _imageServer?.Stop();
-                        _imageServer?.Dispose();
-                        
-                        // ⭐ 保存 UI 布局设置
-                        SaveUiLayout();
-                        
-                        // 同步保存数据（确保配置不丢失）
-                        try
-                        {
-                            _viewModel?.SaveData();
-                            System.Diagnostics.Debug.WriteLine("✓ 配置已保存（含主题设置和UI布局）");
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"✗ 保存配置失败：{ex.Message}");
-                        }
-                        
-                        Application.Current.Shutdown();
+                        // ⭐ 彻底退出前执行优雅关闭
+                        PerformGracefulExitAndShutdown();
                         break;
                         
                     case CloseAction.Cancel:
@@ -4717,34 +4652,8 @@ namespace OMNINET
                 return;
             }
             
-            // 真正关闭时清理资源（异步，避免阻塞关闭）
-            Task.Run(() =>
-            {
-                try
-                {
-                    _hotKeyHelper?.Unregister();
-                    _altSpaceHotKey?.Unregister(); // ✅ 注销 Alt+Space 热键
-                }
-                catch { }
-                
-                try
-                {
-                    Dispatcher.Invoke(() =>
-                    {
-                        _notifyIcon?.Dispose();
-                        _notifyIcon = null;
-                    });
-                }
-                catch { }
-            });
-            
-            // 取消订阅系统主题变化事件
-            try
-            {
-                Helpers.ThemeManager.SystemThemeChanged -= OnSystemThemeChanged;
-                Helpers.ThemeManager.StopMonitoringSystemTheme();
-            }
-            catch { }
+            // 如果是真正关闭（_isReallyClosing = true），优雅关闭已在 PerformGracefulShutdownAsync 中完成
+            // 这里不需要额外的清理代码
         }
         
         /// <summary>
@@ -7177,6 +7086,99 @@ namespace OMNINET
                 
                 System.Diagnostics.Debug.WriteLine("✓ 目录面板滑出收起");
             }
+        }
+
+        #endregion
+
+        #region 优雅退出机制
+
+        /// <summary>
+        /// 执行优雅退出（异步版本，等待后台任务完成）
+        /// </summary>
+        private async Task PerformGracefulShutdownAsync()
+        {
+            System.Diagnostics.Debug.WriteLine("🛑 [MainWindow] 开始优雅退出...");
+            
+            _isReallyClosing = true;
+            
+            try
+            {
+                // 1. 停止本地图片服务器
+                System.Diagnostics.Debug.WriteLine("   ⏹️ 停止图片服务器...");
+                _imageServer?.Stop();
+                _imageServer?.Dispose();
+                
+                // 2. 保存 UI 布局
+                System.Diagnostics.Debug.WriteLine("   💾 保存 UI 布局...");
+                SaveUiLayout();
+                
+                // 3. 优雅关闭 ViewModel（包括后台摘要任务）
+                if (_viewModel != null)
+                {
+                    System.Diagnostics.Debug.WriteLine("   ⏹️ 关闭后台任务...");
+                    try
+                    {
+                        await _viewModel.ShutdownAsync(TimeSpan.FromSeconds(3));
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"   ⚠️ 关闭后台任务时出错: {ex.Message}");
+                    }
+                    
+                    // 保存数据
+                    System.Diagnostics.Debug.WriteLine("   💾 保存数据...");
+                    try
+                    {
+                        _viewModel.SaveData();
+                        System.Diagnostics.Debug.WriteLine("   ✅ 数据已保存");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"   ⚠️ 保存数据失败: {ex.Message}");
+                    }
+                }
+                
+                // 4. 注销热键
+                System.Diagnostics.Debug.WriteLine("   ⏹️ 注销热键...");
+                try
+                {
+                    _hotKeyHelper?.Unregister();
+                    _altSpaceHotKey?.Unregister();
+                }
+                catch { }
+                
+                // 5. 清理托盘图标
+                System.Diagnostics.Debug.WriteLine("   ⏹️ 清理托盘图标...");
+                try
+                {
+                    _notifyIcon?.Dispose();
+                    _notifyIcon = null;
+                }
+                catch { }
+                
+                // 6. 取消订阅系统主题变化事件
+                try
+                {
+                    Helpers.ThemeManager.SystemThemeChanged -= OnSystemThemeChanged;
+                    Helpers.ThemeManager.StopMonitoringSystemTheme();
+                }
+                catch { }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ [MainWindow] 优雅退出时出错: {ex.Message}");
+            }
+            
+            System.Diagnostics.Debug.WriteLine("✅ [MainWindow] 优雅退出完成");
+        }
+
+        /// <summary>
+        /// 执行优雅退出并关闭应用程序
+        /// </summary>
+        private async void PerformGracefulExitAndShutdown()
+        {
+            await PerformGracefulShutdownAsync();
+            Application.Current.Shutdown();
         }
 
         #endregion

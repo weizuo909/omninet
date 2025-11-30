@@ -104,62 +104,77 @@ namespace OMNINET.Services
                     System.Diagnostics.Debug.WriteLine($"💾 [保存前] ThemeSettings.ThemeMode: {data.ThemeSettings.ThemeMode}");
                     
                     // ⭐⭐⭐ 保护机制：确保字体名称的一致性（中英文名称映射）
+                    // 使用 Dispatcher 确保在 UI 线程访问主窗口属性
                     try
                     {
-                        var mainWindow = System.Windows.Application.Current.MainWindow;
-                        if (mainWindow != null && mainWindow.FontFamily != null)
+                        var app = System.Windows.Application.Current;
+                        if (app != null && app.Dispatcher != null)
                         {
-                            var mainWindowFont = mainWindow.FontFamily.Source;
-                            
-                            // 检查是否是同一字体的不同名称表示（如 "楷体" vs "KaiTi"）
-                            bool isSameFont = false;
-                            if (!string.IsNullOrEmpty(mainWindowFont) && !string.IsNullOrEmpty(data.ThemeSettings.FontFamily))
+                            app.Dispatcher.Invoke(() =>
                             {
-                                // 直接相等
-                                if (mainWindowFont.Equals(data.ThemeSettings.FontFamily, StringComparison.OrdinalIgnoreCase))
+                                try
                                 {
-                                    isSameFont = true;
+                                    var mainWindow = app.MainWindow;
+                                    if (mainWindow != null && mainWindow.FontFamily != null)
+                                    {
+                                        var mainWindowFont = mainWindow.FontFamily.Source;
+                                        
+                                        // 检查是否是同一字体的不同名称表示（如 "楷体" vs "KaiTi"）
+                                        bool isSameFont = false;
+                                        if (!string.IsNullOrEmpty(mainWindowFont) && !string.IsNullOrEmpty(data.ThemeSettings.FontFamily))
+                                        {
+                                            // 直接相等
+                                            if (mainWindowFont.Equals(data.ThemeSettings.FontFamily, StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                isSameFont = true;
+                                            }
+                                            // 检查中英文映射关系
+                                            else if ((mainWindowFont == "KaiTi" && data.ThemeSettings.FontFamily == "楷体") ||
+                                                     (mainWindowFont == "楷体" && data.ThemeSettings.FontFamily == "KaiTi") ||
+                                                     (mainWindowFont == "SimSun" && data.ThemeSettings.FontFamily == "宋体") ||
+                                                     (mainWindowFont == "宋体" && data.ThemeSettings.FontFamily == "SimSun") ||
+                                                     (mainWindowFont == "SimHei" && data.ThemeSettings.FontFamily == "黑体") ||
+                                                     (mainWindowFont == "黑体" && data.ThemeSettings.FontFamily == "SimHei") ||
+                                                     (mainWindowFont == "FangSong" && data.ThemeSettings.FontFamily == "仿宋") ||
+                                                     (mainWindowFont == "仿宋" && data.ThemeSettings.FontFamily == "FangSong") ||
+                                                     (mainWindowFont == "Microsoft YaHei" && data.ThemeSettings.FontFamily == "微软雅黑") ||
+                                                     (mainWindowFont == "微软雅黑" && data.ThemeSettings.FontFamily == "Microsoft YaHei") ||
+                                                     (mainWindowFont == "Microsoft YaHei UI" && data.ThemeSettings.FontFamily == "微软雅黑 UI") ||
+                                                     (mainWindowFont == "微软雅黑 UI" && data.ThemeSettings.FontFamily == "Microsoft YaHei UI"))
+                                            {
+                                                isSameFont = true;
+                                                System.Diagnostics.Debug.WriteLine($"✅ [保存前] 字体名称映射匹配: {mainWindowFont} ↔ {data.ThemeSettings.FontFamily}");
+                                            }
+                                        }
+                                        
+                                        // 只有当字体真的不同时才需要同步（避免覆盖用户的新选择）
+                                        if (!isSameFont && !string.IsNullOrEmpty(mainWindowFont) && 
+                                            data.ThemeSettings.FontFamily == "Microsoft YaHei UI") // 只有默认字体才覆盖
+                                        {
+                                            System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] 检测到使用默认字体，同步主窗口字体");
+                                            System.Diagnostics.Debug.WriteLine($"  - ThemeSettings.FontFamily: {data.ThemeSettings.FontFamily}");
+                                            System.Diagnostics.Debug.WriteLine($"  - 主窗口FontFamily: {mainWindowFont}");
+                                            
+                                            // 使用主窗口的字体
+                                            data.ThemeSettings.FontFamily = mainWindowFont;
+                                            
+                                            System.Diagnostics.Debug.WriteLine($"✅ [保存前] FontFamily 已同步为主窗口字体: {mainWindowFont}");
+                                        }
+                                        
+                                        // 同时同步字体大小
+                                        if (mainWindow.FontSize > 0 && Math.Abs(mainWindow.FontSize - data.ThemeSettings.FontSize) > 0.1)
+                                        {
+                                            System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] 字体大小不一致: ThemeSettings={data.ThemeSettings.FontSize}, 主窗口={mainWindow.FontSize}");
+                                            data.ThemeSettings.FontSize = mainWindow.FontSize;
+                                            System.Diagnostics.Debug.WriteLine($"✅ [保存前] FontSize 已同步为主窗口字体大小: {mainWindow.FontSize}");
+                                        }
+                                    }
                                 }
-                                // 检查中英文映射关系
-                                else if ((mainWindowFont == "KaiTi" && data.ThemeSettings.FontFamily == "楷体") ||
-                                         (mainWindowFont == "楷体" && data.ThemeSettings.FontFamily == "KaiTi") ||
-                                         (mainWindowFont == "SimSun" && data.ThemeSettings.FontFamily == "宋体") ||
-                                         (mainWindowFont == "宋体" && data.ThemeSettings.FontFamily == "SimSun") ||
-                                         (mainWindowFont == "SimHei" && data.ThemeSettings.FontFamily == "黑体") ||
-                                         (mainWindowFont == "黑体" && data.ThemeSettings.FontFamily == "SimHei") ||
-                                         (mainWindowFont == "FangSong" && data.ThemeSettings.FontFamily == "仿宋") ||
-                                         (mainWindowFont == "仿宋" && data.ThemeSettings.FontFamily == "FangSong") ||
-                                         (mainWindowFont == "Microsoft YaHei" && data.ThemeSettings.FontFamily == "微软雅黑") ||
-                                         (mainWindowFont == "微软雅黑" && data.ThemeSettings.FontFamily == "Microsoft YaHei") ||
-                                         (mainWindowFont == "Microsoft YaHei UI" && data.ThemeSettings.FontFamily == "微软雅黑 UI") ||
-                                         (mainWindowFont == "微软雅黑 UI" && data.ThemeSettings.FontFamily == "Microsoft YaHei UI"))
+                                catch (Exception innerEx)
                                 {
-                                    isSameFont = true;
-                                    System.Diagnostics.Debug.WriteLine($"✅ [保存前] 字体名称映射匹配: {mainWindowFont} ↔ {data.ThemeSettings.FontFamily}");
+                                    System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] Dispatcher内同步字体失败: {innerEx.Message}");
                                 }
-                            }
-                            
-                            // 只有当字体真的不同时才需要同步（避免覆盖用户的新选择）
-                            if (!isSameFont && !string.IsNullOrEmpty(mainWindowFont) && 
-                                data.ThemeSettings.FontFamily == "Microsoft YaHei UI") // 只有默认字体才覆盖
-                            {
-                                System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] 检测到使用默认字体，同步主窗口字体");
-                                System.Diagnostics.Debug.WriteLine($"  - ThemeSettings.FontFamily: {data.ThemeSettings.FontFamily}");
-                                System.Diagnostics.Debug.WriteLine($"  - 主窗口FontFamily: {mainWindowFont}");
-                                
-                                // 使用主窗口的字体
-                                data.ThemeSettings.FontFamily = mainWindowFont;
-                                
-                                System.Diagnostics.Debug.WriteLine($"✅ [保存前] FontFamily 已同步为主窗口字体: {mainWindowFont}");
-                            }
-                            
-                            // 同时同步字体大小
-                            if (mainWindow.FontSize > 0 && Math.Abs(mainWindow.FontSize - data.ThemeSettings.FontSize) > 0.1)
-                            {
-                                System.Diagnostics.Debug.WriteLine($"⚠️ [保存前] 字体大小不一致: ThemeSettings={data.ThemeSettings.FontSize}, 主窗口={mainWindow.FontSize}");
-                                data.ThemeSettings.FontSize = mainWindow.FontSize;
-                                System.Diagnostics.Debug.WriteLine($"✅ [保存前] FontSize 已同步为主窗口字体大小: {mainWindow.FontSize}");
-                            }
+                            });
                         }
                     }
                     catch (Exception syncEx)

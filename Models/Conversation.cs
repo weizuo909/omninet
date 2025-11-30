@@ -59,6 +59,31 @@ namespace OMNINET.Models
         [Newtonsoft.Json.JsonIgnore]
         public string PendingInput { get; set; }
 
+        #region 对话记忆与摘要系统字段
+
+        /// <summary>
+        /// 对话全局摘要，使用 gpt-5-nano 维护
+        /// 表示：从开头到 GlobalSummaryUpToIndex 的所有内容的压缩摘要
+        /// </summary>
+        public string GlobalSummary { get; set; }
+
+        /// <summary>
+        /// GlobalSummary 已覆盖的最后一条消息索引（Messages 的下标），-1 表示尚未有摘要
+        /// </summary>
+        public int GlobalSummaryUpToIndex { get; set; }
+
+        /// <summary>
+        /// 是否启用对话摘要功能（可单独为每个对话设置）
+        /// </summary>
+        public bool EnableSummary { get; set; }
+
+        /// <summary>
+        /// 摘要最后更新时间
+        /// </summary>
+        public DateTime? SummaryUpdatedAt { get; set; }
+
+        #endregion
+
         public Conversation()
         {
             Id = Guid.NewGuid().ToString();
@@ -70,6 +95,12 @@ namespace OMNINET.Models
             TotalCompletionTokens = 0;
             IsSelected = false;
             PendingInput = string.Empty;
+            
+            // 摘要系统初始化
+            GlobalSummary = null;
+            GlobalSummaryUpToIndex = -1;
+            EnableSummary = true;
+            SummaryUpdatedAt = null;
         }
     }
 

@@ -700,10 +700,10 @@ namespace OMNINET.Views
                 {
                     httpClient.Timeout = TimeSpan.FromSeconds(15);
 
-                    // 使用默认模型发起测试请求
+                    // ⭐ 使用通用模型发起测试请求（gpt-4o-mini 是大多数 API 提供商都支持的模型）
                     var requestData = new
                     {
-                        model = "gpt-5-nano",
+                        model = "gpt-4o-mini",
                         messages = new[] 
                         { 
                             new { role = "user", content = "Hi" } 

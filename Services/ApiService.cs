@@ -304,9 +304,12 @@ namespace OMNINET.Services
         {
             var messagesArray = new List<object>();
             
-            System.Diagnostics.Debug.WriteLine($"🔨 BuildRequestBody开始：");
-            System.Diagnostics.Debug.WriteLine($"   消息数量: {messages.Count}");
+            System.Diagnostics.Debug.WriteLine($"════════════════════════════════════════════════════════════");
+            System.Diagnostics.Debug.WriteLine($"🔨 BuildRequestBody - 发送给API的消息列表：");
+            System.Diagnostics.Debug.WriteLine($"   消息总数: {messages.Count}");
+            System.Diagnostics.Debug.WriteLine($"────────────────────────────────────────────────────────────");
             
+            int msgIndex = 0;
             foreach (var msg in messages)
             {
                 var role = msg.Role.ToString().ToLower();
@@ -314,7 +317,34 @@ namespace OMNINET.Services
                 // 检查是否有图片附件
                 bool hasImages = msg.Attachments != null && msg.Attachments.Any(a => a.Type == ContentType.Image);
                 
-                System.Diagnostics.Debug.WriteLine($"   消息 [{role}]: 附件数={msg.Attachments?.Count ?? 0}, 有图片={hasImages}");
+                // 判断消息类型
+                string marker = "";
+                if (role == "system")
+                {
+                    bool hasSummary = msg.Content?.Contains("历史对话背景") == true;
+                    marker = hasSummary ? " 📚【含历史摘要】" : " 📋【系统提示】";
+                }
+                else if (role == "user")
+                {
+                    marker = msgIndex == messages.Count - 1 || msgIndex == messages.Count - 2 
+                        ? " 🔴【当前消息】" 
+                        : " 📜【历史消息】";
+                }
+                else if (role == "assistant")
+                {
+                    marker = " 📜【历史回复】";
+                }
+                
+                string preview = msg.Content?.Length > 50 
+                    ? msg.Content.Substring(0, 50).Replace("\n", "\\n") + "..." 
+                    : msg.Content?.Replace("\n", "\\n") ?? "(空)";
+                
+                System.Diagnostics.Debug.WriteLine($"   [{msgIndex}] {role}{marker}: \"{preview}\"");
+                if (hasImages)
+                {
+                    System.Diagnostics.Debug.WriteLine($"       附件: {msg.Attachments.Count} 个图片");
+                }
+                msgIndex++;
 
                 if (hasImages)
                 {
@@ -362,6 +392,8 @@ namespace OMNINET.Services
                     messagesArray.Add(new { role, content = msg.Content ?? "" });
                 }
             }
+            
+            System.Diagnostics.Debug.WriteLine($"════════════════════════════════════════════════════════════");
 
             // 构建请求数据（使用动态对象以便条件添加字段）
             var requestDict = new Dictionary<string, object>

@@ -16,10 +16,12 @@ namespace OMNINET.Services
     {
         private HttpListener _listener;
         private Thread _serverThread;
-        private bool _isRunning;
+        private volatile bool _isRunning; // volatile 确保多线程可见性
+        private volatile bool _isDisposed;
         private readonly string _basePath;
         private readonly int _port;
         private string _prefix; // 移除 readonly，允许动态切换端口时修改
+        private readonly ManualResetEventSlim _stopEvent = new ManualResetEventSlim(false);
 
         /// <summary>
         /// 服务器地址（例如：http://localhost:8888/）
@@ -114,7 +116,7 @@ namespace OMNINET.Services
         }
 
         /// <summary>
-        /// 停止服务器
+        /// 停止服务器（线程安全，可重复调用）
         /// </summary>
         public void Stop()
         {
@@ -123,8 +125,27 @@ namespace OMNINET.Services
             try
             {
                 _isRunning = false;
-                _listener?.Stop();
-                _listener?.Close();
+                _stopEvent.Set(); // 通知后台线程停止
+                
+                // 优雅关闭 HttpListener
+                try
+                {
+                    _listener?.Stop();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // 已被释放，忽略
+                }
+                
+                // 等待后台线程结束（最多等待 1 秒）
+                if (_serverThread != null && _serverThread.IsAlive)
+                {
+                    if (!_serverThread.Join(TimeSpan.FromSeconds(1)))
+                    {
+                        System.Diagnostics.Debug.WriteLine("⚠️ 图片服务器线程未能在1秒内停止");
+                    }
+                }
+                
                 System.Diagnostics.Debug.WriteLine("✅ 图片服务器已停止");
             }
             catch (Exception ex)
@@ -138,23 +159,62 @@ namespace OMNINET.Services
         /// </summary>
         private void HandleRequests()
         {
-            while (_isRunning)
+            while (_isRunning && !_stopEvent.IsSet)
             {
                 try
                 {
-                    var context = _listener.GetContext();
-                    Task.Run(() => ProcessRequest(context));
+                    // 使用异步方式获取上下文，以便检查停止信号
+                    var asyncResult = _listener.BeginGetContext(null, null);
+                    
+                    // 等待请求或停止信号（最多等待 500ms 后重新检查）
+                    int waitResult = WaitHandle.WaitAny(new[]
+                    {
+                        asyncResult.AsyncWaitHandle,
+                        _stopEvent.WaitHandle
+                    }, TimeSpan.FromMilliseconds(500));
+                    
+                    if (_stopEvent.IsSet || !_isRunning)
+                    {
+                        // 收到停止信号，退出循环
+                        break;
+                    }
+                    
+                    if (waitResult == 0)
+                    {
+                        // 有新请求到来
+                        try
+                        {
+                            var context = _listener.EndGetContext(asyncResult);
+                            Task.Run(() => ProcessRequest(context));
+                        }
+                        catch (ObjectDisposedException)
+                        {
+                            // Listener 已被释放，退出循环
+                            break;
+                        }
+                    }
+                    // waitResult == WaitHandle.WaitTimeout 时继续循环检查
                 }
                 catch (HttpListenerException)
                 {
                     // 服务器停止时会抛出异常，这是正常的
                     break;
                 }
+                catch (ObjectDisposedException)
+                {
+                    // Listener 已被释放，退出循环
+                    break;
+                }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"⚠️ 处理请求时出错: {ex.Message}");
+                    if (_isRunning)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ 处理请求时出错: {ex.Message}");
+                    }
                 }
             }
+            
+            System.Diagnostics.Debug.WriteLine("✅ 图片服务器请求处理线程已退出");
         }
 
         /// <summary>
@@ -304,8 +364,28 @@ namespace OMNINET.Services
         /// </summary>
         public void Dispose()
         {
+            if (_isDisposed) return;
+            _isDisposed = true;
+            
             Stop();
-            _listener?.Close();
+            
+            try
+            {
+                _listener?.Close();
+            }
+            catch (ObjectDisposedException)
+            {
+                // 已被释放，忽略
+            }
+            
+            try
+            {
+                _stopEvent?.Dispose();
+            }
+            catch (ObjectDisposedException)
+            {
+                // 已被释放，忽略
+            }
         }
     }
 }
