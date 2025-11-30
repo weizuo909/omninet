@@ -202,11 +202,18 @@ namespace OMNINET.Services
 
         /// <summary>
         /// 执行一次摘要更新
+        /// 
+        /// ⭐⭐⭐ 核心设计原则：
+        /// 1. 摘要区间：[0..SummaryCoveredIndex] 是连续的前缀
+        /// 2. 本次处理区间：[SummaryCoveredIndex+1..endIndex]
+        /// 3. endIndex = total - KeepTailCount - 1（尾部保留区不摘要）
+        /// 4. 所有索引都以 state.Messages 为准
         /// </summary>
         private async Task UpdateSummaryOnceAsync()
         {
             List<ChatMessageRecord> slice;
-            int targetIndex;
+            int startIndex;
+            int endIndex;
             string oldSummary;
 
             // 1. 锁内确定要处理的区间，并复制需要的消息内容
@@ -220,38 +227,38 @@ namespace OMNINET.Services
                 }
 
                 // 使用 KeepTailCount 计算尾部保护区
-                // KeepTailCount 表示最后几条消息不参与摘要（保留原文）
                 int keepTailCount = _options.KeepTailCount;
                 if (keepTailCount < 0) keepTailCount = 0;
                 if (keepTailCount > total) keepTailCount = total;
 
-                // 计算可摘要区域的最后一条消息索引
-                // tailStartIndex 是尾部保护区的起始索引
-                int tailStartIndex = total - keepTailCount;
-                targetIndex = tailStartIndex - 1;
+                // ⭐ 计算可摘要区间
+                // 摘要区间 = [0..endIndex]，其中 endIndex = total - keepTailCount - 1
+                // 本次处理区间 = [startIndex..endIndex]
+                startIndex = Math.Max(0, _state.GlobalSummaryUpToIndex + 1);
+                endIndex = total - keepTailCount - 1;
                 
-                if (targetIndex < 0)
+                System.Diagnostics.Debug.WriteLine($"📊 [SummaryManager] 计算摘要区间:");
+                System.Diagnostics.Debug.WriteLine($"   总消息数: {total}, 尾部保留: {keepTailCount}");
+                System.Diagnostics.Debug.WriteLine($"   当前摘要覆盖: {_state.GlobalSummaryUpToIndex}");
+                System.Diagnostics.Debug.WriteLine($"   本次处理区间: [{startIndex}..{endIndex}]");
+                
+                if (endIndex < 0)
                 {
-                    System.Diagnostics.Debug.WriteLine($"📭 [SummaryManager] 消息数不足，无需摘要 (总数: {total}, 尾部保留: {keepTailCount}, 需要至少 {keepTailCount + 1} 条才开始摘要)");
+                    System.Diagnostics.Debug.WriteLine($"📭 [SummaryManager] 消息数不足，无需摘要 (需要至少 {keepTailCount + 1} 条)");
                     return;
                 }
 
-                if (_state.GlobalSummaryUpToIndex >= targetIndex)
+                if (endIndex < startIndex)
                 {
-                    System.Diagnostics.Debug.WriteLine("⏭️ [SummaryManager] 无新增历史需要处理");
-                    return;
-                }
-
-                int startIndex = _state.GlobalSummaryUpToIndex + 1;
-                if (startIndex > targetIndex)
-                {
+                    // 尾部几条都要原文发送，没有新的可摘要消息
+                    System.Diagnostics.Debug.WriteLine($"⏭️ [SummaryManager] 无可摘要区间: start={startIndex}, end={endIndex}");
                     return;
                 }
 
                 // 复制需要处理的消息到本地列表
                 slice = _state.Messages
                     .Skip(startIndex)
-                    .Take(targetIndex - startIndex + 1)
+                    .Take(endIndex - startIndex + 1)
                     .Select(m => new ChatMessageRecord
                     {
                         Role = m.Role,
@@ -269,7 +276,7 @@ namespace OMNINET.Services
 
                 oldSummary = _state.GlobalSummary;
 
-                System.Diagnostics.Debug.WriteLine($"📊 [SummaryManager] 准备处理 {slice.Count} 条消息 (索引 {startIndex} 到 {targetIndex})，总内容长度: {totalPendingChars} 字符");
+                System.Diagnostics.Debug.WriteLine($"📊 [SummaryManager] 准备处理 {slice.Count} 条消息 (索引 {startIndex} 到 {endIndex})，总内容长度: {totalPendingChars} 字符");
             }
 
             // 2. 锁外：对 slice 做段落级小摘要，生成 newChunk
@@ -301,12 +308,13 @@ namespace OMNINET.Services
             string newChunk = sbNew.ToString().Trim();
             if (string.IsNullOrWhiteSpace(newChunk))
             {
-                // 即使没有有效文本，也要标记摘要覆盖到 targetIndex
+                // 即使没有有效文本，也要标记摘要覆盖到 endIndex
                 lock (_state.SyncRoot)
                 {
-                    _state.GlobalSummaryUpToIndex = targetIndex;
+                    int oldIdx = _state.GlobalSummaryUpToIndex;
+                    _state.GlobalSummaryUpToIndex = endIndex;
+                    System.Diagnostics.Debug.WriteLine($"📭 [SummaryManager] 无有效内容，摘要索引更新: {oldIdx} → {endIndex}");
                 }
-                System.Diagnostics.Debug.WriteLine("📭 [SummaryManager] 无有效内容需要摘要");
                 return;
             }
 
@@ -332,6 +340,12 @@ namespace OMNINET.Services
                     combined.ToString(),
                     _options.GlobalSummaryMaxChars)
                 .ConfigureAwait(false);
+            
+            if (string.IsNullOrWhiteSpace(updatedSummary))
+            {
+                System.Diagnostics.Debug.WriteLine("⚠️ [SummaryManager] nano 摘要返回为空，跳过更新");
+                return;
+            }
 
             // 5. 锁内写回摘要结果（带防御性断言）
             lock (_state.SyncRoot)
@@ -343,25 +357,27 @@ namespace OMNINET.Services
                 
                 // ⭐⭐ Debug 断言：确保 SummaryCoveredIndex 不会回退
                 System.Diagnostics.Debug.Assert(
-                    targetIndex >= oldCoveredIndex,
-                    $"[SummaryManager] CRITICAL: SummaryCoveredIndex 回退! 旧值={oldCoveredIndex}, 新值={targetIndex}");
+                    endIndex >= oldCoveredIndex,
+                    $"[SummaryManager] CRITICAL: SummaryCoveredIndex 回退! 旧值={oldCoveredIndex}, 新值={endIndex}");
                 
                 // ⭐⭐ Debug 断言：确保不会覆盖到尾部保留区域
                 System.Diagnostics.Debug.Assert(
-                    targetIndex <= maxCoverableIndex,
-                    $"[SummaryManager] CRITICAL: SummaryCoveredIndex 超过边界! 目标={targetIndex}, 最大可覆盖={maxCoverableIndex}, 总消息数={totalMessages}, 尾部保留={tailKeep}");
+                    endIndex <= maxCoverableIndex,
+                    $"[SummaryManager] CRITICAL: SummaryCoveredIndex 超过边界! 目标={endIndex}, 最大可覆盖={maxCoverableIndex}, 总消息数={totalMessages}, 尾部保留={tailKeep}");
                 
                 // 写入结果
                 _state.GlobalSummary = updatedSummary;
-                _state.GlobalSummaryUpToIndex = targetIndex;
+                _state.GlobalSummaryUpToIndex = endIndex;
                 
-                System.Diagnostics.Debug.WriteLine($"📊 [SummaryManager] 摘要索引更新: {oldCoveredIndex} → {targetIndex} (可覆盖上限: {maxCoverableIndex})");
+                System.Diagnostics.Debug.WriteLine($"📊 [SummaryManager] 摘要索引更新: {oldCoveredIndex} → {endIndex}");
+                System.Diagnostics.Debug.WriteLine($"   摘要覆盖区间: [0..{endIndex}]");
+                System.Diagnostics.Debug.WriteLine($"   原文消息区间: [{endIndex + 1}..{totalMessages - 1}]");
             }
 
             System.Diagnostics.Debug.WriteLine($"✅ [SummaryManager] 摘要更新完成，新摘要长度: {updatedSummary?.Length ?? 0} 字符");
 
             // 触发事件
-            OnSummaryUpdated(updatedSummary, targetIndex);
+            OnSummaryUpdated(updatedSummary, endIndex);
         }
 
         /// <summary>

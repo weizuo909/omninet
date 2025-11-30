@@ -62,6 +62,14 @@ namespace OMNINET.Models
         public int SummaryMaxTokens { get; set; } = 256;
 
         /// <summary>
+        /// 是否在上下文中始终保留第一条用户消息（首尾保留策略）
+        /// 启用后，即使有摘要，第一条用户消息也会作为原文发送，作为"对话起点锚点"
+        /// 这可以确保 AI 永远知道对话是如何开始的
+        /// 默认值：true
+        /// </summary>
+        public bool KeepFirstUserMessage { get; set; } = true;
+
+        /// <summary>
         /// 创建默认配置
         /// </summary>
         public static ContextBuildOptions Default => new ContextBuildOptions();

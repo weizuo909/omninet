@@ -11,6 +11,12 @@ namespace OMNINET.Services
     /// 对话记忆服务
     /// 管理对话摘要系统，提供与 MainViewModel 的简单集成接口
     /// 
+    /// ⭐⭐⭐ 核心功能：
+    /// 1. 逐条消息的异步摘要处理
+    /// 2. 智能降级策略（摘要未完成时使用原文）
+    /// 3. 失败重试机制
+    /// 4. 线程安全的状态管理
+    /// 
     /// 使用方法：
     /// 1. 在发送消息前调用 PrepareMessagesWithSummary() 获取带摘要的消息列表
     /// 2. 在收到回复后调用 OnMessageReceived() 触发后台摘要更新
@@ -19,7 +25,8 @@ namespace OMNINET.Services
     public class ConversationMemoryService
     {
         private readonly Dictionary<string, ConversationState> _stateCache;
-        private readonly Dictionary<string, ConversationSummaryManager> _managerCache;
+        private readonly Dictionary<string, ConversationSummaryManager> _globalSummaryManagerCache;
+        private readonly Dictionary<string, MessageSummaryManager> _messageSummaryManagerCache;
         private readonly ContextBuildOptions _options;
         
         private HttpClient _httpClient;
@@ -28,9 +35,14 @@ namespace OMNINET.Services
         private string _modelName;
 
         /// <summary>
-        /// 摘要更新完成时触发的事件
+        /// 摘要更新完成时触发的事件（全局摘要）
         /// </summary>
         public event EventHandler<SummaryUpdatedEventArgs> SummaryUpdated;
+
+        /// <summary>
+        /// 单条消息摘要完成时触发的事件
+        /// </summary>
+        public event EventHandler<MessageSummaryEventArgs> MessageSummarized;
 
         /// <summary>
         /// 创建对话记忆服务实例
@@ -39,7 +51,8 @@ namespace OMNINET.Services
         {
             _options = options ?? ContextBuildOptions.Default;
             _stateCache = new Dictionary<string, ConversationState>();
-            _managerCache = new Dictionary<string, ConversationSummaryManager>();
+            _globalSummaryManagerCache = new Dictionary<string, ConversationSummaryManager>();
+            _messageSummaryManagerCache = new Dictionary<string, MessageSummaryManager>();
         }
 
         /// <summary>
@@ -89,13 +102,13 @@ namespace OMNINET.Services
         }
 
         /// <summary>
-        /// 获取或创建摘要管理器
+        /// 获取或创建全局摘要管理器
         /// </summary>
-        private ConversationSummaryManager GetOrCreateManager(Conversation conversation)
+        private ConversationSummaryManager GetOrCreateGlobalSummaryManager(Conversation conversation)
         {
             if (conversation == null || !IsSummarizerConfigured) return null;
 
-            if (!_managerCache.TryGetValue(conversation.Id, out var manager))
+            if (!_globalSummaryManagerCache.TryGetValue(conversation.Id, out var manager))
             {
                 var state = GetOrCreateState(conversation);
                 var summarizer = new Gpt5NanoSummarizer(_httpClient, _apiKey, _baseUrl, _modelName);
@@ -109,16 +122,53 @@ namespace OMNINET.Services
                     conversation.GlobalSummaryUpToIndex = e.UpToIndex;
                     conversation.SummaryUpdatedAt = DateTime.Now;
                     
-                    System.Diagnostics.Debug.WriteLine($"💾 [MemoryService] 摘要已保存到对话: {conversation.Title}");
+                    System.Diagnostics.Debug.WriteLine($"💾 [MemoryService] 全局摘要已保存到对话: {conversation.Title}");
                     System.Diagnostics.Debug.WriteLine($"   📊 摘要长度: {e.NewSummary?.Length ?? 0} 字符，覆盖到索引: {e.UpToIndex}");
                     System.Diagnostics.Debug.WriteLine($"   📝 摘要预览: {(e.NewSummary?.Length > 80 ? e.NewSummary.Substring(0, 80) + "..." : e.NewSummary)}");
 
                     SummaryUpdated?.Invoke(this, e);
                 };
 
-                _managerCache[conversation.Id] = manager;
+                _globalSummaryManagerCache[conversation.Id] = manager;
 
-                System.Diagnostics.Debug.WriteLine($"🔧 [MemoryService] 创建摘要管理器: {conversation.Id}");
+                System.Diagnostics.Debug.WriteLine($"🔧 [MemoryService] 创建全局摘要管理器: {conversation.Id}");
+            }
+
+            return manager;
+        }
+
+        /// <summary>
+        /// 获取或创建逐条消息摘要管理器
+        /// </summary>
+        private MessageSummaryManager GetOrCreateMessageSummaryManager(Conversation conversation)
+        {
+            if (conversation == null || !IsSummarizerConfigured) return null;
+
+            if (!_messageSummaryManagerCache.TryGetValue(conversation.Id, out var manager))
+            {
+                var state = GetOrCreateState(conversation);
+                var summarizer = new Gpt5NanoSummarizer(_httpClient, _apiKey, _baseUrl, _modelName);
+                manager = new MessageSummaryManager(state, summarizer, _options);
+
+                // 转发消息摘要完成事件
+                manager.MessageSummarized += (s, e) =>
+                {
+                    System.Diagnostics.Debug.WriteLine($"✅ [MemoryService] 消息 {e.MsgId?.Substring(0, 8)}... 摘要完成");
+                    MessageSummarized?.Invoke(this, e);
+                };
+
+                // 转发摘要错误事件
+                manager.SummaryError += (s, e) =>
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ [MemoryService] 消息 {e.MsgId?.Substring(0, 8)}... 摘要失败: {e.ErrorMessage}");
+                };
+
+                _messageSummaryManagerCache[conversation.Id] = manager;
+
+                System.Diagnostics.Debug.WriteLine($"🔧 [MemoryService] 创建逐条消息摘要管理器: {conversation.Id}");
+
+                // ⭐ 启动时重试失败的消息
+                manager.EnqueuePendingAndFailedMessages();
             }
 
             return manager;
@@ -178,8 +228,13 @@ namespace OMNINET.Services
         }
         
         /// <summary>
-        /// 完全重建状态的消息列表（从对话消息重建，只包含非空消息）
-        /// 避免缓存状态与对话消息不一致的问题
+        /// 完全重建状态的消息列表（从对话消息重建）
+        /// 
+        /// ⭐⭐⭐ 核心设计原则：
+        /// 1. state.Messages 的索引必须与 conversation.Messages 保持一致
+        /// 2. 只允许跳过「尾部空 Assistant 占位」，中间的消息不能跳过
+        /// 3. 必须同步 GlobalSummary 和 GlobalSummaryUpToIndex
+        /// 4. 如果摘要索引超界，钳制到合法范围
         /// </summary>
         private void RebuildStateMessages(Conversation conversation, ConversationState state)
         {
@@ -187,49 +242,92 @@ namespace OMNINET.Services
             
             lock (state.SyncRoot)
             {
+                // 1. 先同步摘要字段（在重建消息列表之前）
+                state.GlobalSummary = conversation.GlobalSummary ?? string.Empty;
+                state.GlobalSummaryUpToIndex = conversation.GlobalSummaryUpToIndex;
+                
                 // 清空现有消息
                 state.Messages.Clear();
                 
-                System.Diagnostics.Debug.WriteLine($"🔄 [Rebuild] 从对话重建状态，对话消息数: {conversation.Messages.Count}");
+                System.Diagnostics.Debug.WriteLine($"🔄 [Rebuild] 从对话重建状态");
+                System.Diagnostics.Debug.WriteLine($"   对话消息数: {conversation.Messages.Count}");
+                System.Diagnostics.Debug.WriteLine($"   摘要长度: {conversation.GlobalSummary?.Length ?? 0}");
+                System.Diagnostics.Debug.WriteLine($"   原始摘要索引: {conversation.GlobalSummaryUpToIndex}");
                 
                 int addedCount = 0;
-                int skippedCount = 0;
+                int skippedTailEmpty = 0;
                 
-                // 重新添加所有非空消息（排除最后一条如果是空的助手消息）
+                // 2. 构建消息列表：保证索引是"时间顺序的完整序列"
+                //    只允许跳过"最后一个且内容为空"的 Assistant 占位
                 for (int i = 0; i < conversation.Messages.Count; i++)
                 {
                     var msg = conversation.Messages[i];
                     
-                    // 跳过空内容的消息（通常是刚创建的助手消息占位符）
-                    if (string.IsNullOrWhiteSpace(msg.Content))
+                    // 只允许跳过尾部空 Assistant 占位（最后一条且内容为空）
+                    bool isLastMessage = (i == conversation.Messages.Count - 1);
+                    bool isEmptyAssistant = msg.Role == MessageRole.Assistant && 
+                                            string.IsNullOrWhiteSpace(msg.Content);
+                    
+                    if (isLastMessage && isEmptyAssistant)
                     {
-                        skippedCount++;
-                        System.Diagnostics.Debug.WriteLine($"  ⏭️ [Rebuild] 跳过空消息[{i}]: Role={msg.Role}");
+                        skippedTailEmpty++;
+                        System.Diagnostics.Debug.WriteLine($"  ⏭️ [Rebuild] 跳过尾部空助手消息[{i}]");
                         continue;
                     }
                     
+                    // 添加消息到 state（保持与 conversation 索引对应）
                     var record = ChatMessageRecord.FromMessage(msg);
                     if (record != null)
                     {
                         state.Messages.Add(record);
                         addedCount++;
                         
-                        string preview = msg.Content.Length > 40 
+                        string preview = (msg.Content?.Length ?? 0) > 40 
                             ? msg.Content.Substring(0, 40).Replace("\n", "\\n") + "..." 
-                            : msg.Content.Replace("\n", "\\n");
-                        string marker = (i == conversation.Messages.Count - 1 || i == conversation.Messages.Count - 2) 
-                            ? " 🔴【当前轮次】" 
-                            : " 📜【历史】";
-                        System.Diagnostics.Debug.WriteLine($"  ✅ [Rebuild] 添加消息[{i}]: {msg.Role} = \"{preview}\"{marker}");
+                            : (msg.Content ?? "").Replace("\n", "\\n");
+                        int stateIndex = state.Messages.Count - 1;
+                        string marker = stateIndex <= state.GlobalSummaryUpToIndex 
+                            ? " 📚【已摘要】" 
+                            : " 📋【原文】";
+                        System.Diagnostics.Debug.WriteLine($"  ✅ [Rebuild] 消息[{stateIndex}]: {msg.Role} = \"{preview}\"{marker}");
                     }
                 }
                 
-                System.Diagnostics.Debug.WriteLine($"✅ [Rebuild] 完成: 添加 {addedCount} 条，跳过 {skippedCount} 条空消息");
+                int total = state.Messages.Count;
+                
+                // 3. 根据当前的消息数量，纠正 SummaryCoveredIndex
+                if (string.IsNullOrWhiteSpace(state.GlobalSummary) || state.GlobalSummaryUpToIndex < 0)
+                {
+                    // 没有摘要，索引设为 -1
+                    if (state.GlobalSummaryUpToIndex != -1)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"  ⚠️ [Rebuild] 无摘要但索引不为-1，修正为 -1");
+                        state.GlobalSummaryUpToIndex = -1;
+                    }
+                }
+                else if (state.GlobalSummaryUpToIndex >= total)
+                {
+                    // 如果摘要索引超出了当前消息数量，说明历史上有过裁剪/删除
+                    // 钳制到最后一条消息，避免后续抛异常
+                    int oldIndex = state.GlobalSummaryUpToIndex;
+                    state.GlobalSummaryUpToIndex = total > 0 ? total - 1 : -1;
+                    System.Diagnostics.Debug.WriteLine($"  ⚠️ [Rebuild] SummaryCoveredIndex={oldIndex} 超界，修正为 {state.GlobalSummaryUpToIndex}");
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"✅ [Rebuild] 完成:");
+                System.Diagnostics.Debug.WriteLine($"   消息数: {addedCount}, 跳过尾部空消息: {skippedTailEmpty}");
+                System.Diagnostics.Debug.WriteLine($"   摘要覆盖索引: {state.GlobalSummaryUpToIndex}");
+                System.Diagnostics.Debug.WriteLine($"   有效摘要: {!string.IsNullOrWhiteSpace(state.GlobalSummary)}");
             }
         }
 
         /// <summary>
         /// 在消息收到后调用，同步状态并触发后台摘要更新
+        /// 
+        /// ⭐⭐⭐ 核心逻辑：
+        /// 1. 将新消息添加到状态（标记为 Pending）
+        /// 2. 触发逐条消息的异步摘要任务
+        /// 3. 触发全局摘要的异步更新任务
         /// </summary>
         /// <param name="conversation">当前对话</param>
         /// <param name="userMessage">用户消息</param>
@@ -244,6 +342,9 @@ namespace OMNINET.Services
             var state = GetOrCreateState(conversation);
             if (state == null) return;
 
+            string userMsgId = null;
+            string assistantMsgId = null;
+
             // 添加用户消息到状态
             if (userMessage != null && !string.IsNullOrWhiteSpace(userMessage.Content))
             {
@@ -253,13 +354,19 @@ namespace OMNINET.Services
                     if (!state.Messages.Any(m => m.OriginalContent == userMessage.Content && 
                         m.Timestamp == userMessage.Timestamp))
                     {
-                        state.Messages.Add(new ChatMessageRecord
+                        var record = new ChatMessageRecord
                         {
+                            MsgId = Guid.NewGuid().ToString(),
                             Role = "user",
                             OriginalContent = userMessage.Content,
                             CompressionState = CompressionState.Raw,
+                            Summary = new MessageSummary { Status = SummaryStatus.Pending },
                             Timestamp = userMessage.Timestamp
-                        });
+                        };
+                        state.Messages.Add(record);
+                        userMsgId = record.MsgId;
+                        
+                        System.Diagnostics.Debug.WriteLine($"📥 [MemoryService] 添加用户消息: {userMsgId.Substring(0, 8)}..., 状态: Pending");
                     }
                 }
             }
@@ -273,22 +380,42 @@ namespace OMNINET.Services
                     if (!state.Messages.Any(m => m.OriginalContent == assistantMessage.Content && 
                         m.Timestamp == assistantMessage.Timestamp))
                     {
-                        state.Messages.Add(new ChatMessageRecord
+                        var record = new ChatMessageRecord
                         {
+                            MsgId = Guid.NewGuid().ToString(),
                             Role = "assistant",
                             OriginalContent = assistantMessage.Content,
                             CompressionState = CompressionState.Raw,
+                            Summary = new MessageSummary { Status = SummaryStatus.Pending },
                             Timestamp = assistantMessage.Timestamp
-                        });
+                        };
+                        state.Messages.Add(record);
+                        assistantMsgId = record.MsgId;
+                        
+                        System.Diagnostics.Debug.WriteLine($"📥 [MemoryService] 添加助手消息: {assistantMsgId.Substring(0, 8)}..., 状态: Pending");
                     }
                 }
             }
 
-            // 触发后台摘要更新
-            var manager = GetOrCreateManager(conversation);
-            manager?.TriggerBackgroundUpdate();
+            // ⭐ 触发逐条消息的异步摘要任务
+            var msgSummaryManager = GetOrCreateMessageSummaryManager(conversation);
+            if (msgSummaryManager != null)
+            {
+                if (!string.IsNullOrWhiteSpace(userMsgId))
+                {
+                    msgSummaryManager.EnqueueMessage(userMsgId);
+                }
+                if (!string.IsNullOrWhiteSpace(assistantMsgId))
+                {
+                    msgSummaryManager.EnqueueMessage(assistantMsgId);
+                }
+            }
 
-            System.Diagnostics.Debug.WriteLine($"🔄 [MemoryService] 消息已同步，已触发摘要更新");
+            // ⭐ 触发全局摘要的异步更新任务
+            var globalSummaryManager = GetOrCreateGlobalSummaryManager(conversation);
+            globalSummaryManager?.TriggerBackgroundUpdate();
+
+            System.Diagnostics.Debug.WriteLine($"🔄 [MemoryService] 消息已同步，已触发摘要更新（逐条 + 全局）");
         }
 
         /// <summary>
@@ -337,7 +464,8 @@ namespace OMNINET.Services
             if (string.IsNullOrWhiteSpace(conversationId)) return;
 
             _stateCache.Remove(conversationId);
-            _managerCache.Remove(conversationId);
+            _globalSummaryManagerCache.Remove(conversationId);
+            _messageSummaryManagerCache.Remove(conversationId);
 
             System.Diagnostics.Debug.WriteLine($"🧹 [MemoryService] 已清除对话缓存: {conversationId}");
         }
@@ -348,7 +476,8 @@ namespace OMNINET.Services
         public void ClearAllCache()
         {
             _stateCache.Clear();
-            _managerCache.Clear();
+            _globalSummaryManagerCache.Clear();
+            _messageSummaryManagerCache.Clear();
 
             System.Diagnostics.Debug.WriteLine($"🧹 [MemoryService] 已清除所有缓存");
         }
@@ -356,7 +485,7 @@ namespace OMNINET.Services
         /// <summary>
         /// 获取对话的摘要状态信息
         /// </summary>
-        public SummaryStatus GetSummaryStatus(Conversation conversation)
+        public SummaryStatusInfo GetSummaryStatus(Conversation conversation)
         {
             if (conversation == null) return null;
 
@@ -374,8 +503,24 @@ namespace OMNINET.Services
         {
             if (conversation == null || !conversation.EnableSummary) return;
 
-            var manager = GetOrCreateManager(conversation);
-            manager?.TriggerBackgroundUpdate();
+            // 触发逐条消息摘要（重试失败的任务）
+            var msgManager = GetOrCreateMessageSummaryManager(conversation);
+            msgManager?.EnqueuePendingAndFailedMessages();
+
+            // 触发全局摘要更新
+            var globalManager = GetOrCreateGlobalSummaryManager(conversation);
+            globalManager?.TriggerBackgroundUpdate();
+        }
+
+        /// <summary>
+        /// 获取对话的摘要统计信息
+        /// </summary>
+        public SummaryStatistics GetMessageSummaryStatistics(Conversation conversation)
+        {
+            if (conversation == null) return null;
+
+            var msgManager = GetOrCreateMessageSummaryManager(conversation);
+            return msgManager?.GetStatistics();
         }
 
         /// <summary>
@@ -405,11 +550,20 @@ namespace OMNINET.Services
         /// <param name="timeout">每个管理器的最大等待时间</param>
         public async System.Threading.Tasks.Task ShutdownAsync(TimeSpan timeout)
         {
-            System.Diagnostics.Debug.WriteLine($"🛑 [MemoryService] 开始关闭，共 {_managerCache.Count} 个摘要管理器");
+            int totalManagers = _globalSummaryManagerCache.Count + _messageSummaryManagerCache.Count;
+            System.Diagnostics.Debug.WriteLine($"🛑 [MemoryService] 开始关闭，共 {totalManagers} 个摘要管理器");
 
             var shutdownTasks = new List<System.Threading.Tasks.Task>();
 
-            foreach (var kvp in _managerCache)
+            // 关闭全局摘要管理器
+            foreach (var kvp in _globalSummaryManagerCache)
+            {
+                var manager = kvp.Value;
+                shutdownTasks.Add(manager.ShutdownAsync(timeout));
+            }
+
+            // 关闭逐条消息摘要管理器
+            foreach (var kvp in _messageSummaryManagerCache)
             {
                 var manager = kvp.Value;
                 shutdownTasks.Add(manager.ShutdownAsync(timeout));
@@ -428,7 +582,8 @@ namespace OMNINET.Services
             }
 
             // 清理缓存
-            _managerCache.Clear();
+            _globalSummaryManagerCache.Clear();
+            _messageSummaryManagerCache.Clear();
             _stateCache.Clear();
 
             // 释放 HttpClient

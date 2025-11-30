@@ -261,7 +261,7 @@ namespace OMNINET.Services
         /// <summary>
         /// 获取摘要状态信息
         /// </summary>
-        public SummaryStatus GetSummaryStatus()
+        public SummaryStatusInfo GetSummaryStatus()
         {
             return GetContextBuilder().GetSummaryStatus();
         }

@@ -42,6 +42,11 @@ namespace OMNINET.Models
 
         /// <summary>
         /// 从现有 Conversation 对象初始化状态
+        /// 
+        /// ⭐⭐⭐ 核心设计原则：
+        /// 1. state.Messages 的索引必须与 conversation.Messages 保持一致
+        /// 2. 只允许跳过「尾部空 Assistant 占位」，中间消息不能跳过
+        /// 3. 如果 GlobalSummaryUpToIndex 超界，钳制到合法范围
         /// </summary>
         public static ConversationState FromConversation(Conversation conversation)
         {
@@ -50,15 +55,28 @@ namespace OMNINET.Models
             var state = new ConversationState
             {
                 ConversationId = conversation.Id,
-                GlobalSummary = conversation.GlobalSummary,
+                GlobalSummary = conversation.GlobalSummary ?? string.Empty,
                 GlobalSummaryUpToIndex = conversation.GlobalSummaryUpToIndex
             };
 
-            // 转换所有消息
+            // 转换消息：只跳过尾部空 Assistant 占位
             if (conversation.Messages != null)
             {
-                foreach (var msg in conversation.Messages)
+                for (int i = 0; i < conversation.Messages.Count; i++)
                 {
+                    var msg = conversation.Messages[i];
+                    
+                    // 只允许跳过尾部空 Assistant 占位
+                    bool isLastMessage = (i == conversation.Messages.Count - 1);
+                    bool isEmptyAssistant = msg.Role == MessageRole.Assistant && 
+                                            string.IsNullOrWhiteSpace(msg.Content);
+                    
+                    if (isLastMessage && isEmptyAssistant)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[FromConversation] 跳过尾部空助手消息[{i}]");
+                        continue;
+                    }
+                    
                     var record = ChatMessageRecord.FromMessage(msg);
                     if (record != null)
                     {
@@ -66,6 +84,23 @@ namespace OMNINET.Models
                     }
                 }
             }
+
+            int total = state.Messages.Count;
+            
+            // 纠正 SummaryCoveredIndex
+            if (string.IsNullOrWhiteSpace(state.GlobalSummary) || state.GlobalSummaryUpToIndex < 0)
+            {
+                state.GlobalSummaryUpToIndex = -1;
+            }
+            else if (state.GlobalSummaryUpToIndex >= total)
+            {
+                // 钳制到最后一条消息
+                int oldIndex = state.GlobalSummaryUpToIndex;
+                state.GlobalSummaryUpToIndex = total > 0 ? total - 1 : -1;
+                System.Diagnostics.Debug.WriteLine($"[FromConversation] SummaryCoveredIndex={oldIndex} 超界，修正为 {state.GlobalSummaryUpToIndex}");
+            }
+            
+            System.Diagnostics.Debug.WriteLine($"[FromConversation] 初始化状态: 消息数={total}, 摘要覆盖索引={state.GlobalSummaryUpToIndex}");
 
             return state;
         }
