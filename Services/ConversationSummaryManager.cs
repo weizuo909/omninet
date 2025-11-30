@@ -333,11 +333,29 @@ namespace OMNINET.Services
                     _options.GlobalSummaryMaxChars)
                 .ConfigureAwait(false);
 
-            // 5. 锁内写回摘要结果
+            // 5. 锁内写回摘要结果（带防御性断言）
             lock (_state.SyncRoot)
             {
+                int oldCoveredIndex = _state.GlobalSummaryUpToIndex;
+                int totalMessages = _state.Messages.Count;
+                int tailKeep = _options.KeepTailCount;
+                int maxCoverableIndex = totalMessages - tailKeep - 1;
+                
+                // ⭐⭐ Debug 断言：确保 SummaryCoveredIndex 不会回退
+                System.Diagnostics.Debug.Assert(
+                    targetIndex >= oldCoveredIndex,
+                    $"[SummaryManager] CRITICAL: SummaryCoveredIndex 回退! 旧值={oldCoveredIndex}, 新值={targetIndex}");
+                
+                // ⭐⭐ Debug 断言：确保不会覆盖到尾部保留区域
+                System.Diagnostics.Debug.Assert(
+                    targetIndex <= maxCoverableIndex,
+                    $"[SummaryManager] CRITICAL: SummaryCoveredIndex 超过边界! 目标={targetIndex}, 最大可覆盖={maxCoverableIndex}, 总消息数={totalMessages}, 尾部保留={tailKeep}");
+                
+                // 写入结果
                 _state.GlobalSummary = updatedSummary;
                 _state.GlobalSummaryUpToIndex = targetIndex;
+                
+                System.Diagnostics.Debug.WriteLine($"📊 [SummaryManager] 摘要索引更新: {oldCoveredIndex} → {targetIndex} (可覆盖上限: {maxCoverableIndex})");
             }
 
             System.Diagnostics.Debug.WriteLine($"✅ [SummaryManager] 摘要更新完成，新摘要长度: {updatedSummary?.Length ?? 0} 字符");

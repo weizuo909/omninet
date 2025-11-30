@@ -205,6 +205,7 @@
     <Compile Include="Models\ConversationState.cs" />
     <Compile Include="Models\ContextBuildOptions.cs" />
     <Compile Include="Services\ApiService.cs" />
+    <Compile Include="Services\AppDataSaveScheduler.cs" />
     <Compile Include="Services\DataService.cs" />
     <Compile Include="Services\ExchangeRateService.cs" />
     <Compile Include="Services\TokenEstimatorService.cs" />

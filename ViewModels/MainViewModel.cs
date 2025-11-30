@@ -355,7 +355,8 @@ namespace OMNINET.ViewModels
 
         public MainViewModel()
         {
-            _dataService = new DataService();
+            // ⭐ 使用全局数据服务（避免重复创建）
+            _dataService = App.DataService ?? new DataService();
             _apiService = new ApiService();
             _memoryService = new ConversationMemoryService();
 
@@ -384,7 +385,17 @@ namespace OMNINET.ViewModels
             OpenSettingsCommand = new RelayCommand(_ => OpenSettings());
             RemoveImageCommand = new RelayCommand(param => RemoveImage(param as string));
 
-            LoadData();
+            // ⭐ 尝试使用全局共享数据（避免重复加载）
+            if (App.CurrentData != null)
+            {
+                System.Diagnostics.Debug.WriteLine("✅ [ViewModel] 使用全局共享数据");
+                LoadDataFromPreloaded(App.CurrentData);
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine("⚠️ [ViewModel] 全局数据未初始化，从磁盘加载");
+                LoadData();
+            }
         }
 
         /// <summary>
@@ -476,8 +487,19 @@ namespace OMNINET.ViewModels
             // 初始化汇率服务
             InitializeExchangeRate();
             
-            // 🔥 修复：加载数据后重新计算当前分组总费用
-            CalculateCurrentGroupTotalCost();
+            // ⭐⭐⭐ 优化：仅在费用缓存未初始化时才计算（避免重复计算）
+            if (!_appData.IsCostCacheInitialized)
+            {
+                System.Diagnostics.Debug.WriteLine("🔄 [ViewModel] 首次计算分组费用...");
+                CalculateCurrentGroupTotalCostInternal(isInitialLoad: true);
+                _appData.IsCostCacheInitialized = true;
+            }
+            else
+            {
+                // 使用缓存的费用
+                CurrentGroupTotalCostUSD = _appData.CurrentGroupTotalCostUSD;
+                System.Diagnostics.Debug.WriteLine($"✅ [ViewModel] 使用缓存的分组费用: ${CurrentGroupTotalCostUSD:F8}");
+            }
             
             // ⭐ 初始化对话记忆/摘要服务
             InitializeMemoryService();
@@ -1291,13 +1313,30 @@ namespace OMNINET.ViewModels
         }
 
         /// <summary>
-        /// 保存数据
+        /// 保存数据（使用全局保存调度器，延迟合并保存）
         /// </summary>
         public void SaveData()
         {
             try
             {
-                _dataService.SaveData(_appData);
+                // ⭐ 使用全局保存调度器，自动延迟合并保存
+                // 不再直接调用 _dataService.SaveData()
+                App.RequestSave();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 请求保存失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 立即保存数据（用于关键操作）
+        /// </summary>
+        public void SaveDataImmediately()
+        {
+            try
+            {
+                App.SaveImmediately();
             }
             catch (Exception ex)
             {
@@ -1389,9 +1428,18 @@ namespace OMNINET.ViewModels
         }
 
         /// <summary>
-        /// 计算当前分组所有对话的总费用
+        /// 计算当前分组所有对话的总费用（公开方法）
         /// </summary>
         private void CalculateCurrentGroupTotalCost()
+        {
+            CalculateCurrentGroupTotalCostInternal(isInitialLoad: false);
+        }
+        
+        /// <summary>
+        /// 计算当前分组所有对话的总费用（内部方法）
+        /// </summary>
+        /// <param name="isInitialLoad">是否是初始加载（首次计算）</param>
+        private void CalculateCurrentGroupTotalCostInternal(bool isInitialLoad)
         {
             if (SelectedGroup == null)
             {
@@ -1400,8 +1448,14 @@ namespace OMNINET.ViewModels
             }
 
             decimal totalCost = 0m;
+            
+            // 只在非初始加载时输出详细日志（避免启动时日志过多）
+            bool verboseLog = !isInitialLoad;
 
-            System.Diagnostics.Debug.WriteLine($"🔍 开始计算分组 '{SelectedGroup.Name}' 的总费用，共 {Conversations.Count} 个对话");
+            if (verboseLog)
+            {
+                System.Diagnostics.Debug.WriteLine($"🔍 开始计算分组 '{SelectedGroup.Name}' 的总费用，共 {Conversations.Count} 个对话");
+            }
 
             // 遍历当前分组的所有对话
             foreach (var conversation in Conversations)
@@ -1410,14 +1464,20 @@ namespace OMNINET.ViewModels
                 var apiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.Id == conversation.ApiConfigId);
                 if (apiConfig == null)
                 {
-                    System.Diagnostics.Debug.WriteLine($"  ⚠️ 对话 '{conversation.Title}' 没有找到对应的API配置");
+                    if (verboseLog)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"  ⚠️ 对话 '{conversation.Title}' 没有找到对应的API配置");
+                    }
                     continue;
                 }
 
                 var modelInfo = ModelLibrary.GetModelInfo(apiConfig.Model);
                 if (modelInfo == null)
                 {
-                    System.Diagnostics.Debug.WriteLine($"  ⚠️ 模型 '{apiConfig.Model}' 没有价格信息");
+                    if (verboseLog)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"  ⚠️ 模型 '{apiConfig.Model}' 没有价格信息");
+                    }
                     continue;
                 }
 
@@ -1426,14 +1486,43 @@ namespace OMNINET.ViewModels
                     (conversation.TotalPromptTokens / 1000000m) * modelInfo.InputPrice +
                     (conversation.TotalCompletionTokens / 1000000m) * modelInfo.OutputPrice;
 
-                System.Diagnostics.Debug.WriteLine($"  📊 对话 '{conversation.Title}': 输入{conversation.TotalPromptTokens}t, 输出{conversation.TotalCompletionTokens}t, 费用${conversationCost:F8}");
+                if (verboseLog)
+                {
+                    System.Diagnostics.Debug.WriteLine($"  📊 对话 '{conversation.Title}': 输入{conversation.TotalPromptTokens}t, 输出{conversation.TotalCompletionTokens}t, 费用${conversationCost:F8}");
+                }
                 
                 totalCost += conversationCost;
             }
 
             CurrentGroupTotalCostUSD = totalCost;
-            System.Diagnostics.Debug.WriteLine($"💴 当前分组总费用: ${totalCost:F8} (约 {ExchangeRateService.FormatAsCNYSync(totalCost)})");
-            System.Diagnostics.Debug.WriteLine($"💴 CurrentGroupTotalCostUSD 已设置为: ${CurrentGroupTotalCostUSD:F8}");
+            
+            // ⭐ 缓存到 AppData（避免重复计算）
+            _appData.CurrentGroupTotalCostUSD = totalCost;
+            
+            if (isInitialLoad)
+            {
+                System.Diagnostics.Debug.WriteLine($"💴 [初始化] 分组 '{SelectedGroup.Name}' 总费用: ${totalCost:F8}");
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine($"💴 当前分组总费用: ${totalCost:F8} (约 {ExchangeRateService.FormatAsCNYSync(totalCost)})");
+            }
+        }
+        
+        /// <summary>
+        /// 增量更新对话费用（避免全量重算）
+        /// </summary>
+        /// <param name="conversation">变化的对话</param>
+        /// <param name="deltaCostUSD">费用变化量（可正可负）</param>
+        public void UpdateConversationCostIncremental(Conversation conversation, decimal deltaCostUSD)
+        {
+            if (conversation == null) return;
+            
+            // 更新分组总费用
+            CurrentGroupTotalCostUSD += deltaCostUSD;
+            _appData.CurrentGroupTotalCostUSD = CurrentGroupTotalCostUSD;
+            
+            System.Diagnostics.Debug.WriteLine($"📊 [增量更新] 对话 '{conversation.Title}' 费用变化: ${deltaCostUSD:+0.00000000;-0.00000000}, 分组总费用: ${CurrentGroupTotalCostUSD:F8}");
         }
 
         /// <summary>

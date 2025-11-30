@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Newtonsoft.Json;
 
 namespace OMNINET.Models
 {
@@ -34,6 +35,53 @@ namespace OMNINET.Models
         
         // ⭐ 模型分类排序（分类名称列表，按显示顺序）
         public List<string> ModelCategorySortOrder { get; set; }
+        
+        #region 脏标记机制（不序列化）
+        
+        /// <summary>
+        /// 数据是否被修改过（需要保存）
+        /// </summary>
+        [JsonIgnore]
+        public bool IsDirty { get; private set; }
+        
+        /// <summary>
+        /// 标记数据为已修改
+        /// </summary>
+        public void MarkDirty()
+        {
+            if (!IsDirty)
+            {
+                IsDirty = true;
+                System.Diagnostics.Debug.WriteLine("📝 [AppData] 数据已标记为脏（需要保存）");
+            }
+        }
+        
+        /// <summary>
+        /// 清除脏标记（保存后调用）
+        /// </summary>
+        public void ClearDirty()
+        {
+            IsDirty = false;
+            System.Diagnostics.Debug.WriteLine("✅ [AppData] 脏标记已清除");
+        }
+        
+        #endregion
+        
+        #region 分组费用缓存（不序列化）
+        
+        /// <summary>
+        /// 当前分组总费用缓存（USD）
+        /// </summary>
+        [JsonIgnore]
+        public decimal CurrentGroupTotalCostUSD { get; set; }
+        
+        /// <summary>
+        /// 费用缓存是否已初始化
+        /// </summary>
+        [JsonIgnore]
+        public bool IsCostCacheInitialized { get; set; }
+        
+        #endregion
 
         public AppData()
         {

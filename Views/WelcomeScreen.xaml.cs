@@ -32,18 +32,32 @@ namespace OMNINET.Views
         /// </summary>
         public AppData PreloadedData => _appData;
 
-        public WelcomeScreen()
+        /// <summary>
+        /// 构造函数（接受全局共享的AppData）
+        /// </summary>
+        /// <param name="sharedAppData">全局共享的应用数据（由App统一加载）</param>
+        public WelcomeScreen(AppData sharedAppData = null)
         {
             InitializeComponent();
             
             // ⭐ 应用屏幕自适应大小（占屏幕70%）
             Helpers.ScreenHelper.ApplyScreenPercentSize(this, 0.7, 0.7);
             
-            // ⭐ 加载应用数据，检查激活状态（预加载）
-            System.Diagnostics.Debug.WriteLine("🔄 WelcomeScreen 构造函数：开始预加载应用数据...");
-            _dataService = new DataService();
-            _appData = _dataService.LoadData();
-            System.Diagnostics.Debug.WriteLine("✅ WelcomeScreen 构造函数：应用数据预加载完成");
+            // ⭐⭐⭐ 使用全局共享数据，避免重复加载
+            _dataService = App.DataService ?? new DataService();
+            
+            if (sharedAppData != null)
+            {
+                // 使用传入的共享数据（推荐方式）
+                _appData = sharedAppData;
+                System.Diagnostics.Debug.WriteLine("✅ WelcomeScreen：使用全局共享数据（无需重复加载）");
+            }
+            else
+            {
+                // 兼容旧代码：如果没有传入数据，则加载
+                System.Diagnostics.Debug.WriteLine("⚠️ WelcomeScreen：未传入共享数据，从磁盘加载");
+                _appData = _dataService.LoadData();
+            }
             
             // ⭐ 详细调试信息
             System.Diagnostics.Debug.WriteLine("=== WelcomeScreen 构造函数 ===");
@@ -583,7 +597,8 @@ namespace OMNINET.Views
                     System.Diagnostics.Debug.WriteLine("💾 正在保存数据到文件...");
                     try
                     {
-                        _dataService.SaveData(_appData);
+                        // ⭐ 使用全局保存调度器（激活信息需要立即保存）
+                        App.SaveImmediately();
                         System.Diagnostics.Debug.WriteLine("✅✅✅ 数据已成功保存到文件！");
                     }
                     catch (Exception saveEx)
@@ -1339,8 +1354,8 @@ namespace OMNINET.Views
                     }
                 }
                 
-                // ⭐⭐ 保存所有数据
-                _dataService.SaveData(_appData);
+                // ⭐⭐ 保存所有数据（使用全局保存调度器，立即保存）
+                App.SaveImmediately();
                 System.Diagnostics.Debug.WriteLine("✅ 所有数据已保存到配置文件");
                 
                 await System.Threading.Tasks.Task.Delay(100); // 确保保存完成

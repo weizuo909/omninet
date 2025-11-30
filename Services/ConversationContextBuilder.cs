@@ -99,11 +99,29 @@ namespace OMNINET.Services
                     if (missing.Any())
                     {
                         System.Diagnostics.Debug.WriteLine($"🚨 [ContextBuilder] GAP DETECTED! 缺失的索引: [{string.Join(",", missing)}]");
+                        
+                        // ⭐⭐ Debug 断言：Data Gap 不应该发生
+                        System.Diagnostics.Debug.Assert(
+                            false,
+                            $"[ContextBuilder] CRITICAL: 检测到 Data Gap! 缺失索引: [{string.Join(",", missing)}]");
                     }
                     else
                     {
                         System.Diagnostics.Debug.WriteLine($"✅ [ContextBuilder] 无 Data Gap，消息连续完整");
                     }
+                    
+                    // ⭐⭐ Debug 断言：验证历史消息索引连续性
+                    for (int i = 1; i < historyIndices.Count; i++)
+                    {
+                        System.Diagnostics.Debug.Assert(
+                            historyIndices[i] == historyIndices[i - 1] + 1,
+                            $"[ContextBuilder] CRITICAL: 历史消息索引不连续! {historyIndices[i - 1]} → {historyIndices[i]}");
+                    }
+                    
+                    // ⭐⭐ Debug 断言：HistoryStartIndex 不越界
+                    System.Diagnostics.Debug.Assert(
+                        startIndex >= 0 && startIndex < total,
+                        $"[ContextBuilder] CRITICAL: HistoryStartIndex 越界! startIndex={startIndex}, total={total}");
                 }
             }
             

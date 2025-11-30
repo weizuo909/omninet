@@ -22,6 +22,27 @@ namespace OMNINET.Services
         HTML,
         ImagesOnly
     }
+    
+    /// <summary>
+    /// 原始数据导出格式（不经过模型处理）
+    /// </summary>
+    public enum RawExportFormat
+    {
+        /// <summary>
+        /// Markdown格式（保留原始格式）
+        /// </summary>
+        Markdown,
+        
+        /// <summary>
+        /// 纯文本格式
+        /// </summary>
+        PlainText,
+        
+        /// <summary>
+        /// JSON格式（结构化数据）
+        /// </summary>
+        JSON
+    }
 
     /// <summary>
     /// 导出选项
@@ -677,6 +698,191 @@ namespace OMNINET.Services
             }
             
             _powerPointExportService.ExportToPowerPoint(conversations, options);
+        }
+
+        #endregion
+
+        #region 原始数据导出（不经过模型处理）
+
+        /// <summary>
+        /// 导出对话的完整原始数据（100% 原文，不经过任何模型处理）
+        /// 
+        /// 该方法用于：
+        /// - 用户需要备份完整对话历史
+        /// - 用户请求"把我发给你的所有数据完整给我"时调用
+        /// - 需要精确还原每一条消息的场景
+        /// </summary>
+        /// <param name="conversation">要导出的对话</param>
+        /// <param name="format">导出格式</param>
+        /// <returns>导出的内容字符串</returns>
+        public string ExportConversationRaw(Conversation conversation, RawExportFormat format = RawExportFormat.Markdown)
+        {
+            if (conversation == null || conversation.Messages == null || conversation.Messages.Count == 0)
+            {
+                return "（无消息记录）";
+            }
+
+            var sb = new StringBuilder();
+
+            switch (format)
+            {
+                case RawExportFormat.Markdown:
+                    ExportRawAsMarkdown(conversation, sb);
+                    break;
+                case RawExportFormat.PlainText:
+                    ExportRawAsPlainText(conversation, sb);
+                    break;
+                case RawExportFormat.JSON:
+                    return ExportRawAsJSON(conversation);
+                default:
+                    ExportRawAsMarkdown(conversation, sb);
+                    break;
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 批量导出多个对话的原始数据
+        /// </summary>
+        public string ExportConversationsRaw(List<Conversation> conversations, RawExportFormat format = RawExportFormat.Markdown)
+        {
+            if (conversations == null || conversations.Count == 0)
+            {
+                return "（无对话记录）";
+            }
+
+            var sb = new StringBuilder();
+
+            for (int i = 0; i < conversations.Count; i++)
+            {
+                var conv = conversations[i];
+                
+                if (i > 0)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("════════════════════════════════════════════════════════════");
+                    sb.AppendLine();
+                }
+
+                sb.AppendLine($"# 对话: {conv.Title}");
+                sb.AppendLine($"创建时间: {conv.CreatedAt:yyyy-MM-dd HH:mm:ss}");
+                sb.AppendLine($"更新时间: {conv.UpdatedAt:yyyy-MM-dd HH:mm:ss}");
+                sb.AppendLine($"消息数量: {conv.Messages?.Count ?? 0}");
+                sb.AppendLine();
+                sb.AppendLine("---");
+                sb.AppendLine();
+
+                sb.Append(ExportConversationRaw(conv, format));
+            }
+
+            return sb.ToString();
+        }
+
+        private void ExportRawAsMarkdown(Conversation conversation, StringBuilder sb)
+        {
+            int msgIndex = 0;
+            foreach (var msg in conversation.Messages)
+            {
+                if (string.IsNullOrWhiteSpace(msg.Content))
+                {
+                    msgIndex++;
+                    continue;
+                }
+
+                // 角色标记
+                string roleEmoji = msg.Role == MessageRole.User ? "👤" : "🤖";
+                string roleName = msg.Role == MessageRole.User ? "用户" : "AI助手";
+
+                sb.AppendLine($"### {roleEmoji} {roleName} ({msg.Timestamp:MM-dd HH:mm:ss})");
+                sb.AppendLine();
+
+                // 如果有图片附件，标记出来
+                if (msg.Attachments != null && msg.Attachments.Count > 0)
+                {
+                    var images = msg.Attachments.Where(a => a.Type == ContentType.Image).ToList();
+                    if (images.Count > 0)
+                    {
+                        sb.AppendLine($"*[包含 {images.Count} 张图片]*");
+                        sb.AppendLine();
+                    }
+                }
+
+                // 原始消息内容（完全不处理，保持原样）
+                sb.AppendLine(msg.Content);
+                sb.AppendLine();
+
+                msgIndex++;
+            }
+        }
+
+        private void ExportRawAsPlainText(Conversation conversation, StringBuilder sb)
+        {
+            int msgIndex = 0;
+            foreach (var msg in conversation.Messages)
+            {
+                if (string.IsNullOrWhiteSpace(msg.Content))
+                {
+                    msgIndex++;
+                    continue;
+                }
+
+                string roleName = msg.Role == MessageRole.User ? "[用户]" : "[AI助手]";
+
+                sb.AppendLine($"{roleName} {msg.Timestamp:yyyy-MM-dd HH:mm:ss}");
+                sb.AppendLine("----------------------------------------");
+
+                // 如果有图片附件
+                if (msg.Attachments != null && msg.Attachments.Count > 0)
+                {
+                    var images = msg.Attachments.Where(a => a.Type == ContentType.Image).ToList();
+                    if (images.Count > 0)
+                    {
+                        sb.AppendLine($"[包含 {images.Count} 张图片]");
+                    }
+                }
+
+                // 原始消息内容
+                sb.AppendLine(msg.Content);
+                sb.AppendLine();
+
+                msgIndex++;
+            }
+        }
+
+        private string ExportRawAsJSON(Conversation conversation)
+        {
+            try
+            {
+                var exportData = new
+                {
+                    conversation.Id,
+                    conversation.Title,
+                    conversation.CreatedAt,
+                    conversation.UpdatedAt,
+                    MessageCount = conversation.Messages?.Count ?? 0,
+                    Messages = conversation.Messages?.Select(m => new
+                    {
+                        m.Id,
+                        Role = m.Role.ToString(),
+                        m.Content,
+                        m.Timestamp,
+                        AttachmentCount = m.Attachments?.Count ?? 0,
+                        Attachments = m.Attachments?.Select(a => new
+                        {
+                            a.FileName,
+                            Type = a.Type.ToString(),
+                            a.FileSize
+                        })
+                    })
+                };
+
+                return Newtonsoft.Json.JsonConvert.SerializeObject(exportData, Newtonsoft.Json.Formatting.Indented);
+            }
+            catch (Exception ex)
+            {
+                return $"{{\"error\": \"{ex.Message}\"}}";
+            }
         }
 
         #endregion

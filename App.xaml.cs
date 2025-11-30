@@ -8,6 +8,8 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using OMNINET.Helpers;
+using OMNINET.Models;
+using OMNINET.Services;
 using OMNINET.Views;
 
 namespace OMNINET
@@ -17,9 +19,54 @@ namespace OMNINET
     /// </summary>
     public partial class App : Application
     {
+        #region 全局单例（统一数据管理）
+        
+        /// <summary>
+        /// 全局应用数据（只从磁盘加载一次）
+        /// </summary>
+        public static AppData CurrentData { get; private set; }
+        
+        /// <summary>
+        /// 全局数据服务
+        /// </summary>
+        public static DataService DataService { get; private set; }
+        
+        /// <summary>
+        /// 全局保存调度器（延迟保存机制）
+        /// </summary>
+        public static AppDataSaveScheduler SaveScheduler { get; private set; }
+        
+        #endregion
+        
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            
+            // ════════════════════════════════════════════════════════════
+            // ⭐⭐⭐ 第一步：统一加载数据（整个应用只读取一次 data.json）
+            // ════════════════════════════════════════════════════════════
+            try
+            {
+                DataService = new DataService();
+                CurrentData = DataService.LoadData();
+                
+                // 初始化保存调度器
+                SaveScheduler = new AppDataSaveScheduler(CurrentData, DataService, 2000);
+                
+                System.Diagnostics.Debug.WriteLine("════════════════════════════════════════════════════════════");
+                System.Diagnostics.Debug.WriteLine("✅ [App] 全局数据已加载（唯一一次从磁盘读取）");
+                System.Diagnostics.Debug.WriteLine($"   API配置数: {CurrentData.ApiConfigs?.Count ?? 0}");
+                System.Diagnostics.Debug.WriteLine($"   对话数: {CurrentData.Conversations?.Count ?? 0}");
+                System.Diagnostics.Debug.WriteLine($"   分组数: {CurrentData.Groups?.Count ?? 0}");
+                System.Diagnostics.Debug.WriteLine("════════════════════════════════════════════════════════════");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ [App] 加载数据失败: {ex.Message}");
+                MessageBox.Show($"加载数据失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                this.Shutdown();
+                return;
+            }
 
             // ⭐ 创建主窗口（但先不显示）
             var mainWindow = new MainWindow();
@@ -33,8 +80,9 @@ namespace OMNINET
             {
                 try
                 {
-                    var welcomeScreen = new WelcomeScreen();
-                    System.Diagnostics.Debug.WriteLine("✓ 欢迎界面已创建，准备显示（异步预加载数据中...）");
+                    // ⭐⭐⭐ 传入全局数据，避免 WelcomeScreen 重复加载
+                    var welcomeScreen = new WelcomeScreen(CurrentData);
+                    System.Diagnostics.Debug.WriteLine("✓ 欢迎界面已创建（使用全局共享数据）");
                     
                     // ⭐ 显示欢迎界面（模态对话框，期间会异步加载数据）
                     var result = welcomeScreen.ShowDialog();
@@ -49,20 +97,10 @@ namespace OMNINET
                         return;
                     }
                     
-                    // ⭐⭐⭐ 使用预加载的数据初始化主窗口（提升启动速度）
-                    if (welcomeScreen.PreloadedData != null)
-                    {
-                        System.Diagnostics.Debug.WriteLine("🚀 使用欢迎界面预加载的数据初始化主窗口...");
-                        mainWindow.SetPreloadedData(welcomeScreen.PreloadedData);
-                        System.Diagnostics.Debug.WriteLine("✅ 主窗口已使用预加载数据初始化（节省启动时间）");
-                    }
-                    else
-                    {
-                        // 如果预加载失败，使用传统方式加载数据
-                        System.Diagnostics.Debug.WriteLine("⚠️ 预加载数据为空，使用传统方式重新加载数据...");
-                        mainWindow.ReloadData();
-                        System.Diagnostics.Debug.WriteLine("✅ 主窗口数据已重新加载");
-                    }
+                    // ⭐⭐⭐ 使用全局共享数据初始化主窗口（不再重复读取）
+                    System.Diagnostics.Debug.WriteLine("🚀 使用全局共享数据初始化主窗口...");
+                    mainWindow.SetPreloadedData(CurrentData);
+                    System.Diagnostics.Debug.WriteLine("✅ 主窗口已使用全局共享数据初始化");
                     
                     System.Diagnostics.Debug.WriteLine("✓ 准备显示主窗口");
                 }
@@ -264,6 +302,74 @@ namespace OMNINET
                 mainWindow.Activate();
                 System.Diagnostics.Debug.WriteLine($"⚠️ 入场动画失败: {ex.Message}");
             }
+        }
+        
+        #region 全局数据管理方法
+        
+        /// <summary>
+        /// 请求保存数据（延迟执行，自动合并）
+        /// 供全局调用，替代直接调用 DataService.SaveData()
+        /// </summary>
+        public static void RequestSave()
+        {
+            if (CurrentData != null)
+            {
+                CurrentData.MarkDirty();
+            }
+            SaveScheduler?.RequestSave();
+        }
+        
+        /// <summary>
+        /// 立即保存数据（用于关键操作后）
+        /// </summary>
+        public static void SaveImmediately()
+        {
+            if (CurrentData != null)
+            {
+                CurrentData.MarkDirty();
+            }
+            SaveScheduler?.SaveImmediately();
+        }
+        
+        /// <summary>
+        /// 检查是否有待保存的数据
+        /// </summary>
+        public static bool HasPendingSave()
+        {
+            return SaveScheduler?.HasPendingSave() ?? false;
+        }
+        
+        #endregion
+        
+        /// <summary>
+        /// 程序退出时的清理工作
+        /// </summary>
+        protected override void OnExit(ExitEventArgs e)
+        {
+            System.Diagnostics.Debug.WriteLine("════════════════════════════════════════════════════════════");
+            System.Diagnostics.Debug.WriteLine("🛑 [App] 程序退出，开始清理...");
+            
+            try
+            {
+                // 保存所有未保存的数据
+                if (SaveScheduler != null)
+                {
+                    System.Diagnostics.Debug.WriteLine("💾 [App] 执行最终保存...");
+                    SaveScheduler.SaveImmediately();
+                    SaveScheduler.Dispose();
+                    SaveScheduler = null;
+                }
+                
+                System.Diagnostics.Debug.WriteLine("✅ [App] 清理完成");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ [App] 退出时出错: {ex.Message}");
+            }
+            
+            System.Diagnostics.Debug.WriteLine("════════════════════════════════════════════════════════════");
+            
+            base.OnExit(e);
         }
     }
 }
