@@ -94,6 +94,19 @@
             --preview-item-border: #ddd;
             --drag-over-bg: #f0f4ff;
             --drag-over-border: #667eea;
+            /* ⭐⭐⭐ Markdown 专用颜色 - 明亮模式 */
+            --md-heading-color: #1f2937;
+            --md-text-color: #374151;
+            --md-link-color: #667eea;
+            --md-link-hover: #764ba2;
+            --md-quote-bg: rgba(102, 126, 234, 0.08);
+            --md-quote-border: #667eea;
+            --md-quote-text: #4b5563;
+            --md-strong-color: #111827;
+            --md-em-color: #4b5563;
+            --md-hr-color: #e5e7eb;
+            --md-mark-bg: #fef3c7;
+            --md-mark-color: #92400e;
         }
         
         /* ============ 暗色主题（预加载版本） ============ */
@@ -151,6 +164,19 @@
             --preview-item-border: #464646;
             --drag-over-bg: #1e3a5f;
             --drag-over-border: #667eea;
+            /* ⭐⭐⭐ Markdown 专用颜色 - 暗夜模式 */
+            --md-heading-color: #f9fafb;
+            --md-text-color: #e5e7eb;
+            --md-link-color: #a5b4fc;
+            --md-link-hover: #c4b5fd;
+            --md-quote-bg: rgba(129, 140, 248, 0.15);
+            --md-quote-border: #818cf8;
+            --md-quote-text: #d1d5db;
+            --md-strong-color: #ffffff;
+            --md-em-color: #d1d5db;
+            --md-hr-color: #4b5563;
+            --md-mark-bg: rgba(251, 191, 36, 0.3);
+            --md-mark-color: #fcd34d;
         }
         
         * {
@@ -1129,7 +1155,7 @@
         
         .msg.assistant .msg-content {
             background: var(--assistant-msg-bg);
-            color: var(--assistant-msg-text);
+            color: var(--md-text-color); /* ⭐ 使用 Markdown 文本颜色，确保内容可读 */
             border: 1px solid var(--assistant-msg-border);
             border-bottom-left-radius: 4px;
             box-shadow: var(--assistant-msg-shadow);
@@ -1274,6 +1300,12 @@
             justify-content: flex-end;
         }
         
+        /* ⭐⭐⭐ Markdown 内容基础样式 - 确保正确的颜色继承 */
+        .msg.assistant .msg-content,
+        .msg.assistant .msg-content * {
+            color: var(--md-text-color);
+        }
+        
         /* Markdown 样式 */
         .msg-content h1, .msg-content h2, .msg-content h3, 
         .msg-content h4, .msg-content h5, .msg-content h6 {
@@ -1282,14 +1314,18 @@
             font-weight: 600;
         }
         
-        .msg-content h1 { font-size: 1.8em; border-bottom: 2px solid #e0e0e0; padding-bottom: 8px; }
-        .msg-content h2 { font-size: 1.5em; border-bottom: 1px solid #e0e0e0; padding-bottom: 6px; }
-        .msg-content h3 { font-size: 1.3em; }
-        .msg-content h4 { font-size: 1.1em; }
+        /* ⭐⭐⭐ Markdown 标题样式 - 使用 CSS 变量适配明亮/暗夜模式 */
+        .msg-content h1 { font-size: 1.8em; border-bottom: 2px solid var(--md-hr-color); padding-bottom: 8px; color: var(--md-heading-color) !important; font-weight: 700; }
+        .msg-content h2 { font-size: 1.5em; border-bottom: 1px solid var(--md-hr-color); padding-bottom: 6px; color: var(--md-heading-color) !important; font-weight: 600; }
+        .msg-content h3 { font-size: 1.3em; color: var(--md-heading-color) !important; font-weight: 600; }
+        .msg-content h4 { font-size: 1.1em; color: var(--md-heading-color) !important; font-weight: 600; }
+        .msg-content h5 { font-size: 1em; color: var(--md-heading-color) !important; font-weight: 600; }
+        .msg-content h6 { font-size: 0.9em; color: var(--md-text-color) !important; font-weight: 600; }
         
         .msg-content p {
             margin: 8px 0;
             line-height: 1.6;
+            color: var(--md-text-color);
         }
         
         /* 确保最后一个段落有足够的底部间距 */
@@ -1300,6 +1336,17 @@
         .msg-content ul, .msg-content ol {
             margin: 8px 0;
             padding-left: 24px;
+            color: var(--md-text-color);
+        }
+        
+        /* 列表标记颜色 */
+        .msg-content ul li::marker {
+            color: var(--md-link-color);
+        }
+        
+        .msg-content ol li::marker {
+            color: var(--md-link-color);
+            font-weight: 600;
         }
         
         /* 确保最后一个列表有足够的底部间距 */
@@ -1311,14 +1358,53 @@
         .msg-content li {
             margin: 4px 0;
             line-height: 1.6;
+            color: var(--md-text-color);
         }
         
+        /* ⭐⭐⭐ 加粗和斜体样式 */
+        .msg-content strong {
+            color: var(--md-strong-color) !important;
+            font-weight: 700;
+        }
+        
+        .msg-content em {
+            color: var(--md-em-color) !important;
+            font-style: italic;
+        }
+        
+        /* ⭐⭐⭐ 水平分隔线 */
+        .msg-content hr {
+            border: none;
+            border-top: 1px solid var(--md-hr-color);
+            margin: 16px 0;
+        }
+        
+        /* ⭐⭐⭐ 高亮/标记文本 */
+        .msg-content mark {
+            background: var(--md-mark-bg);
+            color: var(--md-mark-color);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        
+        /* ⭐⭐⭐ 引用块样式 - 使用 CSS 变量适配明亮/暗夜模式 */
         .msg-content blockquote {
-            border-left: 4px solid #ddd;
+            border-left: 4px solid var(--md-quote-border);
             margin: 12px 0;
-            padding: 8px 12px;
-            background: rgba(0,0,0,0.03);
-            color: #666;
+            padding: 10px 14px;
+            background: var(--md-quote-bg);
+            color: var(--md-quote-text) !important;
+            border-radius: 0 6px 6px 0;
+        }
+        
+        .msg-content blockquote * {
+            color: var(--md-quote-text) !important;
+        }
+        
+        /* 嵌套引用 */
+        .msg-content blockquote blockquote {
+            margin-top: 8px;
+            margin-bottom: 8px;
         }
         
         .msg.user .msg-content blockquote {
@@ -1327,18 +1413,25 @@
             color: rgba(255,255,255,0.9);
         }
         
+        /* ⭐⭐⭐ 内联代码样式 - 适配明亮/暗夜模式 */
         .msg-content code {
             background: var(--code-bg);
             padding: 2px 6px;
             border-radius: 4px;
             font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Consolas', 'Monaco', 'Courier New', monospace;
-            font-size: 1em;
-            color: var(--text-primary);
+            font-size: 0.9em;
+            color: #e83e8c !important; /* 明亮模式：粉红色 */
+            border: 1px solid var(--code-border);
+        }
+        
+        body.dark .msg-content code {
+            color: #f472b6 !important; /* 暗夜模式：亮粉色 */
         }
         
         .msg.user .msg-content code {
             background: rgba(255,255,255,0.2);
             color: white;
+            border-color: rgba(255,255,255,0.3);
         }
         
         /* 代码块样式 - 明亮模式 */
@@ -1384,6 +1477,7 @@
         body.dark .msg-content pre code .hljs-function { color: #dcdcaa; }
         body.dark .msg-content pre code .hljs-variable { color: #9cdcfe; }
         
+        /* ⭐⭐⭐ 表格样式 - 适配明亮/暗夜模式 */
         .msg-content table {
             border-collapse: collapse;
             width: 100%;
@@ -1391,6 +1485,7 @@
             font-size: 14px;
             display: table;
             table-layout: auto;
+            color: var(--md-text-color);
         }
         
         .msg-content table th,
@@ -1401,15 +1496,26 @@
             vertical-align: middle;
             word-wrap: break-word;
             min-height: 40px;
+            color: var(--md-text-color) !important;
         }
         
         .msg-content table th {
-            background: rgba(0,0,0,0.05);
+            background: rgba(102, 126, 234, 0.08);
             font-weight: 600;
+            color: var(--md-heading-color) !important;
         }
         
         body.dark .msg-content table th {
-            background: rgba(255,255,255,0.05);
+            background: rgba(129, 140, 248, 0.12);
+        }
+        
+        /* 表格行悬停效果 */
+        .msg-content table tr:hover td {
+            background: rgba(102, 126, 234, 0.04);
+        }
+        
+        body.dark .msg-content table tr:hover td {
+            background: rgba(129, 140, 248, 0.08);
         }
         
         .msg.user .msg-content table th {
@@ -1426,13 +1532,17 @@
             margin-bottom: 30px;
         }
         
+        /* ⭐⭐⭐ 链接样式 - 使用 CSS 变量适配明亮/暗夜模式 */
         .msg-content a {
-            color: #667eea;
+            color: var(--md-link-color) !important;
             text-decoration: none;
+            font-weight: 500;
+            transition: color 0.15s ease;
         }
         
         .msg-content a:hover {
             text-decoration: underline;
+            color: var(--md-link-hover) !important;
         }
         
         .msg.user .msg-content a {
