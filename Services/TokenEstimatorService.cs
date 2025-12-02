@@ -126,92 +126,233 @@ namespace OMNINET.Services
 
         /// <summary>
         /// o200k_base 编码估算（GPT-4o系列）
+        /// tiktoken实际测试：中文字符平均约1个字=1.0-1.2个token
         /// </summary>
         private static int EstimateO200kTokens(string text)
         {
             int chineseCount = 0;
-            int englishCount = 0;
+            int englishWordCount = 0;
+            int digitCount = 0;
+            int punctuationCount = 0;
+            int whitespaceCount = 0;
             int otherCount = 0;
+
+            bool inEnglishWord = false;
 
             foreach (char c in text)
             {
-                if (c >= 0x4E00 && c <= 0x9FFF) // 中文字符
+                if (c >= 0x4E00 && c <= 0x9FFF || // CJK统一汉字
+                    c >= 0x3400 && c <= 0x4DBF || // CJK扩展A
+                    c >= 0xF900 && c <= 0xFAFF)   // CJK兼容汉字
                 {
                     chineseCount++;
+                    inEnglishWord = false;
                 }
                 else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
                 {
-                    englishCount++;
+                    if (!inEnglishWord)
+                    {
+                        englishWordCount++;
+                        inEnglishWord = true;
+                    }
+                }
+                else if (c >= '0' && c <= '9')
+                {
+                    digitCount++;
+                    inEnglishWord = false;
+                }
+                else if (char.IsWhiteSpace(c))
+                {
+                    whitespaceCount++;
+                    inEnglishWord = false;
+                }
+                else if (char.IsPunctuation(c) || char.IsSymbol(c))
+                {
+                    punctuationCount++;
+                    inEnglishWord = false;
                 }
                 else
                 {
                     otherCount++;
+                    inEnglishWord = false;
                 }
             }
 
-            // o200k_base: 中文约1.5字符/token，英文约4字符/token
-            int tokens = (int)Math.Ceiling(chineseCount / 1.5);
-            tokens += (int)Math.Ceiling(englishCount / 4.0);
-            tokens += (int)Math.Ceiling(otherCount / 2.0);
+            // o200k_base 估算规则（基于tiktoken实测）：
+            // - 中文字符：平均1个字 ≈ 1.1个token（常用字约1个，生僻字可能2个）
+            // - 英文单词：平均1个词 ≈ 1.3个token
+            // - 数字：约2-3个数字 ≈ 1个token
+            // - 标点符号：通常独立占1个token
+            // - 空格：通常与相邻字符合并
+            int tokens = (int)Math.Ceiling(chineseCount * 1.1);
+            tokens += (int)Math.Ceiling(englishWordCount * 1.3);
+            tokens += (int)Math.Ceiling(digitCount / 2.5);
+            tokens += punctuationCount; // 标点通常独占1个token
+            tokens += (int)Math.Ceiling(otherCount * 1.5);
+            // 空格通常被合并，不单独计算
 
             return Math.Max(1, tokens);
         }
 
         /// <summary>
         /// cl100k_base 编码估算（GPT-4/3.5系列）
+        /// tiktoken实际测试：中文字符平均约1个字=1.4-1.5个token
         /// </summary>
         private static int EstimateCl100kTokens(string text)
         {
             int chineseCount = 0;
-            int englishCount = 0;
+            int englishWordCount = 0;
+            int digitCount = 0;
+            int punctuationCount = 0;
+            int whitespaceCount = 0;
             int otherCount = 0;
+
+            bool inEnglishWord = false;
 
             foreach (char c in text)
             {
-                if (c >= 0x4E00 && c <= 0x9FFF)
+                if (c >= 0x4E00 && c <= 0x9FFF || // CJK统一汉字
+                    c >= 0x3400 && c <= 0x4DBF || // CJK扩展A
+                    c >= 0xF900 && c <= 0xFAFF)   // CJK兼容汉字
                 {
                     chineseCount++;
+                    inEnglishWord = false;
                 }
                 else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
                 {
-                    englishCount++;
+                    if (!inEnglishWord)
+                    {
+                        englishWordCount++;
+                        inEnglishWord = true;
+                    }
+                }
+                else if (c >= '0' && c <= '9')
+                {
+                    digitCount++;
+                    inEnglishWord = false;
+                }
+                else if (char.IsWhiteSpace(c))
+                {
+                    whitespaceCount++;
+                    inEnglishWord = false;
+                }
+                else if (char.IsPunctuation(c) || char.IsSymbol(c))
+                {
+                    punctuationCount++;
+                    inEnglishWord = false;
                 }
                 else
                 {
                     otherCount++;
+                    inEnglishWord = false;
                 }
             }
 
-            // cl100k_base: 中文约1.3字符/token，英文约4字符/token
-            int tokens = (int)Math.Ceiling(chineseCount / 1.3);
-            tokens += (int)Math.Ceiling(englishCount / 4.0);
-            tokens += (int)Math.Ceiling(otherCount / 2.0);
+            // cl100k_base 估算规则（基于tiktoken实测）：
+            // - 中文字符：平均1个字 ≈ 1.4个token（cl100k中文效率比o200k低）
+            // - 英文单词：平均1个词 ≈ 1.3个token
+            // - 数字：约2-3个数字 ≈ 1个token
+            // - 标点符号：通常独立占1个token
+            int tokens = (int)Math.Ceiling(chineseCount * 1.4);
+            tokens += (int)Math.Ceiling(englishWordCount * 1.3);
+            tokens += (int)Math.Ceiling(digitCount / 2.5);
+            tokens += punctuationCount;
+            tokens += (int)Math.Ceiling(otherCount * 1.5);
 
             return Math.Max(1, tokens);
         }
 
         /// <summary>
         /// Claude 模型Token估算
+        /// Claude使用自己的tokenizer，中文效率接近GPT-4o
         /// </summary>
         private static int EstimateClaudeTokens(string text)
         {
-            // Claude 的估算规则：中文约1.5字符/token，英文约4字符/token
-            int chineseCount = text.Count(c => c >= 0x4E00 && c <= 0x9FFF);
-            int otherCount = text.Length - chineseCount;
+            int chineseCount = 0;
+            int englishWordCount = 0;
+            int otherCount = 0;
+            bool inEnglishWord = false;
 
-            return (int)Math.Ceiling(chineseCount / 1.5 + otherCount / 4.0);
+            foreach (char c in text)
+            {
+                if (c >= 0x4E00 && c <= 0x9FFF ||
+                    c >= 0x3400 && c <= 0x4DBF ||
+                    c >= 0xF900 && c <= 0xFAFF)
+                {
+                    chineseCount++;
+                    inEnglishWord = false;
+                }
+                else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+                {
+                    if (!inEnglishWord)
+                    {
+                        englishWordCount++;
+                        inEnglishWord = true;
+                    }
+                }
+                else if (!char.IsWhiteSpace(c))
+                {
+                    otherCount++;
+                    inEnglishWord = false;
+                }
+                else
+                {
+                    inEnglishWord = false;
+                }
+            }
+
+            // Claude估算规则：中文约1个字≈1.2个token
+            int tokens = (int)Math.Ceiling(chineseCount * 1.2);
+            tokens += (int)Math.Ceiling(englishWordCount * 1.3);
+            tokens += otherCount;
+
+            return Math.Max(1, tokens);
         }
 
         /// <summary>
-        /// 默认Token估算
+        /// 默认Token估算（保守估计，略高于实际）
         /// </summary>
         private static int EstimateDefaultTokens(string text)
         {
-            // 保守估算：中文1字符/token，英文4字符/token
-            int chineseCount = text.Count(c => c >= 0x4E00 && c <= 0x9FFF);
-            int otherCount = text.Length - chineseCount;
+            int chineseCount = 0;
+            int englishWordCount = 0;
+            int otherCount = 0;
+            bool inEnglishWord = false;
 
-            return chineseCount + (int)Math.Ceiling(otherCount / 4.0);
+            foreach (char c in text)
+            {
+                if (c >= 0x4E00 && c <= 0x9FFF ||
+                    c >= 0x3400 && c <= 0x4DBF ||
+                    c >= 0xF900 && c <= 0xFAFF)
+                {
+                    chineseCount++;
+                    inEnglishWord = false;
+                }
+                else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+                {
+                    if (!inEnglishWord)
+                    {
+                        englishWordCount++;
+                        inEnglishWord = true;
+                    }
+                }
+                else if (!char.IsWhiteSpace(c))
+                {
+                    otherCount++;
+                    inEnglishWord = false;
+                }
+                else
+                {
+                    inEnglishWord = false;
+                }
+            }
+
+            // 默认保守估算：中文1个字≈1.3个token
+            int tokens = (int)Math.Ceiling(chineseCount * 1.3);
+            tokens += (int)Math.Ceiling(englishWordCount * 1.3);
+            tokens += otherCount;
+
+            return Math.Max(1, tokens);
         }
 
         /// <summary>

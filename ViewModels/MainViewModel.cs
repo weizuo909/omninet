@@ -118,9 +118,6 @@ namespace OMNINET.ViewModels
                     ConversationSwitched?.Invoke(this, value);
                     
                     System.Diagnostics.Debug.WriteLine($"🔄 切换到对话: {value?.Title}");
-
-                    // 重新计算当前对话的费用
-                    CalculateCurrentConversationCost();
                 }
             }
         }
@@ -174,57 +171,6 @@ namespace OMNINET.ViewModels
             set => SetProperty(ref _currentModelPriceVisibility, value);
         }
 
-        private decimal _currentConversationCost = 0;
-        public decimal CurrentConversationCost
-        {
-            get => _currentConversationCost;
-            set => SetProperty(ref _currentConversationCost, value);
-        }
-
-        private string _currentConversationCostDisplay;
-        public string CurrentConversationCostDisplay
-        {
-            get => _currentConversationCostDisplay;
-            set => SetProperty(ref _currentConversationCostDisplay, value);
-        }
-
-        private System.Windows.Visibility _currentConversationCostVisibility = System.Windows.Visibility.Collapsed;
-        public System.Windows.Visibility CurrentConversationCostVisibility
-        {
-            get => _currentConversationCostVisibility;
-            set => SetProperty(ref _currentConversationCostVisibility, value);
-        }
-
-        // 当前分组总费用（人民币）
-        private decimal _currentGroupTotalCostUSD = 0m;
-        public decimal CurrentGroupTotalCostUSD
-        {
-            get => _currentGroupTotalCostUSD;
-            set
-            {
-                System.Diagnostics.Debug.WriteLine($"🔄 CurrentGroupTotalCostUSD 更新: {_currentGroupTotalCostUSD:F8} → {value:F8}");
-                if (SetProperty(ref _currentGroupTotalCostUSD, value))
-                {
-                    System.Diagnostics.Debug.WriteLine($"✅ 属性已更新，触发 CurrentGroupCostDisplayCNY 通知");
-                    OnPropertyChanged(nameof(CurrentGroupCostDisplayCNY));
-                }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine($"⚠️ 值未变化，未触发通知");
-                }
-            }
-        }
-
-        public string CurrentGroupCostDisplayCNY
-        {
-            get
-            {
-                var displayValue = ExchangeRateService.FormatAsCNYSync(CurrentGroupTotalCostUSD);
-                System.Diagnostics.Debug.WriteLine($"🎨 CurrentGroupCostDisplayCNY 被读取: {displayValue} (基于 ${CurrentGroupTotalCostUSD:F8})");
-                return displayValue;
-            }
-        }
-
         // 临时附件列表（发送前暂存）
         private List<MessageAttachment> _pendingAttachments = new List<MessageAttachment>();
 
@@ -244,8 +190,6 @@ namespace OMNINET.ViewModels
                 if (SetProperty(ref _selectedGroup, value))
                 {
                     LoadConversations();
-                    // 切换分组时重新计算总费用
-                    CalculateCurrentGroupTotalCost();
                 }
             }
         }
@@ -259,8 +203,6 @@ namespace OMNINET.ViewModels
                 if (SetProperty(ref _currentApiConfig, value))
                 {
                     UpdateCurrentModelPrice();
-                    // 🔥 修复：切换模型时重新计算费用（使用新模型的价格）
-                    CalculateCurrentConversationCost();
                     if (CurrentConversation != null)
                     {
                         CurrentConversation.ApiConfigId = value?.Id;
@@ -429,23 +371,6 @@ namespace OMNINET.ViewModels
             // 加载默认API配置
             CurrentApiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.IsDefault) 
                 ?? _appData.ApiConfigs.FirstOrDefault();
-            
-            // 初始化汇率服务
-            InitializeExchangeRate();
-            
-            // ⭐⭐⭐ 优化：仅在费用缓存未初始化时才计算（避免重复计算）
-            if (!_appData.IsCostCacheInitialized)
-            {
-                System.Diagnostics.Debug.WriteLine("🔄 [ViewModel] 首次计算分组费用...");
-                CalculateCurrentGroupTotalCostInternal(isInitialLoad: true);
-                _appData.IsCostCacheInitialized = true;
-            }
-            else
-            {
-                // 使用缓存的费用
-                CurrentGroupTotalCostUSD = _appData.CurrentGroupTotalCostUSD;
-                System.Diagnostics.Debug.WriteLine($"✅ [ViewModel] 使用缓存的分组费用: ${CurrentGroupTotalCostUSD:F8}");
-            }
             
             // ⭐ 初始化对话记忆/摘要服务
             InitializeMemoryService();
@@ -779,24 +704,6 @@ namespace OMNINET.ViewModels
                     
                     // 同时保存到消息对象（用于单条消息的 token 参考）
                     assistantMessage.ActualTokenCount = completionTokens;
-                    
-                    // 🌟 计算本次对话的费用并累加到全局
-                    var allModels = ModelLibrary.GetAllModels();
-                    var modelInfo = allModels.FirstOrDefault(m => m.Name == CurrentApiConfig.Model);
-                    if (modelInfo != null)
-                    {
-                        decimal thisTurnCost = 
-                            (promptTokens / 1000000m) * modelInfo.InputPrice +
-                            (completionTokens / 1000000m) * modelInfo.OutputPrice;
-                        
-                        System.Diagnostics.Debug.WriteLine($"💰 本次对话费用: {FormatCost(thisTurnCost)}");
-                    }
-                    
-                    // 重新计算对话费用（使用累计的真实 token 数据）
-                    CalculateCurrentConversationCost();
-                    
-                    // 🔥 更新当前分组总费用
-                    CalculateCurrentGroupTotalCost();
                 });
 
                 // 更新对话标题（使用第一条用户消息）
@@ -1200,9 +1107,6 @@ namespace OMNINET.ViewModels
             {
                 // 刷新对话列表（导入聊天记录后需要刷新界面）
                 LoadConversations();
-                
-                // 重新计算当前分组总费用
-                CalculateCurrentGroupTotalCost();
             }
         }
 
@@ -1235,25 +1139,6 @@ namespace OMNINET.ViewModels
             catch (Exception ex)
             {
                 MessageBox.Show($"保存数据失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        /// <summary>
-        /// 初始化汇率服务
-        /// </summary>
-        private async void InitializeExchangeRate()
-        {
-            try
-            {
-                // 异步获取最新汇率
-                await ExchangeRateService.GetUSDToCNYRate();
-                
-                // 刷新显示
-                OnPropertyChanged(nameof(CurrentGroupCostDisplayCNY));
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"⚠️ 初始化汇率失败: {ex.Message}");
             }
         }
 
@@ -1319,104 +1204,6 @@ namespace OMNINET.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 摘要更新事件处理失败: {ex.Message}");
             }
-        }
-
-        /// <summary>
-        /// 计算当前分组所有对话的总费用（公开方法）
-        /// </summary>
-        private void CalculateCurrentGroupTotalCost()
-        {
-            CalculateCurrentGroupTotalCostInternal(isInitialLoad: false);
-        }
-        
-        /// <summary>
-        /// 计算当前分组所有对话的总费用（内部方法）
-        /// </summary>
-        /// <param name="isInitialLoad">是否是初始加载（首次计算）</param>
-        private void CalculateCurrentGroupTotalCostInternal(bool isInitialLoad)
-        {
-            if (SelectedGroup == null)
-            {
-                CurrentGroupTotalCostUSD = 0m;
-                return;
-            }
-
-            decimal totalCost = 0m;
-            
-            // 只在非初始加载时输出详细日志（避免启动时日志过多）
-            bool verboseLog = !isInitialLoad;
-
-            if (verboseLog)
-            {
-                System.Diagnostics.Debug.WriteLine($"🔍 开始计算分组 '{SelectedGroup.Name}' 的总费用，共 {Conversations.Count} 个对话");
-            }
-
-            // 遍历当前分组的所有对话
-            foreach (var conversation in Conversations)
-            {
-                // 获取该对话使用的模型
-                var apiConfig = _appData.ApiConfigs.FirstOrDefault(c => c.Id == conversation.ApiConfigId);
-                if (apiConfig == null)
-                {
-                    if (verboseLog)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"  ⚠️ 对话 '{conversation.Title}' 没有找到对应的API配置");
-                    }
-                    continue;
-                }
-
-                var modelInfo = ModelLibrary.GetModelInfo(apiConfig.Model);
-                if (modelInfo == null)
-                {
-                    if (verboseLog)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"  ⚠️ 模型 '{apiConfig.Model}' 没有价格信息");
-                    }
-                    continue;
-                }
-
-                // 计算该对话的费用
-                decimal conversationCost = 
-                    (conversation.TotalPromptTokens / 1000000m) * modelInfo.InputPrice +
-                    (conversation.TotalCompletionTokens / 1000000m) * modelInfo.OutputPrice;
-
-                if (verboseLog)
-                {
-                    System.Diagnostics.Debug.WriteLine($"  📊 对话 '{conversation.Title}': 输入{conversation.TotalPromptTokens}t, 输出{conversation.TotalCompletionTokens}t, 费用${conversationCost:F8}");
-                }
-                
-                totalCost += conversationCost;
-            }
-
-            CurrentGroupTotalCostUSD = totalCost;
-            
-            // ⭐ 缓存到 AppData（避免重复计算）
-            _appData.CurrentGroupTotalCostUSD = totalCost;
-            
-            if (isInitialLoad)
-            {
-                System.Diagnostics.Debug.WriteLine($"💴 [初始化] 分组 '{SelectedGroup.Name}' 总费用: ${totalCost:F8}");
-            }
-            else
-            {
-                System.Diagnostics.Debug.WriteLine($"💴 当前分组总费用: ${totalCost:F8} (约 {ExchangeRateService.FormatAsCNYSync(totalCost)})");
-            }
-        }
-        
-        /// <summary>
-        /// 增量更新对话费用（避免全量重算）
-        /// </summary>
-        /// <param name="conversation">变化的对话</param>
-        /// <param name="deltaCostUSD">费用变化量（可正可负）</param>
-        public void UpdateConversationCostIncremental(Conversation conversation, decimal deltaCostUSD)
-        {
-            if (conversation == null) return;
-            
-            // 更新分组总费用
-            CurrentGroupTotalCostUSD += deltaCostUSD;
-            _appData.CurrentGroupTotalCostUSD = CurrentGroupTotalCostUSD;
-            
-            System.Diagnostics.Debug.WriteLine($"📊 [增量更新] 对话 '{conversation.Title}' 费用变化: ${deltaCostUSD:+0.00000000;-0.00000000}, 分组总费用: ${CurrentGroupTotalCostUSD:F8}");
         }
 
         /// <summary>
@@ -1583,9 +1370,6 @@ namespace OMNINET.ViewModels
                 
                 _appData.Conversations.Remove(conversation);
                 Conversations.Remove(conversation);
-                
-                // 🔥 重要：删除对话后重新计算总费用
-                CalculateCurrentGroupTotalCost();
                 
                 SaveData();
             }
@@ -1787,161 +1571,6 @@ namespace OMNINET.ViewModels
             System.Diagnostics.Debug.WriteLine($"   包含附件的消息数: {messagesWithAttachments}");
 
             return messagesToSend;
-        }
-
-        /// <summary>
-        /// 计算当前对话的总费用（优先使用累计的真实 token 数据）
-        /// </summary>
-        private void CalculateCurrentConversationCost()
-        {
-            if (CurrentConversation == null)
-            {
-                CurrentConversationCost = 0;
-                CurrentConversationCostDisplay = "";
-                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
-                return;
-            }
-            
-            if (CurrentApiConfig == null || string.IsNullOrEmpty(CurrentApiConfig.Model))
-            {
-                CurrentConversationCost = 0;
-                CurrentConversationCostDisplay = "";
-                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
-                return;
-            }
-
-            // 查找模型信息
-            var allModels = ModelLibrary.GetAllModels();
-            var modelInfo = allModels.FirstOrDefault(m => m.Name == CurrentApiConfig.Model);
-
-            if (modelInfo == null)
-            {
-                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
-                return;
-            }
-
-            decimal totalCost = 0;
-
-            // ✨ 优先使用对话累计的真实 token 数据
-            if (CurrentConversation.TotalPromptTokens > 0 || CurrentConversation.TotalCompletionTokens > 0)
-            {
-                // 使用 API 返回的真实累计 token 数据
-                decimal promptTokensInMillions = CurrentConversation.TotalPromptTokens / 1000000m;
-                decimal completionTokensInMillions = CurrentConversation.TotalCompletionTokens / 1000000m;
-                
-                totalCost = (promptTokensInMillions * modelInfo.InputPrice) + 
-                           (completionTokensInMillions * modelInfo.OutputPrice);
-            }
-            else
-            {
-                // 如果没有真实数据，使用估算（兼容旧对话）
-                foreach (var message in CurrentConversation.Messages)
-                {
-                    int tokenCount;
-                    
-                    // 优先使用消息的真实 token 数据
-                    if (message.ActualTokenCount.HasValue)
-                    {
-                        tokenCount = message.ActualTokenCount.Value;
-                    }
-                    else
-                    {
-                        // 使用估算
-                        tokenCount = EstimateTokenCount(message.Content);
-                        
-                        // 如果消息包含图片附件，需要加上图片的token
-                        if (message.Attachments != null && message.Attachments.Count > 0)
-                        {
-                            foreach (var attachment in message.Attachments)
-                            {
-                                if (attachment.Type == ContentType.Image)
-                                {
-                                    // 使用OpenAI视觉规则估算图片token
-                                    // 假设标准图片尺寸为1024x1024，detail为high
-                                    tokenCount += TokenEstimatorService.EstimateImageTokens(1024, 1024, "high");
-                                }
-                            }
-                        }
-                    }
-                    
-                    decimal tokensInMillions = tokenCount / 1000000m;
-
-                    if (message.Role == MessageRole.User)
-                    {
-                        // 用户消息使用输入价格
-                        totalCost += tokensInMillions * modelInfo.InputPrice;
-                    }
-                    else if (message.Role == MessageRole.Assistant)
-                    {
-                        // AI回复使用输出价格
-                        totalCost += tokensInMillions * modelInfo.OutputPrice;
-                    }
-                }
-            }
-
-            CurrentConversationCost = totalCost;
-            
-            // 统一显示格式：横排展示token和计算过程
-            if (CurrentConversation.Messages.Count == 0)
-            {
-                // 空对话，不显示
-                CurrentConversationCostVisibility = System.Windows.Visibility.Collapsed;
-                return;
-            }
-            
-            // 🎨 精致卡片显示：输入/输出分开，使用简写
-            CurrentConversationCostDisplay = 
-                $"📤 {CurrentConversation.TotalPromptTokens:N0}t  ·  " +
-                $"📥 {CurrentConversation.TotalCompletionTokens:N0}t  ·  " +
-                $"🚀 {FormatCost(totalCost)}";
-            
-            CurrentConversationCostVisibility = System.Windows.Visibility.Visible;
-        }
-
-        /// <summary>
-        /// 估算文本的token数量
-        /// 使用TokenEstimatorService进行精确估算
-        /// </summary>
-        private int EstimateTokenCount(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return 0;
-
-            // 使用当前模型名称进行精确估算
-            string modelName = CurrentApiConfig?.Model ?? "gpt-4o";
-            return TokenEstimatorService.EstimateTextTokens(text, modelName);
-        }
-
-        /// <summary>
-        /// 格式化费用显示（智能选择小数位数，避免科学计数法）
-        /// </summary>
-        private string FormatCost(decimal cost)
-        {
-            if (cost >= 1)
-            {
-                // 大于1美元，显示2位小数
-                return $"${cost:F2}";
-            }
-            else if (cost >= 0.01m)
-            {
-                // 1分到1美元之间，显示4位小数
-                return $"${cost:F4}";
-            }
-            else if (cost >= 0.000001m)
-            {
-                // 0.000001 到 0.01 之间，显示8位小数
-                return $"${cost:F8}";
-            }
-            else if (cost > 0)
-            {
-                // 极小值，显示10位小数
-                return $"${cost:F10}";
-            }
-            else
-            {
-                // 0费用
-                return "$0.00";
-            }
         }
 
         #region 优雅关闭

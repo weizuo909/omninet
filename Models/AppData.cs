@@ -66,22 +66,6 @@ namespace OMNINET.Models
         }
         
         #endregion
-        
-        #region 分组费用缓存（不序列化）
-        
-        /// <summary>
-        /// 当前分组总费用缓存（USD）
-        /// </summary>
-        [JsonIgnore]
-        public decimal CurrentGroupTotalCostUSD { get; set; }
-        
-        /// <summary>
-        /// 费用缓存是否已初始化
-        /// </summary>
-        [JsonIgnore]
-        public bool IsCostCacheInitialized { get; set; }
-        
-        #endregion
 
         public AppData()
         {

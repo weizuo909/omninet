@@ -1753,6 +1753,51 @@
         marked.use({ renderer });
         
         /**
+         * 🔢 保护数学公式不被 Markdown 解析器破坏
+         * @param {string} text - 原始文本
+         * @returns {{text: string, formulas: string[]}} 处理后的文本和公式数组
+         */
+        function protectMathFormulas(text) {
+            const formulas = [];
+            let index = 0;
+            
+            // 替换函数：将公式存入数组，返回占位符
+            const protect = (match) => {
+                formulas.push(match);
+                return `%%MATH_FORMULA_${index++}%%`;
+            };
+            
+            // 保护顺序很重要：先处理更长的分隔符
+            // 1. 保护 $$...$$ 块级公式（包括多行）
+            text = text.replace(/\$\$[\s\S]*?\$\$/g, protect);
+            // 2. 保护 \[...\] 块级公式（包括多行）
+            text = text.replace(/\\\[[\s\S]*?\\\]/g, protect);
+            // 3. 保护 $...$ 行内公式（不跨行，避免误匹配）
+            text = text.replace(/\$(?!\$)([^\$\n]+?)\$/g, protect);
+            // 4. 保护 \(...\) 行内公式
+            text = text.replace(/\\\([\s\S]*?\\\)/g, protect);
+            
+            return { text, formulas };
+        }
+        
+        /**
+         * 🔢 恢复数学公式
+         * @param {string} html - 解析后的 HTML
+         * @param {string[]} formulas - 保存的公式数组
+         * @returns {string} 恢复公式后的 HTML
+         */
+        function restoreMathFormulas(html, formulas) {
+            for (let i = 0; i < formulas.length; i++) {
+                // 占位符可能被 HTML 转义，需要同时处理两种情况
+                const placeholder = `%%MATH_FORMULA_${i}%%`;
+                const escapedPlaceholder = `%%MATH_FORMULA_${i}%%`.replace(/%/g, '&#37;');
+                html = html.replace(placeholder, formulas[i]);
+                html = html.replace(escapedPlaceholder, formulas[i]);
+            }
+            return html;
+        }
+        
+        /**
          * 🛡️ 超级健壮的 Markdown 解析器 - 支持巨大数据量
          * @param {string} markdown - 要解析的 Markdown 文本
          * @param {boolean} isStreaming - 是否是流式输出中（不完整的内容）
@@ -1768,11 +1813,14 @@
                 console.log(`📊 处理大数据: ${(dataSize / 1024).toFixed(2)} KB`);
             }
             
+            // 🔢 在解析前保护数学公式
+            const { text: protectedMarkdown, formulas } = protectMathFormulas(markdown);
+            
             try {
                 // 🛡️ 策略1: 直接解析（最快，适合完整内容）
                 // 对于巨大数据，使用异步解析避免阻塞UI
                 const startTime = performance.now();
-                const html = marked.parse(markdown);
+                const html = marked.parse(protectedMarkdown);
                 const parseTime = performance.now() - startTime;
                 
                 if (isMassiveData) {
@@ -1780,7 +1828,8 @@
                 }
                 
                 if (html && html.trim()) {
-                    return html;
+                    // 🔢 恢复数学公式
+                    return restoreMathFormulas(html, formulas);
                 }
             } catch (err1) {
                 console.warn('Markdown解析策略1失败，尝试策略2...', err1);
@@ -1791,7 +1840,7 @@
                         console.log('🔄 启用分块解析模式...');
                         // 将内容按段落分块，每块最多10000字符
                         const chunks = [];
-                        const paragraphs = markdown.split('\n\n');
+                        const paragraphs = protectedMarkdown.split('\n\n');
                         let currentChunk = '';
                         
                         for (const para of paragraphs) {
@@ -1814,21 +1863,23 @@
                         });
                         
                         console.log(`✅ 分块解析完成: ${chunks.length} 个块`);
-                        return htmlChunks.join('\n');
+                        // 🔢 恢复数学公式
+                        return restoreMathFormulas(htmlChunks.join('\n'), formulas);
                     }
                     
                     // 流式输出的智能处理
                     if (isStreaming) {
-                        let fixedMarkdown = markdown;
+                        let fixedMarkdown = protectedMarkdown;
                         
                         // 检查是否有未闭合的表格
-                        const tableLines = markdown.split('\n').filter(line => line.includes('|'));
+                        const tableLines = protectedMarkdown.split('\n').filter(line => line.includes('|'));
                         if (tableLines.length > 0) {
                             const lastLine = tableLines[tableLines.length - 1];
                             if (lastLine.trim().endsWith('|')) {
                                 const html = marked.parse(fixedMarkdown);
                                 if (html && html.trim()) {
-                                    return html;
+                                    // 🔢 恢复数学公式
+                                    return restoreMathFormulas(html, formulas);
                                 }
                             }
                         }
@@ -1851,7 +1902,8 @@
                         if (validLines.length > 0) {
                             const html = marked.parse(validLines.join('\n'));
                             if (html && html.trim()) {
-                                return html;
+                                // 🔢 恢复数学公式
+                                return restoreMathFormulas(html, formulas);
                             }
                         }
                     }
@@ -1860,14 +1912,11 @@
                 }
                 
                 try {
-                    // 🛡️ 策略3: 转义特殊字符后再解析
-                    const escapedMarkdown = markdown
-                        .replace(/\\/g, '\\\\')
-                        .replace(/`{3,}/g, '```');
-                    
-                    const html = marked.parse(escapedMarkdown);
+                    // 🛡️ 策略3: 简化处理，不再双重转义（保护公式后已经安全）
+                    const html = marked.parse(protectedMarkdown);
                     if (html && html.trim()) {
-                        return html;
+                        // 🔢 恢复数学公式
+                        return restoreMathFormulas(html, formulas);
                     }
                 } catch (err3) {
                     console.warn('Markdown解析策略3失败，使用纯文本...', err3);
@@ -1877,6 +1926,7 @@
             // 🛡️ 最终兜底: 转换为纯文本HTML（对超大数据进行优化）
             console.warn('所有Markdown解析策略均失败，使用纯文本显示');
             
+            // 🔢 兜底时也要恢复数学公式（使用原始markdown，因为纯文本不需要保护）
             if (isMassiveData) {
                 // 超大数据使用更高效的处理方式
                 return '<pre style="white-space: pre-wrap; word-wrap: break-word;">' + 
