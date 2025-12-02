@@ -92,6 +92,7 @@ namespace OMNINET.Helpers
                 resources["ListItemSelectedBrush"] = new SolidColorBrush(Color.FromRgb(25, 118, 210));      // 选中：蓝色
                 resources["MessageTextBrush"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));          // 消息文本：纯白
                 resources["AccentTextBrush"] = new SolidColorBrush(Color.FromRgb(255, 193, 7));             // 强调文本：金黄色
+                resources["AccentBrush"] = new SolidColorBrush(Color.FromRgb(138, 180, 248));                  // 强调色：亮蓝
                 
                 // 滚动条颜色 - 暗夜模式
                 resources["ScrollBarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(30, 30, 30));     // 滚动条背景：深灰
@@ -139,6 +140,7 @@ namespace OMNINET.Helpers
                 resources["ListItemSelectedBrush"] = new SolidColorBrush(Color.FromRgb(227, 242, 253));     // 选中：浅蓝
                 resources["MessageTextBrush"] = new SolidColorBrush(Color.FromRgb(51, 51, 51));             // 消息文本：深灰黑
                 resources["AccentTextBrush"] = new SolidColorBrush(Color.FromRgb(102, 102, 102));           // 强调文本：中灰
+                resources["AccentBrush"] = new SolidColorBrush(Color.FromRgb(26, 115, 232));                   // 强调色：蓝色
                 
                 // 滚动条颜色 - 明亮模式
                 resources["ScrollBarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(250, 250, 250));  // 滚动条背景：极浅灰

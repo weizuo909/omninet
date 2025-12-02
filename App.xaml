@@ -19,6 +19,11 @@
         <SolidColorBrush x:Key="ListItemSelectedBrush" Color="#E3F2FD"/>
         <SolidColorBrush x:Key="MessageTextBrush" Color="#333333"/>
         <SolidColorBrush x:Key="AccentTextBrush" Color="#666666"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#1A73E8"/>
+        
+        <!-- 默认分组特殊背景 -->
+        <SolidColorBrush x:Key="DefaultGroupBackgroundBrush" Color="#146366F1"/>
+        <SolidColorBrush x:Key="DefaultGroupBorderBrush" Color="#236366F1"/>
         
         <!-- 滚动条颜色 -->
         <SolidColorBrush x:Key="ScrollBarBackgroundBrush" Color="#FAFAFA"/>

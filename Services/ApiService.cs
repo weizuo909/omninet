@@ -23,20 +23,18 @@ namespace OMNINET.Services
     }
 
     /// <summary>
-    /// 流式响应结果（包含步骤信息）
+    /// 流式响应结果
     /// </summary>
     public class StreamResponseResult
     {
         public string Response { get; set; }
         public TokenUsage Usage { get; set; }
         public List<MessageAttachment> Attachments { get; set; }
-        public List<Models.ToolStep> ToolSteps { get; set; }
 
         public StreamResponseResult()
         {
             Response = "";
             Attachments = new List<MessageAttachment>();
-            ToolSteps = new List<Models.ToolStep>();
         }
     }
 
@@ -57,30 +55,15 @@ namespace OMNINET.Services
         /// <summary>
         /// 发送消息并获取流式响应（返回响应文本和 token 使用信息）
         /// </summary>
-        public async Task<(string response, TokenUsage usage, List<MessageAttachment> attachments)> SendMessageStreamAsync(
+        public async Task<StreamResponseResult> SendMessageStreamAsync(
             ApiConfig config,
             List<Message> messages,
             Action<string> onChunkReceived,
-            CancellationToken cancellationToken = default)
-        {
-            var result = await SendMessageStreamWithToolsAsync(config, messages, false, onChunkReceived, null, cancellationToken);
-            return (result.Response, result.Usage, result.Attachments);
-        }
-
-        /// <summary>
-        /// 发送消息并获取流式响应（支持联网搜索和工具调用，返回完整结果包括步骤）
-        /// </summary>
-        public async Task<StreamResponseResult> SendMessageStreamWithToolsAsync(
-            ApiConfig config,
-            List<Message> messages,
-            bool enableWebSearch,
-            Action<string> onChunkReceived,
-            Action<Models.ToolStep> onToolStepReceived,
             CancellationToken cancellationToken = default)
         {
             try
             {
-                var requestBody = BuildRequestBody(config, messages, true, enableWebSearch); // 启用 stream_options 和可选的 web_search
+                var requestBody = BuildRequestBody(config, messages, true);
                 var request = new HttpRequestMessage(HttpMethod.Post, $"{config.BaseUrl}/chat/completions")
                 {
                     Content = new StringContent(requestBody, Encoding.UTF8, "application/json")
@@ -100,7 +83,6 @@ namespace OMNINET.Services
                 var fullResponse = new StringBuilder();
                 TokenUsage tokenUsage = null;
                 var attachments = new List<MessageAttachment>();
-                var toolSteps = new List<Models.ToolStep>();
 
                 using (var stream = await response.Content.ReadAsStreamAsync())
                 using (var reader = new StreamReader(stream))
@@ -129,33 +111,6 @@ namespace OMNINET.Services
                                 {
                                     // delta 为空，跳过此块
                                     continue;
-                                }
-                                
-                                // ⭐ 检测工具调用（联网搜索）
-                                var toolCalls = delta["tool_calls"] as JArray;
-                                if (toolCalls != null && toolCalls.Count > 0)
-                                {
-                                    foreach (var toolCallToken in toolCalls)
-                                    {
-                                        var toolCallObj = toolCallToken as JObject;
-                                        if (toolCallObj == null) continue;
-                                        
-                                        var functionObj = toolCallObj["function"] as JObject;
-                                        var functionName = functionObj?["name"]?.ToString();
-                                        
-                                        if (functionName == "web_search" || functionName == "search")
-                                        {
-                                            var step = new Models.ToolStep
-                                            {
-                                                StepType = Models.ToolStepType.WebSearchCall,
-                                                Title = "🌐 联网搜索",
-                                                Detail = "正在搜索相关网页信息...",
-                                                Timestamp = DateTime.Now
-                                            };
-                                            toolSteps.Add(step);
-                                            onToolStepReceived?.Invoke(step);
-                                        }
-                                    }
                                 }
                                 
                                 // ⭐ 正确处理 content 字段（可能是字符串或数组）
@@ -247,7 +202,6 @@ namespace OMNINET.Services
                 result.Response = fullResponse.ToString();
                 result.Usage = tokenUsage;
                 result.Attachments = attachments;
-                result.ToolSteps = toolSteps;
                 
                 System.Diagnostics.Debug.WriteLine($"✅ [API接收完成] 最终内容长度: {result.Response.Length} 字符");
                 System.Diagnostics.Debug.WriteLine($"📊 [API接收完成] 前100字符: {result.Response.Substring(0, Math.Min(100, result.Response.Length))}");
@@ -299,8 +253,7 @@ namespace OMNINET.Services
         /// 构建请求体
         /// </summary>
         /// <param name="includeStreamOptions">是否在流式响应中包含 token 使用信息</param>
-        /// <param name="enableWebSearch">是否启用联网搜索工具</param>
-        private string BuildRequestBody(ApiConfig config, List<Message> messages, bool includeStreamOptions = false, bool enableWebSearch = false)
+        private string BuildRequestBody(ApiConfig config, List<Message> messages, bool includeStreamOptions = false)
         {
             var messagesArray = new List<object>();
             
@@ -455,60 +408,6 @@ namespace OMNINET.Services
                 requestDict["stream_options"] = new { include_usage = true };
             }
 
-            // 如果启用联网搜索工具
-            if (enableWebSearch)
-            {
-                // 检测当前模型支持的搜索类型
-                var searchConfig = Models.WebSearchConfig.DetectSearchType(config.Model, config.BaseUrl);
-                
-                switch (searchConfig.SearchType)
-                {
-                    case Models.WebSearchType.OpenAI_WebSearch:
-                        // OpenAI 原生 web_search_preview
-                        requestDict["tools"] = new[]
-                        {
-                            new 
-                            { 
-                                type = "web_search_preview",
-                                search_context_size = searchConfig.SearchContextSize
-                            }
-                        };
-                        break;
-                        
-                    case Models.WebSearchType.Gemini_GoogleSearch:
-                        // Google Gemini google_search
-                        requestDict["tools"] = new[]
-                        {
-                            new { google_search = new { } }
-                        };
-                        break;
-                        
-                    case Models.WebSearchType.Claude_WebSearch:
-                        // Anthropic Claude web_search_20250305
-                        requestDict["tools"] = new[]
-                        {
-                            new 
-                            { 
-                                type = "web_search_20250305",
-                                name = "web_search",
-                                max_uses = searchConfig.MaxUses
-                            }
-                        };
-                        break;
-                        
-                    case Models.WebSearchType.DeepSeek_EnableSearch:
-                        // DeepSeek enable_search
-                        requestDict["enable_search"] = true;
-                        break;
-                        
-                    case Models.WebSearchType.None:
-                    default:
-                        // 不支持联网搜索，不添加工具参数
-                        System.Diagnostics.Debug.WriteLine("⚠️ 当前 API 不支持联网搜索");
-                        break;
-                }
-            }
-
             return JsonConvert.SerializeObject(requestDict);
         }
 
@@ -546,6 +445,7 @@ namespace OMNINET.Services
         }
     }
 }
+
 
 
 

@@ -60,15 +60,6 @@ namespace OMNINET
             // ⭐ 初始化 WebView2 聊天界面
             _ = InitializeWebViewAsync();
             
-            // ⭐ 监听 IsToolStepsPanelVisible 变化，控制面板动画
-            _viewModel.PropertyChanged += (s, e) =>
-            {
-                if (e.PropertyName == nameof(_viewModel.IsToolStepsPanelVisible))
-                {
-                    AnimateToolStepsPanel(_viewModel.IsToolStepsPanelVisible);
-                }
-            };
-            
             // ⭐ 监听QuotedMessage变化，自动隐藏引用预览
             _viewModel.PropertyChanged += (s, e) =>
             {
@@ -6550,14 +6541,6 @@ namespace OMNINET
         }
 
         /// <summary>
-        /// 关闭工具步骤面板
-        /// </summary>
-        private void CloseToolStepsPanel_Click(object sender, RoutedEventArgs e)
-        {
-            _viewModel.IsToolStepsPanelVisible = false;
-        }
-
-        /// <summary>
         /// 切换目录面板显示/隐藏
         /// </summary>
         private void TocToggle_Click(object sender, RoutedEventArgs e)
@@ -6987,48 +6970,6 @@ namespace OMNINET
             }
 
             return headings;
-        }
-
-        /// <summary>
-        /// 动画显示/隐藏工具步骤面板
-        /// </summary>
-        private void AnimateToolStepsPanel(bool show)
-        {
-            if (show)
-            {
-                // 显示面板
-                ToolStepsPanel.Visibility = Visibility.Visible;
-                
-                // 动画展开宽度
-                var animation = new System.Windows.Media.Animation.DoubleAnimation
-                {
-                    From = 0,
-                    To = 320,
-                    Duration = TimeSpan.FromMilliseconds(300),
-                    EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-                };
-                
-                ToolStepsColumn.BeginAnimation(ColumnDefinition.WidthProperty, animation);
-            }
-            else
-            {
-                // 动画收起宽度
-                var animation = new System.Windows.Media.Animation.DoubleAnimation
-                {
-                    From = ToolStepsColumn.ActualWidth,
-                    To = 0,
-                    Duration = TimeSpan.FromMilliseconds(300),
-                    EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn }
-                };
-                
-                animation.Completed += (s, e) =>
-                {
-                    // 动画完成后隐藏面板
-                    ToolStepsPanel.Visibility = Visibility.Collapsed;
-                };
-                
-                ToolStepsColumn.BeginAnimation(ColumnDefinition.WidthProperty, animation);
-            }
         }
 
         /// <summary>

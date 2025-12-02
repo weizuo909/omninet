@@ -110,9 +110,9 @@ namespace OMNINET.Services
 
             return new MainModelResponse
             {
-                Response = result.response,
-                TokenUsage = result.usage,
-                Attachments = result.attachments ?? new List<MessageAttachment>()
+                Response = result.Response,
+                TokenUsage = result.Usage,
+                Attachments = result.Attachments ?? new List<MessageAttachment>()
             };
         }
 
