@@ -1031,10 +1031,20 @@ namespace OMNINET.ViewModels
             if (SelectedGroup == null)
                 return;
 
+            // ⭐ 计算新对话的 SortOrder（比当前分组最小值更小，确保排在最前）
+            var groupConversations = _appData.Conversations
+                .Where(c => c.GroupId == SelectedGroup.Id)
+                .ToList();
+            
+            int minSortOrder = groupConversations.Any() 
+                ? groupConversations.Min(c => c.SortOrder) 
+                : 0;
+            
             var conversation = new Conversation
             {
                 GroupId = SelectedGroup.Id,
-                ApiConfigId = CurrentApiConfig?.Id
+                ApiConfigId = CurrentApiConfig?.Id,
+                SortOrder = minSortOrder - 1  // 新对话排在最前面
             };
 
             _appData.Conversations.Add(conversation);
@@ -1044,7 +1054,7 @@ namespace OMNINET.ViewModels
             
             SaveData();
             
-            System.Diagnostics.Debug.WriteLine($"✨ 创建新对话: {conversation.Title}");
+            System.Diagnostics.Debug.WriteLine($"✨ 创建新对话: {conversation.Title}, SortOrder: {conversation.SortOrder}");
         }
 
         /// <summary>
@@ -1568,10 +1578,15 @@ namespace OMNINET.ViewModels
             // ⭐ 3. 刷新对话列表
             if (SelectedGroup == null) return;
 
-            var conversations = _appData.Conversations
+            // ⭐ 使用统一的排序逻辑（尊重自定义拖拽排序）
+            var groupConversations = _appData.Conversations
                 .Where(c => c.GroupId == SelectedGroup.Id)
-                .OrderByDescending(c => c.UpdatedAt)
                 .ToList();
+            
+            bool hasCustomSort = groupConversations.Any(c => c.SortOrder > 0);
+            var conversations = hasCustomSort
+                ? groupConversations.OrderBy(c => c.SortOrder).ToList()
+                : groupConversations.OrderByDescending(c => c.UpdatedAt).ToList();
 
             Conversations.Clear();
             foreach (var conv in conversations)
@@ -1588,11 +1603,15 @@ namespace OMNINET.ViewModels
         {
             if (SelectedGroup == null) return;
 
-            // 获取当前分组的所有对话，按更新时间降序排列
-            var conversations = _appData.Conversations
+            // ⭐ 使用统一的排序逻辑（尊重自定义拖拽排序）
+            var groupConversations = _appData.Conversations
                 .Where(c => c.GroupId == SelectedGroup.Id)
-                .OrderByDescending(c => c.UpdatedAt)
                 .ToList();
+            
+            bool hasCustomSort = groupConversations.Any(c => c.SortOrder > 0);
+            var conversations = hasCustomSort
+                ? groupConversations.OrderBy(c => c.SortOrder).ToList()
+                : groupConversations.OrderByDescending(c => c.UpdatedAt).ToList();
 
             // 保存当前选中的对话
             var currentConvId = CurrentConversation?.Id;
