@@ -175,8 +175,30 @@ namespace OMNINET.Helpers
             {
                 foreach (Window win in Application.Current.Windows)
                 {
-                    // 更新窗口背景
+                    // 更新窗口背景（对于透明窗口无效，但保留兼容性）
                     win.Background = resources["WindowBackgroundBrush"] as SolidColorBrush;
+                    
+                    // ⭐⭐⭐ 强制刷新窗口资源，确保 DynamicResource 绑定更新
+                    // 通过重新合并资源字典来触发资源更新
+                    var mergedDicts = win.Resources.MergedDictionaries;
+                    if (mergedDicts.Count > 0)
+                    {
+                        var tempDict = mergedDicts[0];
+                        mergedDicts.RemoveAt(0);
+                        mergedDicts.Insert(0, tempDict);
+                    }
+                    
+                    // ⭐⭐⭐ 对于设置窗口，需要特别处理透明窗口内部的 Border 背景
+                    if (win.AllowsTransparency)
+                    {
+                        // 透明窗口的实际背景在内部Border，需要遍历找到并更新
+                        var mainBorder = FindVisualChild<System.Windows.Controls.Border>(win);
+                        if (mainBorder != null)
+                        {
+                            // 重新设置动态资源绑定以强制刷新
+                            mainBorder.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "WindowBackgroundBrush");
+                        }
+                    }
                     
                     // 强制刷新整个窗口的可视树
                     win.InvalidateVisual();
@@ -186,6 +208,33 @@ namespace OMNINET.Helpers
                     RefreshVisualTree(win);
                 }
             });
+        }
+        
+        /// <summary>
+        /// 查找可视树中第一个指定类型的子元素
+        /// </summary>
+        private static T FindVisualChild<T>(System.Windows.DependencyObject parent) where T : System.Windows.DependencyObject
+        {
+            if (parent == null) return null;
+            
+            int childCount = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < childCount; i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                
+                if (child is T typedChild)
+                {
+                    return typedChild;
+                }
+                
+                var result = FindVisualChild<T>(child);
+                if (result != null)
+                {
+                    return result;
+                }
+            }
+            
+            return null;
         }
 
         /// <summary>
@@ -199,6 +248,23 @@ namespace OMNINET.Helpers
             for (int i = 0; i < childCount; i++)
             {
                 var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                
+                // ⭐ 特别处理 Border 元素，强制刷新背景
+                if (child is System.Windows.Controls.Border border)
+                {
+                    // 获取当前资源中的背景色并重新设置，确保刷新
+                    var resources = Application.Current.Resources;
+                    
+                    // 检查 Border 是否使用了动态资源绑定的背景
+                    var bgExpr = System.Windows.Data.BindingOperations.GetBindingExpression(border, System.Windows.Controls.Border.BackgroundProperty);
+                    if (bgExpr == null)
+                    {
+                        // 尝试获取动态资源扩展
+                        var localValue = border.ReadLocalValue(System.Windows.Controls.Border.BackgroundProperty);
+                        // 强制触发重新评估
+                        border.InvalidateProperty(System.Windows.Controls.Border.BackgroundProperty);
+                    }
+                }
                 
                 // 如果是 UIElement，强制刷新
                 if (child is System.Windows.UIElement uiElement)

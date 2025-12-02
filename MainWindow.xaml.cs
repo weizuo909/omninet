@@ -790,13 +790,6 @@ namespace OMNINET
             Helpers.ThemeManager.ApplyTheme(this, mode);
             UpdateThemeButton(mode);
             
-            // ⭐⭐ 重新应用背景设置（避免壁纸被ThemeManager覆盖）
-            if (_viewModel?.AppData?.ThemeSettings != null)
-            {
-                Helpers.ThemeApplier.ApplyThemeSettings(this, _viewModel.AppData.ThemeSettings);
-                System.Diagnostics.Debug.WriteLine($"✅ 主题切换后重新应用背景设置");
-            }
-            
             // ⭐ 保存主题设置到配置文件（同时更新 TraySettings 和 ThemeSettings）
             if (_viewModel?.AppData?.TraySettings != null)
             {
@@ -806,6 +799,21 @@ namespace OMNINET
                 if (_viewModel.AppData.ThemeSettings != null)
                 {
                     _viewModel.AppData.ThemeSettings.ThemeMode = (int)mode;
+                    
+                    // ⭐⭐⭐ 根据主题模式强制设置正确的背景色（与设置页面保存逻辑一致）
+                    if (_viewModel.AppData.ThemeSettings.BackgroundType == 0) // 纯色背景
+                    {
+                        bool isDarkMode = mode == Helpers.ThemeMode.Dark || 
+                                        (mode == Helpers.ThemeMode.Auto && Helpers.ThemeManager.IsSystemDarkMode());
+                        
+                        string expectedBg = isDarkMode ? "#FF121212" : "#FFFAFAFA";
+                        
+                        if (_viewModel.AppData.ThemeSettings.SolidColorBackground != expectedBg)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"🔄 [主页切换] 背景色自动调整: {_viewModel.AppData.ThemeSettings.SolidColorBackground} → {expectedBg}");
+                            _viewModel.AppData.ThemeSettings.SolidColorBackground = expectedBg;
+                        }
+                    }
                 }
                 
                 // 异步保存，不阻塞UI
@@ -820,6 +828,23 @@ namespace OMNINET
                         System.Diagnostics.Debug.WriteLine($"保存主题设置失败：{ex.Message}");
                     }
                 });
+            }
+            
+            // ⭐⭐⭐ 关键：应用主题设置到所有打开的窗口（与设置页面保存逻辑完全一致）
+            if (_viewModel?.AppData?.ThemeSettings != null)
+            {
+                // 遍历所有打开的窗口，应用主题设置
+                foreach (Window win in Application.Current.Windows)
+                {
+                    Helpers.ThemeApplier.ApplyThemeSettings(win, _viewModel.AppData.ThemeSettings);
+                    
+                    // ⭐ 对于设置窗口，还需要应用透明度
+                    if (win.AllowsTransparency)
+                    {
+                        win.Opacity = _viewModel.AppData.ThemeSettings.WindowOpacity;
+                    }
+                }
+                System.Diagnostics.Debug.WriteLine($"✅ 主题切换后已应用到所有 {Application.Current.Windows.Count} 个窗口");
             }
             
             // ⭐ 最后重新同步消息（使用新主题渲染）

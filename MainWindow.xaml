@@ -1683,19 +1683,19 @@
             </Grid>
         </Border>
 
-        <!-- 可拖动的分隔条（完全隐藏但保留拖动功能） -->
+        <!-- 可拖动的分隔条（显示分割线并保留拖动功能） -->
         <GridSplitter Grid.Column="1"
                       Width="1"
                       HorizontalAlignment="Center"
                       VerticalAlignment="Stretch"
-                      Background="Transparent"
+                      Background="{DynamicResource BorderBrush}"
                       BorderThickness="0"
                       Cursor="SizeWE"
                       ShowsPreview="False"
                       Visibility="Visible">
             <GridSplitter.Template>
                 <ControlTemplate TargetType="GridSplitter">
-                    <Border Background="Transparent" />
+                    <Border Background="{DynamicResource BorderBrush}" />
                 </ControlTemplate>
             </GridSplitter.Template>
         </GridSplitter>
