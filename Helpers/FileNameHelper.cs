@@ -75,8 +75,8 @@ namespace OMNINET.Helpers
             // 添加时间戳
             var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             
-            // 确保扩展名格式正确
-            if (!extension.StartsWith("."))
+            // 确保扩展名格式正确（空字符串时不添加扩展名）
+            if (!string.IsNullOrEmpty(extension) && !extension.StartsWith("."))
                 extension = "." + extension;
 
             return $"{safe}_{timestamp}{extension}";

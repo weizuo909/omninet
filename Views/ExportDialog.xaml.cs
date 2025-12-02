@@ -118,8 +118,8 @@ namespace OMNINET.Views
         {
             // 设置标题
             TitleText.Text = "导出对话";
-            SubtitleText.Text = $"将导出 {_conversationCount} 个对话";
-            CountText.Text = $"将导出 {_conversationCount} 个对话";
+            SubtitleText.Text = "选择格式和选项";
+            CountText.Text = $"📦 {_conversationCount} 个对话";
             
             // 创建格式选项
             CreateFormatOptions();
@@ -142,7 +142,7 @@ namespace OMNINET.Views
             // PDF
             if (_exportSettings.ShowPdfFormat)
             {
-                _pdfRadio = CreateFormatCard("PDF 文档", "📄", isFirstOption);
+                _pdfRadio = CreateFormatCard("PDF", "📄", isFirstOption);
                 FormatPanel.Children.Add(_pdfRadio);
                 isFirstOption = false;
             }
@@ -150,7 +150,7 @@ namespace OMNINET.Views
             // Word
             if (_exportSettings.ShowWordFormat)
             {
-                _wordRadio = CreateFormatCard("Word 文档", "📝", isFirstOption);
+                _wordRadio = CreateFormatCard("Word", "📝", isFirstOption);
                 FormatPanel.Children.Add(_wordRadio);
                 isFirstOption = false;
             }
@@ -158,7 +158,7 @@ namespace OMNINET.Views
             // HTML
             if (_exportSettings.ShowHtmlFormat)
             {
-                _htmlRadio = CreateFormatCard("HTML 网页", "🌐", isFirstOption);
+                _htmlRadio = CreateFormatCard("HTML", "🌐", isFirstOption);
                 FormatPanel.Children.Add(_htmlRadio);
                 isFirstOption = false;
             }
@@ -187,7 +187,7 @@ namespace OMNINET.Views
                 Tag = icon,
                 GroupName = "FormatGroup",
                 IsChecked = isChecked,
-                Style = (Style)FindResource("FormatCardStyle")
+                Style = (Style)FindResource("CompactFormatCardStyle")
             };
         }
         
@@ -209,18 +209,28 @@ namespace OMNINET.Views
             
             if (showSeparate)
             {
-                _separateRadio = CreateFormatCard($"单个导出 ({_conversationCount}个文件)", "📁", isFirst);
-                _separateRadio.GroupName = "ExportModeGroup";
+                _separateRadio = CreateExportModeCard($"单个导出 ({_conversationCount}个)", "📁", isFirst);
                 ExportModeOptions.Children.Add(_separateRadio);
                 isFirst = false;
             }
             
             if (showMerged)
             {
-                _mergedRadio = CreateFormatCard("合并导出 (1个文件)", "📄", isFirst);
-                _mergedRadio.GroupName = "ExportModeGroup";
+                _mergedRadio = CreateExportModeCard("合并导出 (1个)", "📄", isFirst);
                 ExportModeOptions.Children.Add(_mergedRadio);
             }
+        }
+        
+        private RadioButton CreateExportModeCard(string title, string icon, bool isChecked)
+        {
+            return new RadioButton
+            {
+                Content = title,
+                Tag = icon,
+                GroupName = "ExportModeGroup",
+                IsChecked = isChecked,
+                Style = (Style)FindResource("ExportModeCardStyle")
+            };
         }
         
         private void CreateAdvancedOptions()
@@ -231,7 +241,7 @@ namespace OMNINET.Views
             // 仅导出图片
             if (_exportSettings.ShowImagesOnlyOption)
             {
-                _imagesOnlyCheck = CreateOptionCheckBox("📷 仅导出图片", Color.FromRgb(245, 124, 0));
+                _imagesOnlyCheck = CreateOptionCheckBox("📷 仅图片", Color.FromRgb(245, 124, 0));
                 OptionsPanel.Children.Add(_imagesOnlyCheck);
                 hasOptions = true;
             }
@@ -239,7 +249,7 @@ namespace OMNINET.Views
             // 仅导出AI回复
             if (_exportSettings.ShowExportAiOnlyOption)
             {
-                _aiOnlyCheck = CreateOptionCheckBox("🤖 仅导出AI回复", Color.FromRgb(94, 129, 244));
+                _aiOnlyCheck = CreateOptionCheckBox("🤖 仅AI回复", Color.FromRgb(94, 129, 244));
                 OptionsPanel.Children.Add(_aiOnlyCheck);
                 hasOptions = true;
             }
@@ -247,7 +257,7 @@ namespace OMNINET.Views
             // 仅导出用户问题
             if (_exportSettings.ShowExportUserOnlyOption)
             {
-                _userOnlyCheck = CreateOptionCheckBox("👤 仅导出用户问题", Color.FromRgb(52, 168, 83));
+                _userOnlyCheck = CreateOptionCheckBox("👤 仅用户", Color.FromRgb(52, 168, 83));
                 OptionsPanel.Children.Add(_userOnlyCheck);
                 hasOptions = true;
             }
@@ -261,7 +271,7 @@ namespace OMNINET.Views
             {
                 Content = content,
                 Foreground = new SolidColorBrush(foregroundColor),
-                Style = (Style)FindResource("OptionCheckBoxStyle")
+                Style = (Style)FindResource("CompactCheckBoxStyle")
             };
         }
         
