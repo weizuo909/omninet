@@ -7810,12 +7810,28 @@ namespace OMNINET
                             if (message.TryGetValue("role", out var roleObj) &&
                                 message.TryGetValue("content", out var contentObj))
                             {
-                                var role = roleObj.ToString();
-                                var content = contentObj.ToString();
-                                var modelName = message.TryGetValue("modelName", out var modelNameObj) && modelNameObj != null 
-                                    ? modelNameObj.ToString() : null;
+                                // ⭐ 正确处理 JsonElement 类型，使用 GetString() 而不是 ToString()
+                                var role = roleObj is System.Text.Json.JsonElement roleElem ? roleElem.GetString() : roleObj?.ToString();
+                                var content = contentObj is System.Text.Json.JsonElement contentElem ? contentElem.GetString() : contentObj?.ToString();
                                 
-                                System.Diagnostics.Debug.WriteLine($"💾 保存财税小助手消息: Role={role}, ContentLength={content.Length}");
+                                // ⭐⭐ 重要：正确提取 modelName 字符串值
+                                string modelName = null;
+                                if (message.TryGetValue("modelName", out var modelNameObj) && modelNameObj != null)
+                                {
+                                    if (modelNameObj is System.Text.Json.JsonElement modelNameElem)
+                                    {
+                                        // JsonElement 需要使用 GetString() 来获取原始字符串值
+                                        modelName = modelNameElem.ValueKind == System.Text.Json.JsonValueKind.String 
+                                            ? modelNameElem.GetString() 
+                                            : null;
+                                    }
+                                    else
+                                    {
+                                        modelName = modelNameObj.ToString();
+                                    }
+                                }
+                                
+                                System.Diagnostics.Debug.WriteLine($"💾 保存财税小助手消息: Role={role}, ContentLength={content?.Length ?? 0}, ModelName={modelName ?? "null"}");
                                 
                                 Dispatcher.Invoke(() =>
                                 {
@@ -8557,7 +8573,8 @@ namespace OMNINET
                     // ⭐⭐⭐ 传递消息ID，用于目录定位
                     var messageIdJson = System.Text.Json.JsonSerializer.Serialize(msg.Id);
                     // ⭐⭐ 传递消息记录的模型名称（保持历史消息的模型名称不变）
-                    var modelNameJson = System.Text.Json.JsonSerializer.Serialize(msg.ModelName ?? "");
+                    // 注意：如果 ModelName 为 null，应传递 null 而不是空字符串，以便 JavaScript 正确处理
+                    var modelNameJson = string.IsNullOrEmpty(msg.ModelName) ? "null" : System.Text.Json.JsonSerializer.Serialize(msg.ModelName);
                     var script = $"window.chatApi.appendMessage('{role}', {content}, {attachmentsJson}, {quoteJson}, {messageIdJson}, {modelNameJson})";
                     System.Diagnostics.Debug.WriteLine($"🚀 执行脚本，总长度: {script.Length}, 模型: {msg.ModelName ?? "未记录"}");
                     
