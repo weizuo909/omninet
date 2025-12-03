@@ -7770,6 +7770,26 @@ namespace OMNINET
                                 });
                             }
                             break;
+                            
+                        case "taxAssistantRequest":
+                            // ⭐⭐⭐ 财税小助手API代理请求 ⭐⭐⭐
+                            if (message.TryGetValue("question", out var questionObj) &&
+                                message.TryGetValue("requestId", out var requestIdObj))
+                            {
+                                var question = questionObj.ToString();
+                                var requestId = requestIdObj.ToString();
+                                
+                                // 获取配置参数
+                                var apiKey = message.TryGetValue("apiKey", out var apiKeyObj) ? apiKeyObj.ToString() : "api-key";
+                                var topicId = message.TryGetValue("topicId", out var topicIdObj) ? topicIdObj.ToString() : "8583111741579341824";
+                                var useStream = message.TryGetValue("stream", out var streamObj) && streamObj.ToString() == "True";
+                                
+                                System.Diagnostics.Debug.WriteLine($"📤 财税小助手API请求: {question.Substring(0, Math.Min(50, question.Length))}...");
+                                
+                                // 异步调用API
+                                _ = CallTaxAssistantApiAsync(requestId, question, apiKey, topicId, useStream);
+                            }
+                            break;
                     }
                 }
             }
@@ -7782,6 +7802,266 @@ namespace OMNINET
         // 记录每个流式消息的上次内容长度（用于计算增量）
         private readonly System.Collections.Generic.Dictionary<Message, int> _streamingMessageLastLength = 
             new System.Collections.Generic.Dictionary<Message, int>();
+
+        /// <summary>
+        /// ⭐⭐⭐ 财税小助手API代理调用（支持流式输出） ⭐⭐⭐
+        /// </summary>
+        private async Task CallTaxAssistantApiAsync(string requestId, string question, string apiKey, string topicId, bool useStream)
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine($"════════════════════════════════════════");
+                System.Diagnostics.Debug.WriteLine($"📤 财税小助手API开始调用");
+                System.Diagnostics.Debug.WriteLine($"   RequestId: {requestId}");
+                System.Diagnostics.Debug.WriteLine($"   问题: {question}");
+                System.Diagnostics.Debug.WriteLine($"   TopicId: {topicId}");
+                System.Diagnostics.Debug.WriteLine($"   流式: {useStream}");
+                System.Diagnostics.Debug.WriteLine($"════════════════════════════════════════");
+
+                using (var httpClient = new System.Net.Http.HttpClient())
+                {
+                    httpClient.Timeout = TimeSpan.FromSeconds(120);
+                    
+                    var requestBody = new
+                    {
+                        question = question,
+                        searchTopicId = topicId,
+                        stream = useStream,
+                        lang = "zh"
+                    };
+                    
+                    var jsonContent = System.Text.Json.JsonSerializer.Serialize(requestBody);
+                    var content = new System.Net.Http.StringContent(jsonContent, System.Text.Encoding.UTF8, "application/json");
+                    
+                    httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
+                    
+                    if (useStream)
+                    {
+                        // ⭐⭐⭐ 流式响应处理 ⭐⭐⭐
+                        var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, "https://metaso.cn/api/open/search/v2");
+                        request.Content = content;
+                        
+                        var response = await httpClient.SendAsync(request, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+                        
+                        System.Diagnostics.Debug.WriteLine($"📥 流式响应状态: {(int)response.StatusCode} {response.StatusCode}");
+                        
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var errorText = await response.Content.ReadAsStringAsync();
+                            throw new Exception($"API请求失败: {(int)response.StatusCode} - {errorText}");
+                        }
+                        
+                        // 通知JavaScript开始流式输出
+                        System.Diagnostics.Debug.WriteLine($"🚀 准备调用JS: handleTaxAssistantStreamStart");
+                        await Dispatcher.InvokeAsync(async () =>
+                        {
+                            if (ChatView?.CoreWebView2 != null)
+                            {
+                                try
+                                {
+                                    var result = await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                        $"window.handleTaxAssistantStreamStart('{requestId}')");
+                                    System.Diagnostics.Debug.WriteLine($"✅ JS StreamStart 调用成功: {result}");
+                                }
+                                catch (Exception jsEx)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"❌ JS StreamStart 调用失败: {jsEx.Message}");
+                                }
+                            }
+                            else
+                            {
+                                System.Diagnostics.Debug.WriteLine($"⚠️ ChatView 或 CoreWebView2 为空");
+                            }
+                        });
+                        
+                        // 读取流式响应
+                        using (var stream = await response.Content.ReadAsStreamAsync())
+                        using (var reader = new System.IO.StreamReader(stream))
+                        {
+                            string line;
+                            int lineCount = 0;
+                            int textChunkCount = 0;
+                            
+                            while ((line = await reader.ReadLineAsync()) != null)
+                            {
+                                lineCount++;
+                                if (string.IsNullOrWhiteSpace(line)) continue;
+                                
+                                // 调试：显示收到的每一行（前100字符）
+                                if (lineCount <= 5 || line.Contains("append-text"))
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"📦 Line {lineCount}: {line.Substring(0, Math.Min(100, line.Length))}...");
+                                }
+                                
+                                if (line.StartsWith("data:"))
+                                {
+                                    var dataStr = line.Substring(5).Trim();
+                                    if (dataStr == "[DONE]")
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"✅ 流式响应结束，共 {lineCount} 行，{textChunkCount} 个文本块");
+                                        break;
+                                    }
+                                    
+                                    try
+                                    {
+                                        var jsonDoc = System.Text.Json.JsonDocument.Parse(dataStr);
+                                        var root = jsonDoc.RootElement;
+                                        
+                                        if (root.TryGetProperty("type", out var typeElem))
+                                        {
+                                            var msgType = typeElem.GetString();
+                                            
+                                            if (msgType == "append-text" && root.TryGetProperty("text", out var textElem))
+                                            {
+                                                var text = textElem.GetString();
+                                                if (!string.IsNullOrEmpty(text))
+                                                {
+                                                    textChunkCount++;
+                                                    if (textChunkCount <= 3)
+                                                    {
+                                                        System.Diagnostics.Debug.WriteLine($"📝 文本块 #{textChunkCount}: {text.Substring(0, Math.Min(50, text.Length))}...");
+                                                    }
+                                                    
+                                                    // 发送文本块到JavaScript
+                                                    var chunkJson = System.Text.Json.JsonSerializer.Serialize(text);
+                                                    await Dispatcher.InvokeAsync(async () =>
+                                                    {
+                                                        if (ChatView?.CoreWebView2 != null)
+                                                        {
+                                                            try
+                                                            {
+                                                                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                                                    $"window.handleTaxAssistantStreamChunk('{requestId}', {chunkJson})");
+                                                            }
+                                                            catch (Exception jsEx)
+                                                            {
+                                                                System.Diagnostics.Debug.WriteLine($"❌ JS Chunk 调用失败: {jsEx.Message}");
+                                                            }
+                                                        }
+                                                    });
+                                                }
+                                            }
+                                            else if (msgType == "set-reference" && root.TryGetProperty("list", out var listElem))
+                                            {
+                                                // 保存参考来源，稍后发送
+                                                var refsJson = listElem.GetRawText();
+                                                System.Diagnostics.Debug.WriteLine($"📚 收到参考来源");
+                                                await Dispatcher.InvokeAsync(async () =>
+                                                {
+                                                    if (ChatView?.CoreWebView2 != null)
+                                                    {
+                                                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                                            $"window.handleTaxAssistantReferences('{requestId}', {refsJson})");
+                                                    }
+                                                });
+                                            }
+                                            else if (msgType == "balance" && root.TryGetProperty("data", out var balanceElem))
+                                            {
+                                                System.Diagnostics.Debug.WriteLine($"💰 API余额: {balanceElem}");
+                                            }
+                                            else if (msgType == "heartbeat")
+                                            {
+                                                // 心跳消息，忽略
+                                            }
+                                            else if (msgType == "query")
+                                            {
+                                                System.Diagnostics.Debug.WriteLine($"🔍 查询信息收到");
+                                            }
+                                            else
+                                            {
+                                                System.Diagnostics.Debug.WriteLine($"📦 其他消息类型: {msgType}");
+                                            }
+                                        }
+                                    }
+                                    catch (System.Text.Json.JsonException ex)
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"⚠️ JSON解析失败: {ex.Message}");
+                                    }
+                                }
+                            }
+                            
+                            System.Diagnostics.Debug.WriteLine($"📊 流式读取统计: 共 {lineCount} 行, {textChunkCount} 个文本块");
+                        }
+                        
+                        // 通知JavaScript流式输出结束
+                        System.Diagnostics.Debug.WriteLine($"🏁 准备调用JS: handleTaxAssistantStreamEnd");
+                        await Dispatcher.InvokeAsync(async () =>
+                        {
+                            if (ChatView?.CoreWebView2 != null)
+                            {
+                                try
+                                {
+                                    var result = await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                        $"window.handleTaxAssistantStreamEnd('{requestId}')");
+                                    System.Diagnostics.Debug.WriteLine($"✅ JS StreamEnd 调用成功: {result}");
+                                    System.Diagnostics.Debug.WriteLine($"✅ 财税小助手流式输出完成");
+                                }
+                                catch (Exception jsEx)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"❌ JS StreamEnd 调用失败: {jsEx.Message}");
+                                }
+                            }
+                        });
+                    }
+                    else
+                    {
+                        // ⭐⭐⭐ 非流式响应处理 ⭐⭐⭐
+                        var response = await httpClient.PostAsync("https://metaso.cn/api/open/search/v2", content);
+                        
+                        System.Diagnostics.Debug.WriteLine($"📥 响应状态: {(int)response.StatusCode} {response.StatusCode}");
+                        
+                        var responseText = await response.Content.ReadAsStringAsync();
+                        System.Diagnostics.Debug.WriteLine($"📥 响应内容: {responseText.Substring(0, Math.Min(500, responseText.Length))}...");
+                        
+                        // 将响应发送回JavaScript
+                        var responseData = new
+                        {
+                            type = "taxAssistantResponse",
+                            requestId = requestId,
+                            success = response.IsSuccessStatusCode,
+                            statusCode = (int)response.StatusCode,
+                            data = responseText
+                        };
+                        
+                        var responseJson = System.Text.Json.JsonSerializer.Serialize(responseData);
+                        
+                        await Dispatcher.InvokeAsync(async () =>
+                        {
+                            if (ChatView?.CoreWebView2 != null)
+                            {
+                                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                    $"window.handleTaxAssistantResponse({responseJson})");
+                                System.Diagnostics.Debug.WriteLine($"✅ 财税小助手响应已发送到WebView");
+                            }
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 财税小助手API调用失败: {ex.Message}");
+                
+                // 发送错误响应
+                var errorData = new
+                {
+                    type = "taxAssistantResponse",
+                    requestId = requestId,
+                    success = false,
+                    error = ex.Message
+                };
+                
+                var errorJson = System.Text.Json.JsonSerializer.Serialize(errorData);
+                
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    if (ChatView?.CoreWebView2 != null)
+                    {
+                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                            $"window.handleTaxAssistantResponse({errorJson})");
+                    }
+                });
+            }
+        }
 
         /// <summary>
         /// 消息集合变化时的处理（同步到 WebView2）

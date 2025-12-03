@@ -692,6 +692,84 @@
             /* 继承 .toolbar-action-btn */
         }
         
+        /* ⭐⭐⭐ 财税小助手按钮专用样式 ⭐⭐⭐ */
+        .tax-assistant-btn {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%);
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+        
+        .tax-assistant-btn:hover {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.2) 100%);
+            border-color: rgba(16, 185, 129, 0.5);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+        }
+        
+        .tax-assistant-btn.active {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border-color: transparent;
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+            animation: tax-pulse 2s ease-in-out infinite;
+        }
+        
+        .tax-assistant-btn.active .action-icon {
+            stroke: white;
+        }
+        
+        .tax-assistant-btn:hover .action-icon {
+            transform: scale(1.1);
+        }
+        
+        @keyframes tax-pulse {
+            0%, 100% { box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4); }
+            50% { box-shadow: 0 4px 24px rgba(16, 185, 129, 0.6); }
+        }
+        
+        /* ⭐⭐ 财税小助手模式指示条 ⭐⭐ */
+        .tax-mode-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 6px 16px;
+            background: linear-gradient(90deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.15) 100%);
+            border-bottom: 1px solid rgba(16, 185, 129, 0.3);
+            font-size: 12px;
+            color: #10b981;
+            animation: indicator-slide-in 0.3s ease-out;
+        }
+        
+        .tax-mode-indicator.hidden {
+            display: none;
+        }
+        
+        .tax-mode-indicator .indicator-icon {
+            font-size: 14px;
+        }
+        
+        .tax-mode-indicator .indicator-text {
+            font-weight: 600;
+        }
+        
+        .tax-mode-indicator .indicator-hint {
+            color: rgba(16, 185, 129, 0.7);
+            font-size: 11px;
+            margin-left: 8px;
+            padding-left: 8px;
+            border-left: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        
+        @keyframes indicator-slide-in {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
         /* ⭐⭐ 模型选择器芯片设计 ⭐⭐ */
         .model-chip {
             display: flex;
@@ -993,6 +1071,17 @@
         #input:focus {
             border-color: var(--border-hover);
             background: transparent !important;
+        }
+        
+        /* ⭐⭐ 财税小助手模式下输入框样式 */
+        #input.tax-mode {
+            border-color: rgba(16, 185, 129, 0.5);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+        }
+        
+        #input.tax-mode:focus {
+            border-color: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
         }
         
         /* ⭐⭐ 强制 contenteditable 元素完全透明 */
@@ -2109,6 +2198,13 @@
             </div>
         </div>
         
+        <!-- ⭐ 财税小助手模式指示条 -->
+        <div id="taxModeIndicator" class="tax-mode-indicator hidden">
+            <span class="indicator-icon">🔍</span>
+            <span class="indicator-text">财税小助手模式已启用</span>
+            <span class="indicator-hint">消息将发送至财税知识库搜索</span>
+        </div>
+        
         <!-- 工具栏 -->
         <div id="toolbar">
             <div class="toolbar-left">
@@ -2129,8 +2225,16 @@
                 </div>
             </div>
             
-            <!-- ⭐⭐⭐ 工具栏右侧：定位、模型选择（现代化紧凑设计） -->
+            <!-- ⭐⭐⭐ 工具栏右侧：财税助手、定位、模型选择（现代化紧凑设计） -->
             <div class="toolbar-right">
+                <!-- 财税小助手按钮 -->
+                <button id="taxAssistantBtn" class="toolbar-action-btn tax-assistant-btn" title="财税小助手搜索模式（点击切换）">
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <span>财税助手</span>
+                </button>
+                
                 <!-- 定位按钮（原目录） -->
                 <button id="tocBtn" class="toolbar-action-btn" title="消息定位导航">
                     <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2761,6 +2865,58 @@
                 });
                 console.log('✅ 已动态更新页面上的 AI 消息头像');
             }
+        },
+        
+        /**
+         * ⭐ 设置财税小助手配置
+         * @param {Object} config - { apiKey: string, topicId: string, url: string }
+         */
+        setTaxAssistantConfig(config) {
+            if (config && window.TAX_ASSISTANT_CONFIG) {
+                if (config.apiKey) {
+                    window.TAX_ASSISTANT_CONFIG.apiKey = config.apiKey;
+                    console.log('✅ 财税小助手API Key已更新');
+                }
+                if (config.topicId) {
+                    window.TAX_ASSISTANT_CONFIG.topicId = config.topicId;
+                    console.log('✅ 财税小助手Topic ID已更新:', config.topicId);
+                }
+                if (config.url) {
+                    window.TAX_ASSISTANT_CONFIG.url = config.url;
+                    console.log('✅ 财税小助手API URL已更新:', config.url);
+                }
+            }
+        },
+        
+        /**
+         * ⭐ 切换财税小助手模式
+         * @param {boolean} enabled - 是否启用
+         */
+        setTaxAssistantMode(enabled) {
+            const btn = document.getElementById('taxAssistantBtn');
+            const input = document.getElementById('input');
+            const select = document.getElementById('modelSelect');
+            
+            window.isTaxAssistantMode = enabled;
+            
+            if (enabled) {
+                btn?.classList.add('active');
+                input?.classList.add('tax-mode');
+                input?.setAttribute('placeholder', '🔍 财税助手模式 - 输入财税相关问题...');
+                if (select) {
+                    select.disabled = true;
+                    select.style.opacity = '0.5';
+                }
+            } else {
+                btn?.classList.remove('active');
+                input?.classList.remove('tax-mode');
+                input?.setAttribute('placeholder', '输入消息... (Ctrl+Enter 发送, Enter 换行)');
+                if (select) {
+                    select.disabled = false;
+                    select.style.opacity = '1';
+                }
+            }
+            console.log('✅ 财税小助手模式:', enabled ? '已启用' : '已禁用');
         },
         
         /**
@@ -4011,7 +4167,8 @@
             inputEl.scrollTop = inputEl.scrollHeight;
         });
         
-        // ============ ⭐⭐⭐ 定位、模型选择功能 ============
+        // ============ ⭐⭐⭐ 财税助手、定位、模型选择功能 ============
+        const taxAssistantBtn = document.getElementById('taxAssistantBtn');
         const tocBtn = document.getElementById('tocBtn');
         const tocPanel = document.getElementById('tocPanel');
         const tocOverlay = document.getElementById('tocOverlay');
@@ -4031,6 +4188,469 @@
         // 模型列表（由C#传入）
         let modelConfigs = [];
         let currentModelId = null;
+        
+        // ⭐⭐⭐ 财税小助手模式状态（已内置配置） ⭐⭐⭐
+        window.isTaxAssistantMode = false;
+        let isTaxAssistantMode = false; // 本地引用
+        
+        // 财税小助手API配置（已内置，根据官方文档配置）
+        window.TAX_ASSISTANT_CONFIG = {
+            url: 'https://metaso.cn/api/open/search/v2',
+            apiKey: 'mk-7B6D47260FC9A92F7302294E6A67E813',  // API密钥
+            topicId: '8583111741579341824',                  // 专题ID
+            stream: true,                                    // ⭐ 启用流式输出（实时显示）
+            lang: 'zh'                                       // 输出语言：zh中文/en英文
+        };
+        
+        // 财税小助手API错误码对照表（根据官方文档）
+        const TAX_API_ERROR_CODES = {
+            0: '成功',
+            1: '文件已存在',
+            400: '参数错误，请检查输入',
+            401: '认证失败，请检查API Key是否正确',
+            403: '该用户已被封禁',
+            500: '搜索失败，服务器出现未知异常',
+            '-500': '搜索失败，服务器出现未知异常',
+            4002: '搜索次数已耗尽，请充值后继续使用',
+            4009: '涉及敏感领域，无法搜索该内容'
+        };
+        
+        // 获取错误码对应的说明
+        function getTaxApiErrorMessage(errCode) {
+            return TAX_API_ERROR_CODES[errCode] || TAX_API_ERROR_CODES[String(errCode)] || `未知错误 (错误码: ${errCode})`;
+        }
+        
+        // 财税小助手模式切换
+        const taxModeIndicator = document.getElementById('taxModeIndicator');
+        
+        taxAssistantBtn.addEventListener('click', () => {
+            isTaxAssistantMode = !isTaxAssistantMode;
+            window.isTaxAssistantMode = isTaxAssistantMode; // 同步到window
+            
+            if (isTaxAssistantMode) {
+                taxAssistantBtn.classList.add('active');
+                inputEl.classList.add('tax-mode');
+                inputEl.setAttribute('placeholder', '🔍 财税助手模式 - 输入财税相关问题...');
+                modelSelect.disabled = true;
+                modelSelect.style.opacity = '0.5';
+                taxModeIndicator.classList.remove('hidden'); // 显示指示条
+                console.log('✅ 已切换到财税小助手模式');
+                
+                // 通知C#（可选）
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage({
+                        type: 'taxAssistantModeChanged',
+                        enabled: true
+                    });
+                }
+            } else {
+                taxAssistantBtn.classList.remove('active');
+                inputEl.classList.remove('tax-mode');
+                inputEl.setAttribute('placeholder', '输入消息... (Ctrl+Enter 发送, Enter 换行)');
+                modelSelect.disabled = false;
+                modelSelect.style.opacity = '1';
+                taxModeIndicator.classList.add('hidden'); // 隐藏指示条
+                console.log('✅ 已退出财税小助手模式');
+                
+                // 通知C#（可选）
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage({
+                        type: 'taxAssistantModeChanged',
+                        enabled: false
+                    });
+                }
+            }
+        });
+        
+        // ⭐⭐⭐ 财税小助手API调用函数（通过C#代理避免CORS问题） ⭐⭐⭐
+        // 存储待处理的请求回调
+        window._taxAssistantCallbacks = {};
+        
+        async function callTaxAssistantAPI(question) {
+            const config = window.TAX_ASSISTANT_CONFIG;
+            const apiKey = config.apiKey;
+            const topicId = config.topicId;
+            const useStream = config.stream === true;
+            
+            console.log('════════════════════════════════════════');
+            console.log('📤 财税小助手API请求开始（通过C#代理）');
+            console.log('   问题:', question);
+            console.log('   TopicID:', topicId);
+            console.log('   流式模式:', useStream);
+            console.log('════════════════════════════════════════');
+            
+            return new Promise((resolve, reject) => {
+                // 生成唯一请求ID
+                const requestId = 'tax_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                
+                // 存储回调
+                window._taxAssistantCallbacks[requestId] = { resolve, reject, startTime: Date.now() };
+                
+                // 设置超时（流式模式需要更长时间）
+                const timeoutMs = useStream ? 180000 : 60000; // 流式3分钟，非流式1分钟
+                const timeoutId = setTimeout(() => {
+                    if (window._taxAssistantCallbacks[requestId]) {
+                        console.error('⏰ 请求超时:', requestId);
+                        delete window._taxAssistantCallbacks[requestId];
+                        reject(new Error(`请求超时（${timeoutMs/1000}秒）`));
+                    }
+                }, timeoutMs);
+                
+                // 存储超时ID以便取消
+                window._taxAssistantCallbacks[requestId].timeoutId = timeoutId;
+                
+                // 通过postMessage发送给C#
+                if (window.chrome && window.chrome.webview) {
+                    console.log('📤 发送请求到C#代理, RequestId:', requestId, '流式:', useStream);
+                    window.chrome.webview.postMessage({
+                        type: 'taxAssistantRequest',
+                        requestId: requestId,
+                        question: question,
+                        apiKey: apiKey,
+                        topicId: topicId,
+                        stream: useStream
+                    });
+                } else {
+                    clearTimeout(timeoutId);
+                    delete window._taxAssistantCallbacks[requestId];
+                    reject(new Error('WebView2环境不可用'));
+                }
+            });
+        }
+        
+        // ⭐⭐⭐ 处理C#返回的财税小助手响应（非流式） ⭐⭐⭐
+        window.handleTaxAssistantResponse = function(response) {
+            console.log('════════════════════════════════════════');
+            console.log('📥 收到C#代理响应（非流式）');
+            console.log('   RequestId:', response.requestId);
+            console.log('   成功:', response.success);
+            console.log('════════════════════════════════════════');
+            
+            const callback = window._taxAssistantCallbacks[response.requestId];
+            if (!callback) {
+                console.warn('⚠️ 未找到对应的回调, RequestId:', response.requestId);
+                return;
+            }
+            
+            delete window._taxAssistantCallbacks[response.requestId];
+            
+            if (response.success) {
+                // 解析并显示响应
+                try {
+                    handleTaxNormalResponseData(response.data);
+                    callback.resolve(response.data);
+                } catch (err) {
+                    callback.reject(err);
+                }
+            } else {
+                callback.reject(new Error(response.error || `HTTP ${response.statusCode}`));
+            }
+        };
+        
+        // ⭐⭐⭐ 流式响应处理：存储临时数据 ⭐⭐⭐
+        window._taxStreamData = {};
+        
+        // 流式输出开始
+        window.handleTaxAssistantStreamStart = function(requestId) {
+            console.log('════════════════════════════════════════');
+            console.log('🚀 财税小助手流式输出开始');
+            console.log('   RequestId:', requestId);
+            console.log('════════════════════════════════════════');
+            
+            window._taxStreamData[requestId] = {
+                content: '',
+                references: [],
+                chunkCount: 0
+            };
+            
+            // 清除超时定时器（因为已经开始接收数据了）
+            const callback = window._taxAssistantCallbacks[requestId];
+            if (callback && callback.timeoutId) {
+                clearTimeout(callback.timeoutId);
+                console.log('⏰ 已清除超时定时器');
+            }
+            
+            // 开始流式输出到界面（role='assistant', messageId=null, modelName='财税小助手'）
+            window.chatApi.startStreaming('assistant', null, '财税小助手');
+        };
+        
+        // 流式输出文本块
+        window.handleTaxAssistantStreamChunk = function(requestId, chunk) {
+            const data = window._taxStreamData[requestId];
+            if (data) {
+                data.content += chunk;
+                data.chunkCount++;
+                
+                // 调试：显示前几个块
+                if (data.chunkCount <= 3) {
+                    console.log(`📝 文本块 #${data.chunkCount}:`, chunk.substring(0, 50) + '...');
+                }
+                
+                // 实时显示文本
+                window.chatApi.appendStreamChunk(chunk);
+            } else {
+                console.warn('⚠️ 收到文本块但无对应数据:', requestId);
+            }
+        };
+        
+        // 流式输出参考来源
+        window.handleTaxAssistantReferences = function(requestId, refs) {
+            console.log('📚 收到参考来源:', refs?.length || 0, '条');
+            const data = window._taxStreamData[requestId];
+            if (data) {
+                data.references = refs || [];
+            }
+        };
+        
+        // 流式输出结束
+        window.handleTaxAssistantStreamEnd = function(requestId) {
+            console.log('════════════════════════════════════════');
+            console.log('✅ 财税小助手流式输出结束');
+            console.log('   RequestId:', requestId);
+            
+            const data = window._taxStreamData[requestId];
+            if (data) {
+                console.log('   总文本块数:', data.chunkCount);
+                console.log('   总内容长度:', data.content.length);
+                console.log('   参考来源数:', data.references?.length || 0);
+                
+                // 添加格式化的参考来源
+                if (data.references && data.references.length > 0) {
+                    const refText = formatTaxReferences(data.references);
+                    window.chatApi.appendStreamChunk(refText);
+                }
+                
+                // 结束流式输出
+                window.chatApi.endStreaming();
+                
+                // 清理数据
+                delete window._taxStreamData[requestId];
+            } else {
+                console.warn('⚠️ 流式结束但无对应数据');
+                // 仍然需要结束流式输出
+                window.chatApi.endStreaming();
+            }
+            
+            console.log('════════════════════════════════════════');
+            
+            // 调用回调
+            const callback = window._taxAssistantCallbacks[requestId];
+            if (callback) {
+                if (callback.timeoutId) {
+                    clearTimeout(callback.timeoutId);
+                }
+                delete window._taxAssistantCallbacks[requestId];
+                callback.resolve(data?.content || '');
+            }
+        };
+        
+        // ⭐⭐⭐ 格式化参考来源（美化版） ⭐⭐⭐
+        function formatTaxReferences(refs) {
+            if (!refs || refs.length === 0) return '';
+            
+            let text = '\n\n---\n\n';
+            text += '### 📚 参考来源\n\n';
+            
+            refs.forEach((ref, idx) => {
+                const title = ref.title || '未知文档';
+                const page = ref.page ? `第 ${ref.page} 页` : '';
+                const totalPage = ref.total_page ? ` / 共 ${ref.total_page} 页` : '';
+                const type = ref.article_type || '';
+                
+                text += `**${idx + 1}.** ${title}`;
+                if (page) text += ` _(${page}${totalPage})_`;
+                if (type) text += ` \`${type}\``;
+                text += '\n';
+            });
+            
+            return text;
+        }
+        
+        // 处理流式响应（SSE格式）
+        async function handleTaxStreamResponse(response) {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let fullContent = '';
+            let isFirstText = true;
+            let references = [];
+            
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    const chunk = decoder.decode(value, { stream: true });
+                    const lines = chunk.split('\n');
+                    
+                    for (const line of lines) {
+                        const trimmedLine = line.trim();
+                        if (!trimmedLine || !trimmedLine.startsWith('data:')) continue;
+                        
+                        const dataStr = trimmedLine.slice(5).trim();
+                        if (dataStr === '[DONE]') {
+                            console.log('✅ 流式响应结束');
+                            continue;
+                        }
+                        
+                        try {
+                            const data = JSON.parse(dataStr);
+                            
+                            // 根据type处理不同类型的消息
+                            switch (data.type) {
+                                case 'heartbeat':
+                                    // 心跳消息，忽略
+                                    break;
+                                    
+                                case 'balance':
+                                    console.log('💰 API余额:', data.data);
+                                    break;
+                                    
+                                case 'query':
+                                    console.log('🔍 查询信息:', data.data, 'SessionId:', data.sessionId);
+                                    break;
+                                    
+                                case 'set-reference':
+                                    // 保存参考来源
+                                    references = data.list || [];
+                                    console.log('📚 参考来源:', references.length, '条');
+                                    break;
+                                    
+                                case 'append-text':
+                                    // 追加文本内容
+                                    if (data.text) {
+                                        if (isFirstText) {
+                                            window.chatApi.startStreaming('assistant', null, '财税小助手');
+                                            isFirstText = false;
+                                        }
+                                        fullContent += data.text;
+                                        window.chatApi.appendStreamChunk(data.text);
+                                    }
+                                    break;
+                                    
+                                case 'error':
+                                    const errMsg = getTaxApiErrorMessage(data.code);
+                                    throw new Error(`API错误: ${errMsg}`);
+                                    
+                                default:
+                                    console.log('📦 未知消息类型:', data.type, data);
+                            }
+                        } catch (e) {
+                            if (e.message.startsWith('API错误')) throw e;
+                            // JSON解析失败，忽略
+                        }
+                    }
+                }
+            } finally {
+                reader.releaseLock();
+            }
+            
+            // 结束流式输出
+            if (!isFirstText) {
+                // 添加参考来源
+                if (references.length > 0) {
+                    const refText = formatReferences(references);
+                    window.chatApi.appendStreamChunk(refText);
+                    fullContent += refText;
+                }
+                window.chatApi.endStreaming();
+            } else {
+                window.chatApi.appendMessage('assistant', '未收到有效回复，请稍后重试。', null, null, null, '财税小助手');
+            }
+            
+            return fullContent;
+        }
+        
+        // 处理非流式响应数据（从C#代理返回的字符串）
+        function handleTaxNormalResponseData(text) {
+            console.log('════════════════════════════════════════');
+            console.log('📥 处理财税小助手响应数据:');
+            console.log(text.substring(0, 500));
+            console.log('════════════════════════════════════════');
+            
+            let fullContent = '';
+            
+            try {
+                const json = JSON.parse(text);
+                console.log('📋 解析后的JSON:', json);
+                
+                // 检查错误码
+                if (json.errCode !== undefined && json.errCode !== 0) {
+                    const errMsg = getTaxApiErrorMessage(json.errCode);
+                    console.error('❌ API返回错误码:', json.errCode, errMsg);
+                    throw new Error(errMsg);
+                }
+                
+                // 提取回答文本
+                let rawContent = json.data?.text || json.text || json.content || json.answer || '';
+                console.log('📝 提取的回答文本长度:', rawContent.length);
+                
+                // ⭐⭐⭐ 美化Markdown格式 ⭐⭐⭐
+                fullContent = formatTaxContent(rawContent);
+                
+                // 添加参考来源（美化版）
+                const refs = json.data?.references || json.references || [];
+                if (refs.length > 0) {
+                    console.log('📚 参考来源数量:', refs.length);
+                    fullContent += formatTaxReferences(refs);
+                }
+                
+                // 显示余额
+                const balance = json.data?.balance || json.balance;
+                if (balance !== undefined) {
+                    console.log('💰 API余额:', balance);
+                }
+                
+            } catch (e) {
+                console.error('❌ 解析响应失败:', e);
+                if (e.message && !e.message.includes('JSON')) {
+                    throw e; // 重新抛出非JSON解析错误
+                }
+                // JSON解析失败，显示原始文本
+                fullContent = text || '(空响应)';
+            }
+            
+            if (fullContent && fullContent.trim()) {
+                console.log('✅ 显示回复内容，长度:', fullContent.length);
+                window.chatApi.appendMessage('assistant', fullContent, null, null, null, '财税小助手');
+            } else {
+                console.warn('⚠️ 未提取到有效内容');
+                window.chatApi.appendMessage('assistant', '⚠️ 未收到有效回复。\n\n**调试信息：**\n```\n' + (text || '(空响应)') + '\n```', null, null, null, '财税小助手');
+            }
+            
+            return fullContent;
+        }
+        
+        // ⭐⭐⭐ 美化财税小助手返回内容的Markdown格式 ⭐⭐⭐
+        function formatTaxContent(content) {
+            if (!content) return '';
+            
+            let formatted = content;
+            
+            // 1. 处理引用标记 [[1]] [[2]] 等，转换为上标格式
+            formatted = formatted.replace(/\[\[(\d+)\]\]/g, '<sup>[$1]</sup>');
+            
+            // 2. 确保列表项正确格式化
+            formatted = formatted.replace(/^(\d+)\.\s+\*\*/gm, '\n$1. **');
+            
+            // 3. 确保段落之间有适当的空行
+            formatted = formatted.replace(/\n{3,}/g, '\n\n');
+            
+            // 4. 处理代码块中的内容
+            // formatted = formatted; // 保持原样
+            
+            // 5. 确保标题格式正确
+            formatted = formatted.replace(/^(#+)([^\s#])/gm, '$1 $2');
+            
+            // 6. 处理强调文本
+            formatted = formatted.replace(/\*\*([^*]+)\*\*/g, '**$1**');
+            
+            return formatted;
+        }
+        
+        // 格式化参考来源（兼容旧调用）
+        function formatReferences(references) {
+            return formatTaxReferences(references);
+        }
         
         // ⭐⭐⭐ 显示目录面板
         function showTocPanel() {
@@ -4719,7 +5339,66 @@
             sendBtn.disabled = false;
             isAIResponding = true;
             
-            // 通知 WPF 发送消息
+            // ⭐⭐⭐ 财税小助手模式：直接调用API ⭐⭐⭐
+            if (isTaxAssistantMode) {
+                console.log('════════════════════════════════════════');
+                console.log('🔍 财税小助手模式已激活，准备发送请求...');
+                console.log('   问题内容:', text);
+                console.log('════════════════════════════════════════');
+                
+                // 先显示用户消息
+                window.chatApi.appendMessage('user', text, null, currentQuote);
+                
+                // 清空输入和预览
+                window.chatApi.clearInput();
+                imagePreviewEl.innerHTML = '';
+                pendingImages = [];
+                clearQuote();
+                setTimeout(() => adjustInputPanelHeight(), 50);
+                
+                // 调用财税小助手API
+                console.log('📤 开始调用 callTaxAssistantAPI...');
+                callTaxAssistantAPI(text)
+                    .then(() => {
+                        console.log('✅ 财税小助手回复完成');
+                    })
+                    .catch(err => {
+                        console.error('❌ 财税小助手API调用失败:', err);
+                        let errorHint = '';
+                        let errorType = '未知错误';
+                        
+                        if (err.message.includes('Failed to fetch') || err.message.includes('CORS') || err.message.includes('网络请求失败')) {
+                            errorType = '网络/CORS错误';
+                            errorHint = '\n\n💡 **可能的原因**：\n1. 网络连接问题\n2. 跨域请求被浏览器阻止\n3. API服务器暂时不可用\n\n**建议**：请检查网络连接，或稍后重试。';
+                        } else if (err.message.includes('认证失败')) {
+                            errorType = '认证错误';
+                            errorHint = '\n\n💡 **提示**：请检查API Key是否正确配置。';
+                        } else if (err.message.includes('次数已耗尽')) {
+                            errorType = '额度用尽';
+                            errorHint = '\n\n💡 **提示**：API搜索次数已用完，请前往metaso.cn充值。';
+                        } else if (err.message.includes('敏感领域')) {
+                            errorType = '内容限制';
+                            errorHint = '\n\n💡 **提示**：请修改问题内容后重试。';
+                        } else if (err.message.includes('封禁')) {
+                            errorType = '账号问题';
+                            errorHint = '\n\n💡 **提示**：请联系平台客服了解详情。';
+                        }
+                        
+                        const debugInfo = `\n\n---\n**调试信息**\n- 错误类型: ${errorType}\n- 错误详情: ${err.message}\n- API地址: ${window.TAX_ASSISTANT_CONFIG.url}\n- TopicID: ${window.TAX_ASSISTANT_CONFIG.topicId}`;
+                        
+                        window.chatApi.appendMessage('assistant', `⚠️ **请求失败**\n\n${err.message}${errorHint}${debugInfo}`, null, null, null, '财税小助手');
+                    })
+                    .finally(() => {
+                        // 恢复发送按钮状态
+                        sendBtn.classList.remove('loading');
+                        sendBtn.textContent = '发送';
+                        isAIResponding = false;
+                    });
+                
+                return;
+            }
+            
+            // 通知 WPF 发送消息（正常模式）
             if (window.chrome && window.chrome.webview) {
                 window.chrome.webview.postMessage({
                     type: 'sendMessage',
