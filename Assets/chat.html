@@ -234,13 +234,13 @@
             flex-direction: column;
         }
         
-        /* ⭐ 可拖动的分隔线（调整输入框大小） */
+        /* ⭐ 可拖动的分隔线（调整输入框大小 + 双击切换边栏） */
         #resizeHandle {
             position: absolute;
             top: 0;
             left: 0;
             right: 0;
-            height: 8px;
+            height: 10px;
             cursor: ns-resize;
             background: transparent;
             transition: background-color 0.2s;
@@ -248,33 +248,37 @@
         }
         
         #resizeHandle:hover {
-            background: var(--border-hover);
-            opacity: 0.3;
+            background: linear-gradient(90deg, transparent 0%, rgba(102, 126, 234, 0.15) 50%, transparent 100%);
         }
         
         #resizeHandle.dragging {
-            background: var(--border-hover);
-            opacity: 0.5;
+            background: linear-gradient(90deg, transparent 0%, rgba(102, 126, 234, 0.3) 50%, transparent 100%);
         }
         
         /* ⭐ 拖动时显示的指示器 */
         #resizeHandle::before {
             content: '';
             position: absolute;
-            top: 3px;
+            top: 4px;
             left: 50%;
             transform: translateX(-50%);
-            width: 40px;
+            width: 48px;
             height: 3px;
             background: var(--text-tertiary);
             border-radius: 2px;
             opacity: 0;
-            transition: opacity 0.2s;
+            transition: all 0.2s;
         }
         
-        #resizeHandle:hover::before,
+        #resizeHandle:hover::before {
+            opacity: 0.6;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+        
         #resizeHandle.dragging::before {
             opacity: 1;
+            width: 60px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
         }
         
         /* 工具栏 */
@@ -636,96 +640,82 @@
             flex-shrink: 0;
         }
         
-        /* 边栏切换按钮 */
-        #sidebarBtn {
-            padding: 6px 10px;
-            font-size: 16px;
-            background: transparent;
-            border: 1.5px solid var(--border-color);
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s;
-            color: var(--text-primary);
-        }
+        /* ⭐⭐⭐ 现代化工具栏按钮设计 ⭐⭐⭐ */
         
-        #sidebarBtn:hover {
-            background: var(--emoji-item-hover);
-            border-color: #2196F3;
-        }
-        
-        #sidebarBtn.sidebar-hidden {
-            background: var(--emoji-tab-active);
-            color: white;
-            border-color: var(--emoji-tab-active);
-        }
-        
-        /* 目录切换按钮 */
-        #tocBtn {
+        /* 通用操作按钮样式 */
+        .toolbar-action-btn {
             display: flex;
             align-items: center;
-            gap: 5px;
-            padding: 5px 10px;
-            font-size: 11px;
-            font-weight: 600;
-            background: var(--input-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
+            gap: 6px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 500;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 20px;
             cursor: pointer;
-            transition: all 0.2s;
-            color: var(--text-secondary);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            color: var(--text-primary);
+            backdrop-filter: blur(4px);
         }
         
-        #tocBtn:hover {
-            background: var(--emoji-item-hover);
-            border-color: var(--border-hover);
-            transform: scale(1.02);
+        .toolbar-action-btn:hover {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+            border-color: rgba(102, 126, 234, 0.5);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
         }
         
-        #tocBtn.active {
-            background: var(--emoji-tab-active);
+        .toolbar-action-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            border-color: var(--emoji-tab-active);
+            border-color: transparent;
+            box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
         }
         
-        #tocBtn .toc-icon {
-            font-size: 14px;
+        .toolbar-action-btn .action-icon {
+            width: 16px;
+            height: 16px;
             transition: transform 0.3s ease;
         }
         
-        #tocBtn:hover .toc-icon {
-            transform: rotate(-10deg);
+        .toolbar-action-btn:hover .action-icon {
+            transform: rotate(90deg);
         }
         
-        /* 模型选择区域 */
-        .model-select-wrapper {
+        .toolbar-action-btn.active .action-icon {
+            stroke: white;
+        }
+        
+        /* 定位按钮专用样式 */
+        #tocBtn {
+            /* 继承 .toolbar-action-btn */
+        }
+        
+        /* ⭐⭐ 模型选择器芯片设计 ⭐⭐ */
+        .model-chip {
             display: flex;
             align-items: center;
+            gap: 6px;
+            padding: 4px 8px 4px 10px;
             background: var(--input-bg);
             border: 1px solid var(--border-color);
-            border-radius: 8px;
-            overflow: hidden;
-            transition: all 0.2s;
+            border-radius: 24px;
+            transition: all 0.2s ease;
         }
         
-        .model-select-wrapper:hover {
+        .model-chip:hover {
             border-color: var(--border-hover);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
         
-        .model-label {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            padding: 6px 8px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-primary);
-            background: transparent;
-            border-right: 1px solid var(--border-color);
-            white-space: nowrap;
+        .model-chip .chip-icon {
+            font-size: 14px;
+            flex-shrink: 0;
         }
         
         #modelSelect {
-            padding: 6px 28px 6px 10px;
+            padding: 5px 24px 5px 4px;
             font-size: 12px;
             font-weight: 500;
             background: transparent;
@@ -753,13 +743,27 @@
             padding: 8px;
         }
         
-        /* 模型价格提示 */
-        .model-price {
-            padding: 6px 10px;
+        /* 模型价格提示 - 芯片徽章样式 */
+        .chip-badge {
+            padding: 4px 8px;
             font-size: 10px;
-            color: var(--text-tertiary);
+            font-weight: 500;
+            color: #f59e0b;
             white-space: nowrap;
-            border-left: 1px solid var(--border-color);
+            background: rgba(245, 158, 11, 0.1);
+            border-radius: 12px;
+            margin-left: 2px;
+        }
+        
+        /* 兼容旧类名 */
+        .model-price {
+            padding: 4px 8px;
+            font-size: 10px;
+            font-weight: 500;
+            color: #f59e0b;
+            white-space: nowrap;
+            background: rgba(245, 158, 11, 0.1);
+            border-radius: 12px;
         }
         
         /* 图片预览区 - 现代化设计 */
@@ -2125,24 +2129,24 @@
                 </div>
             </div>
             
-            <!-- ⭐⭐⭐ 工具栏右侧：边栏、目录、模型选择 -->
+            <!-- ⭐⭐⭐ 工具栏右侧：定位、模型选择（现代化紧凑设计） -->
             <div class="toolbar-right">
-                <!-- 边栏切换按钮 -->
-                <button id="sidebarBtn" title="显示/隐藏侧边栏 (Ctrl+Shift+S)">☰</button>
-                
-                <!-- 目录切换按钮 -->
-                <button id="tocBtn" title="显示/隐藏目录">
-                    <span class="toc-icon">📑</span>
-                    <span>目录</span>
+                <!-- 定位按钮（原目录） -->
+                <button id="tocBtn" class="toolbar-action-btn" title="消息定位导航">
+                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+                    </svg>
+                    <span>定位</span>
                 </button>
                 
                 <!-- 模型选择区域 -->
-                <div class="model-select-wrapper">
-                    <span class="model-label">🤖 模型</span>
+                <div class="model-chip">
+                    <span class="chip-icon">🤖</span>
                     <select id="modelSelect" title="选择AI模型">
                         <option value="">加载中...</option>
                     </select>
-                    <span id="modelPrice" class="model-price"></span>
+                    <span id="modelPrice" class="chip-badge"></span>
                 </div>
             </div>
         </div>
@@ -2160,12 +2164,12 @@
     <!-- ⭐⭐⭐ 目录遮罩层 -->
     <div id="tocOverlay"></div>
     
-    <!-- ⭐⭐⭐ 右侧目录面板（滑出式） -->
+    <!-- ⭐⭐⭐ 右侧定位面板（滑出式） -->
     <div id="tocPanel" class="hidden">
         <div class="toc-header">
             <div class="toc-header-title">
-                <span>📑</span>
-                <span>对话目录</span>
+                <span>🎯</span>
+                <span>消息定位</span>
             </div>
             <div class="toc-header-actions">
                 <button class="toc-header-btn" id="tocExpandAll" title="展开全部">展开</button>
@@ -2431,6 +2435,15 @@
             resizeHandle.classList.add('dragging');
             document.body.style.userSelect = 'none'; // 禁止文字选择
             e.preventDefault();
+        });
+        
+        // ⭐⭐ 双击分割线切换边栏显示/隐藏
+        resizeHandle.addEventListener('dblclick', () => {
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'toggleSidebar'
+                });
+            }
         });
         
         // 拖动中
@@ -3998,8 +4011,7 @@
             inputEl.scrollTop = inputEl.scrollHeight;
         });
         
-        // ============ ⭐⭐⭐ 边栏、目录、模型选择功能 ============
-        const sidebarBtn = document.getElementById('sidebarBtn');
+        // ============ ⭐⭐⭐ 定位、模型选择功能 ============
         const tocBtn = document.getElementById('tocBtn');
         const tocPanel = document.getElementById('tocPanel');
         const tocOverlay = document.getElementById('tocOverlay');
@@ -4010,25 +4022,15 @@
         const modelSelect = document.getElementById('modelSelect');
         const modelPrice = document.getElementById('modelPrice');
         
-        // 边栏状态
+        // 边栏状态（由C#同步）
         let isSidebarHidden = false;
         
-        // 目录状态
+        // 定位面板状态
         let isTocVisible = false;
         
         // 模型列表（由C#传入）
         let modelConfigs = [];
         let currentModelId = null;
-        
-        // 边栏切换按钮点击事件
-        sidebarBtn.addEventListener('click', () => {
-            // 发送消息给C#
-            if (window.chrome && window.chrome.webview) {
-                window.chrome.webview.postMessage({
-                    type: 'toggleSidebar'
-                });
-            }
-        });
         
         // ⭐⭐⭐ 显示目录面板
         function showTocPanel() {
@@ -4371,16 +4373,10 @@
             }
         });
         
-        // 更新边栏按钮状态
+        // 更新边栏状态（由C#调用同步状态，边栏按钮已移除）
         function updateSidebarButton(isHidden) {
             isSidebarHidden = isHidden;
-            if (isHidden) {
-                sidebarBtn.classList.add('sidebar-hidden');
-                sidebarBtn.title = '显示侧边栏 (Ctrl+Shift+S)';
-            } else {
-                sidebarBtn.classList.remove('sidebar-hidden');
-                sidebarBtn.title = '隐藏侧边栏 (Ctrl+Shift+S)';
-            }
+            console.log('📌 边栏状态已同步:', isHidden ? '隐藏' : '显示');
         }
         
         // 更新目录按钮状态（保留用于C#同步）
