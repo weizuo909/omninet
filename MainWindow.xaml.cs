@@ -71,6 +71,12 @@ namespace OMNINET
                         QuotePreviewBorder.Visibility = Visibility.Collapsed;
                     }
                 }
+                
+                // ⭐ 监听模型切换，同步到WebView
+                if (e.PropertyName == nameof(_viewModel.CurrentApiConfig))
+                {
+                    _ = SyncModelListToWebView();
+                }
             };
             
             // 监听窗口状态变化以更新最大化按钮图标
@@ -1329,6 +1335,116 @@ namespace OMNINET
                 SidebarBorder.Visibility = Visibility.Collapsed;
                 _isSidebarCollapsed = true;
             }
+            
+            // ⭐ 同步状态到WebView
+            _ = SyncSidebarStateToWebView();
+        }
+        
+        /// <summary>
+        /// 同步侧边栏状态到WebView
+        /// </summary>
+        private async Task SyncSidebarStateToWebView()
+        {
+            if (!_isWebViewInitialized) return;
+            try
+            {
+                var isHidden = _isSidebarCollapsed ? "true" : "false";
+                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                    $"if(window.chatAPI && window.chatAPI.updateSidebarButton) window.chatAPI.updateSidebarButton({isHidden});");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步侧边栏状态失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 同步工具栏状态到WebView（包括模型列表、边栏状态、目录状态）
+        /// </summary>
+        private async Task SyncToolbarStateToWebView()
+        {
+            if (!_isWebViewInitialized || _viewModel == null) return;
+            
+            try
+            {
+                // 1. 同步边栏状态
+                await SyncSidebarStateToWebView();
+                
+                // 2. 同步目录状态
+                await SyncTocStateToWebView();
+                
+                // 3. 同步模型列表
+                await SyncModelListToWebView();
+                
+                System.Diagnostics.Debug.WriteLine("✅ 工具栏状态已同步到WebView");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步工具栏状态失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 同步目录面板状态到WebView
+        /// ⭐ 目录功能已迁移到WebView内部浮动面板，此函数保留但不再执行任何操作
+        /// </summary>
+        private async Task SyncTocStateToWebView()
+        {
+            // ⭐ 目录功能现在完全在WebView内部实现，不再需要同步WPF状态
+            await Task.CompletedTask;
+        }
+        
+        /// <summary>
+        /// 同步模型列表到WebView
+        /// </summary>
+        private async Task SyncModelListToWebView()
+        {
+            if (!_isWebViewInitialized || _viewModel == null) return;
+            
+            try
+            {
+                // 构建模型配置列表
+                var modelConfigsList = new List<object>();
+                if (_viewModel.ApiConfigs != null)
+                {
+                    foreach (var c in _viewModel.ApiConfigs)
+                    {
+                        modelConfigsList.Add(new
+                        {
+                            id = c.Id,
+                            name = c.Name,
+                            priceDisplay = GetModelPriceDisplay(c.Model)
+                        });
+                    }
+                }
+                
+                var currentId = _viewModel.CurrentApiConfig?.Id ?? "";
+                
+                var configsJson = System.Text.Json.JsonSerializer.Serialize(modelConfigsList);
+                var currentIdJson = System.Text.Json.JsonSerializer.Serialize(currentId);
+                
+                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                    $"if(window.chatAPI && window.chatAPI.updateModelList) window.chatAPI.updateModelList({configsJson}, {currentIdJson});");
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 模型列表已同步: {modelConfigsList.Count} 个模型");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 同步模型列表失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 获取模型价格显示文本
+        /// </summary>
+        private string GetModelPriceDisplay(string modelName)
+        {
+            if (string.IsNullOrEmpty(modelName)) return "";
+            
+            var modelInfo = Models.ModelLibrary.GetModelInfo(modelName);
+            if (modelInfo == null) return "";
+            
+            return $"💰 ${modelInfo.InputPrice:F2} / ${modelInfo.OutputPrice:F2} 每百万tokens";
         }
 
         /// <summary>
@@ -6556,6 +6672,13 @@ namespace OMNINET
                 GenerateTocItems();
                 AnimateTocPanel(true);
             }
+            
+            // ⭐ 延迟同步状态到WebView（等待动画完成）
+            Dispatcher.BeginInvoke(new Action(async () =>
+            {
+                await Task.Delay(100);
+                await SyncTocStateToWebView();
+            }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         /// <summary>
@@ -7294,6 +7417,9 @@ namespace OMNINET
                                 _ = ChatView.CoreWebView2.ExecuteScriptAsync($"window.imageServerUrl = '{serverUrl}';");
                             }
                             
+                            // ⭐ 同步模型列表和UI状态到WebView
+                            _ = SyncToolbarStateToWebView();
+                            
                             // 页面加载完成后，同步现有消息
                             _ = SyncMessagesToWebView();
                             break;
@@ -7611,6 +7737,37 @@ namespace OMNINET
                                 
                                 // 调用导出方法
                                 ExportSingleMessage(role, content, attachments);
+                            }
+                            break;
+                            
+                        case "toggleSidebar":
+                            // ⭐ 切换侧边栏
+                            System.Diagnostics.Debug.WriteLine("📤 WebView 请求切换侧边栏");
+                            Dispatcher.Invoke(() => ToggleSidebar_Click(null, null));
+                            break;
+                            
+                        // ⭐ 目录功能已迁移到WebView内部浮动面板，不再需要C#处理
+                        // case "toggleToc":
+                        //     System.Diagnostics.Debug.WriteLine("📤 WebView 请求切换目录");
+                        //     Dispatcher.Invoke(() => TocToggle_Click(null, null));
+                        //     break;
+                            
+                        case "changeModel":
+                            // ⭐ 切换模型
+                            if (message.TryGetValue("modelId", out var modelIdObj))
+                            {
+                                var modelId = modelIdObj.ToString();
+                                System.Diagnostics.Debug.WriteLine($"📤 WebView 请求切换模型: {modelId}");
+                                
+                                Dispatcher.Invoke(() =>
+                                {
+                                    var targetConfig = _viewModel?.ApiConfigs?.FirstOrDefault(c => c.Id == modelId);
+                                    if (targetConfig != null)
+                                    {
+                                        _viewModel.CurrentApiConfig = targetConfig;
+                                        System.Diagnostics.Debug.WriteLine($"✅ 模型已切换: {targetConfig.Name}");
+                                    }
+                                });
                             }
                             break;
                     }
@@ -8048,6 +8205,9 @@ namespace OMNINET
                 }
 
                 System.Diagnostics.Debug.WriteLine($"✅ 已同步 {_viewModel.Messages.Count} 条消息到 WebView2");
+                
+                // ⭐ 切换对话后，刷新目录面板
+                await ChatView.CoreWebView2.ExecuteScriptAsync("if(window.chatAPI && window.chatAPI.refreshToc) window.chatAPI.refreshToc();");
             }
             catch (Exception ex)
             {
