@@ -2050,17 +2050,43 @@
             color: var(--md-link-color) !important;
             text-decoration: none;
             font-weight: 500;
-            transition: color 0.15s ease;
+            transition: all 0.15s ease;
+            cursor: pointer;
+            border-radius: 3px;
+            padding: 0 2px;
         }
         
         .msg-content a:hover {
             text-decoration: underline;
             color: var(--md-link-hover) !important;
+            background: rgba(99, 102, 241, 0.1);
         }
         
         .msg.user .msg-content a {
             color: white;
             text-decoration: underline;
+        }
+        
+        /* ⭐ 外部链接特殊样式 */
+        .msg-content a.external-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+        }
+        
+        .msg-content a.external-link .external-link-icon {
+            opacity: 0.6;
+            flex-shrink: 0;
+            transition: opacity 0.15s ease;
+        }
+        
+        .msg-content a.external-link:hover .external-link-icon {
+            opacity: 1;
+        }
+        
+        /* ⭐ 聊天链接样式 */
+        .chat-link {
+            word-break: break-all;
         }
         
         /* 输入区域已移到 WPF 中，无需额外样式 */
@@ -2323,7 +2349,65 @@
             return '<pre><code class="hljs language-' + validLang + '">' + highlighted + '</code></pre>';
         };
         
+        // ⭐⭐⭐ 自定义链接渲染器 - 支持内嵌浏览器 ⭐⭐⭐
+        renderer.link = function(href, title, text) {
+            // 为链接添加特殊样式和属性
+            const titleAttr = title ? ` title="${title}"` : '';
+            const isExternal = href && (href.startsWith('http://') || href.startsWith('https://') || href.startsWith('www.'));
+            const externalIcon = isExternal ? ' <svg class="external-link-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>' : '';
+            return `<a href="${href}"${titleAttr} class="chat-link${isExternal ? ' external-link' : ''}">${text}${externalIcon}</a>`;
+        };
+        
         marked.use({ renderer });
+        
+        // ⭐⭐⭐ URL自动检测函数 - 将纯文本URL转换为Markdown链接 ⭐⭐⭐
+        function autoLinkUrls(text) {
+            if (!text) return text;
+            
+            // 常见顶级域名列表
+            const tlds = 'com|cn|net|org|edu|gov|io|co|me|tv|cc|info|biz|xyz|top|vip|club|shop|app|dev|tech|online|site|store|blog|news|live|pro|world|cloud|ai|int|mil';
+            
+            // URL正则表达式：
+            // 1. 匹配 http://, https:// 开头的完整URL
+            // 2. 匹配 www. 开头的URL
+            // 3. 匹配 domain.tld 格式的URL（如 baidu.com, google.cn）
+            const urlRegex = new RegExp(
+                // 不在Markdown链接语法中
+                '(?<![\\(\\["\'])' +
+                '(' +
+                    // http:// 或 https:// 开头
+                    '(?:https?:\\/\\/[^\\s<>\\[\\]()]+)' +
+                    '|' +
+                    // www. 开头
+                    '(?:www\\.[^\\s<>\\[\\]()]+)' +
+                    '|' +
+                    // domain.tld 格式（如 baidu.com）
+                    '(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+(?:' + tlds + ')(?:\\/[^\\s<>\\[\\]()]*)?'  +
+                ')',
+                'gi'
+            );
+            
+            // 替换纯文本URL为Markdown链接格式
+            return text.replace(urlRegex, (match) => {
+                // 清理URL末尾的标点符号
+                let cleanMatch = match.replace(/[.,;:!?。，；：！？]+$/, '');
+                let trailingPunct = match.slice(cleanMatch.length);
+                
+                // 确保URL有协议前缀
+                let url = cleanMatch;
+                if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                    url = 'https://' + url;
+                }
+                
+                // 截断过长的显示文本
+                let displayText = cleanMatch;
+                if (displayText.length > 50) {
+                    displayText = displayText.substring(0, 47) + '...';
+                }
+                
+                return `[${displayText}](${url})${trailingPunct}`;
+            });
+        }
         
         /**
          * 🔢 保护数学公式不被 Markdown 解析器破坏
@@ -2386,8 +2470,11 @@
                 console.log(`📊 处理大数据: ${(dataSize / 1024).toFixed(2)} KB`);
             }
             
+            // ⭐ 自动将纯文本URL转换为链接（在保护数学公式之前）
+            let processedMarkdown = autoLinkUrls(markdown);
+            
             // 🔢 在解析前保护数学公式
-            const { text: protectedMarkdown, formulas } = protectMathFormulas(markdown);
+            const { text: protectedMarkdown, formulas } = protectMathFormulas(processedMarkdown);
             
             try {
                 // 🛡️ 策略1: 直接解析（最快，适合完整内容）
@@ -3874,6 +3961,29 @@
                 quickPhrasePanel.classList.add('hidden');
                 quickPhraseBtn.classList.remove('active');
             }
+            
+            // ⭐⭐⭐ 拦截链接点击，在内嵌浏览器中打开 ⭐⭐⭐
+            const link = e.target.closest('a[href]');
+            if (link) {
+                const href = link.getAttribute('href');
+                // 跳过锚点链接和javascript链接
+                if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    // 发送消息到C#打开内嵌浏览器
+                    if (window.chrome && window.chrome.webview) {
+                        console.log('🌐 打开内嵌浏览器:', href);
+                        window.chrome.webview.postMessage({
+                            type: 'openInternalBrowser',
+                            url: href
+                        });
+                    } else {
+                        // 如果不在WebView2环境，使用默认行为
+                        window.open(href, '_blank');
+                    }
+                }
+            }
         });
         
         // ============ 快捷短语功能 ============
@@ -4237,8 +4347,8 @@
                 console.log('✅ 已切换到财税小助手模式');
                 
                 // 通知C#（可选）
-                if (window.chrome && window.chrome.webview) {
-                    window.chrome.webview.postMessage({
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
                         type: 'taxAssistantModeChanged',
                         enabled: true
                     });
@@ -4772,17 +4882,17 @@
                 
                 // AI消息：显示"模型名称 - 时间"，用户消息显示内容摘要
                 if (isUser) {
-                    html += `
-                        <div class="toc-item ${roleClass}" data-msg-id="${msgId}" data-index="${messageIndex}">
-                            <div class="toc-item-content">
-                                <div class="toc-item-header">
-                                    <span class="toc-item-role">${roleIcon} ${escapeHtml(roleText)}</span>
+                html += `
+                    <div class="toc-item ${roleClass}" data-msg-id="${msgId}" data-index="${messageIndex}">
+                        <div class="toc-item-content">
+                            <div class="toc-item-header">
+                                <span class="toc-item-role">${roleIcon} ${escapeHtml(roleText)}</span>
                                     <span class="toc-item-time">${timeStr}</span>
-                                </div>
-                                <div class="toc-item-title">${escapeHtml(title)}</div>
                             </div>
+                            <div class="toc-item-title">${escapeHtml(title)}</div>
                         </div>
-                    `;
+                    </div>
+                `;
                 } else {
                     // AI消息：第一行显示 模型名称 - 时间
                     html += `

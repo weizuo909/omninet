@@ -1,0 +1,291 @@
+<Window x:Class="OMNINET.Views.WebBrowserWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        mc:Ignorable="d"
+        Title="网页浏览" Height="800" Width="1280"
+        WindowStartupLocation="CenterScreen"
+        Background="#1a1a2e"
+        ResizeMode="CanResize"
+        MinWidth="800" MinHeight="600"
+        WindowStyle="None"
+        AllowsTransparency="True">
+    
+    <Window.Resources>
+        <!-- 现代化按钮样式 -->
+        <Style x:Key="NavButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#a0a0a0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" 
+                                Background="{TemplateBinding Background}" 
+                                CornerRadius="8"
+                                Padding="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#2d2d44"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#3d3d54"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- 地址栏样式 -->
+        <Style x:Key="AddressBarStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="#252538"/>
+            <Setter Property="Foreground" Value="#e0e0e0"/>
+            <Setter Property="BorderBrush" Value="#3d3d54"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="border" 
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10">
+                            <ScrollViewer x:Name="PART_ContentHost" 
+                                          Focusable="false" 
+                                          HorizontalScrollBarVisibility="Hidden" 
+                                          VerticalScrollBarVisibility="Hidden"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#6366f1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- 窗口控制按钮样式 -->
+        <Style x:Key="WindowControlButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#808080"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#3d3d54"/>
+                                <Setter Property="Foreground" Value="#ffffff"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- 关闭按钮样式 -->
+        <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource WindowControlButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#e81123"/>
+                                <Setter Property="Foreground" Value="#ffffff"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    
+    <Border CornerRadius="12" Background="#1a1a2e" BorderBrush="#3d3d54" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            
+            <!-- 标题栏 + 工具栏 -->
+            <Border Grid.Row="0" Background="#16162a" CornerRadius="12,12,0,0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Height="48" Margin="4,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- 导航按钮 -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="4,0,8,0" VerticalAlignment="Center">
+                        <!-- 后退 -->
+                        <Button x:Name="BackButton" Style="{StaticResource NavButtonStyle}" Click="BackButton_Click" ToolTip="后退 (Alt+←)">
+                            <Path Data="M15,18 L9,12 L15,6" Stroke="#a0a0a0" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Button>
+                        <!-- 前进 -->
+                        <Button x:Name="ForwardButton" Style="{StaticResource NavButtonStyle}" Click="ForwardButton_Click" ToolTip="前进 (Alt+→)">
+                            <Path Data="M9,6 L15,12 L9,18" Stroke="#a0a0a0" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Button>
+                        <!-- 刷新 -->
+                        <Button x:Name="RefreshButton" Style="{StaticResource NavButtonStyle}" Click="RefreshButton_Click" ToolTip="刷新 (F5)">
+                            <Path Data="M12,4 A8,8 0 1,1 4,12 M12,4 L8,4 L12,0" Stroke="#a0a0a0" StrokeThickness="2" Fill="Transparent" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                                <Path.RenderTransform>
+                                    <TranslateTransform X="0" Y="1"/>
+                                </Path.RenderTransform>
+                            </Path>
+                        </Button>
+                        <!-- 主页 -->
+                        <Button x:Name="HomeButton" Style="{StaticResource NavButtonStyle}" Click="HomeButton_Click" ToolTip="主页">
+                            <Path Data="M3,12 L12,3 L21,12 M5,10 V20 H19 V10" Stroke="#a0a0a0" StrokeThickness="2" Fill="Transparent" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                                <Path.RenderTransform>
+                                    <ScaleTransform ScaleX="0.8" ScaleY="0.8"/>
+                                </Path.RenderTransform>
+                            </Path>
+                        </Button>
+                    </StackPanel>
+                    
+                    <!-- 地址栏 -->
+                    <Grid Grid.Column="1" Margin="0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        
+                        <!-- SSL 安全图标 -->
+                        <Border x:Name="SecureIcon" 
+                                Grid.Column="0"
+                                VerticalAlignment="Center" 
+                                Margin="0,0,6,0"
+                                Padding="6,4"
+                                Background="#1e3a2f"
+                                CornerRadius="6"
+                                Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M12,1 L3,5 V11 C3,16.55 6.84,21.74 12,23 C17.16,21.74 21,16.55 21,11 V5 L12,1 Z" 
+                                      Fill="#22c55e" 
+                                      Width="12" Height="12" 
+                                      Stretch="Uniform"
+                                      VerticalAlignment="Center"/>
+                                <TextBlock Text="安全" Foreground="#22c55e" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        
+                        <!-- 地址输入框 -->
+                        <TextBox x:Name="AddressBar" 
+                                 Grid.Column="1"
+                                 Style="{StaticResource AddressBarStyle}"
+                                 KeyDown="AddressBar_KeyDown"
+                                 GotFocus="AddressBar_GotFocus"/>
+                    </Grid>
+                    
+                    <!-- 窗口控制按钮 -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <!-- 在外部浏览器打开 -->
+                        <Button Style="{StaticResource NavButtonStyle}" Click="OpenInExternalBrowser_Click" ToolTip="在外部浏览器打开" Margin="0,0,4,0">
+                            <Path Data="M18,13 V19 A2,2 0 0,1 16,21 H5 A2,2 0 0,1 3,19 V8 A2,2 0 0,1 5,6 H11 M15,3 H21 V9 M10,14 L21,3" 
+                                  Stroke="#a0a0a0" StrokeThickness="1.5" Fill="Transparent" Width="14" Height="14" Stretch="Uniform"
+                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Button>
+                        <!-- 分隔线 -->
+                        <Border Width="1" Height="20" Background="#3d3d54" Margin="4,0"/>
+                        <!-- 最小化 -->
+                        <Button Style="{StaticResource WindowControlButton}" Click="MinimizeButton_Click" ToolTip="最小化">
+                            <Path Data="M4,12 H20" Stroke="#808080" StrokeThickness="1.5"/>
+                        </Button>
+                        <!-- 最大化/还原 -->
+                        <Button x:Name="MaximizeButton" Style="{StaticResource WindowControlButton}" Click="MaximizeButton_Click" ToolTip="最大化">
+                            <Path x:Name="MaximizeIcon" Data="M4,4 H20 V20 H4 Z" Stroke="#808080" StrokeThickness="1.5" Fill="Transparent" Width="10" Height="10" Stretch="Uniform"/>
+                        </Button>
+                        <!-- 关闭 -->
+                        <Button Style="{StaticResource CloseButtonStyle}" Click="CloseButton_Click" ToolTip="关闭">
+                            <Path Data="M6,6 L18,18 M18,6 L6,18" Stroke="#808080" StrokeThickness="1.5" Width="10" Height="10" Stretch="Uniform"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            
+            <!-- WebView2 内容区域 -->
+            <Grid Grid.Row="1">
+                <!-- 加载指示器 -->
+                <Border x:Name="LoadingOverlay" 
+                        Background="#1a1a2e" 
+                        Visibility="Collapsed"
+                        Panel.ZIndex="100">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Width="40" Height="40" CornerRadius="20" Background="#252538">
+                            <Border x:Name="LoadingSpinner" 
+                                    Width="24" Height="24" 
+                                    BorderBrush="#6366f1" 
+                                    BorderThickness="3,3,0,0" 
+                                    CornerRadius="12"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <RotateTransform x:Name="SpinnerRotation"/>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Border>
+                        <TextBlock x:Name="LoadingText" 
+                                   Text="正在加载..." 
+                                   Foreground="#808080" 
+                                   FontSize="12" 
+                                   Margin="0,12,0,0"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                
+                <!-- WebView2 -->
+                <wpf:WebView2 x:Name="WebBrowser" 
+                              Source="about:blank"
+                              DefaultBackgroundColor="#1a1a2e"/>
+            </Grid>
+            
+            <!-- 状态栏 -->
+            <Border Grid.Row="2" Background="#16162a" Height="24" CornerRadius="0,0,12,12">
+                <Grid Margin="12,0">
+                    <TextBlock x:Name="StatusText" 
+                               Text="就绪" 
+                               Foreground="#606080" 
+                               FontSize="11" 
+                               VerticalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="ZoomText" 
+                                   Text="100%" 
+                                   Foreground="#606080" 
+                                   FontSize="11"
+                                   Margin="0,0,16,0"/>
+                        <TextBlock x:Name="SecureText" 
+                                   Text="" 
+                                   Foreground="#22c55e" 
+                                   FontSize="11"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
+

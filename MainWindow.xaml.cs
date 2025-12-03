@@ -7751,6 +7751,39 @@ namespace OMNINET
                         //     System.Diagnostics.Debug.WriteLine("📤 WebView 请求切换目录");
                         //     Dispatcher.Invoke(() => TocToggle_Click(null, null));
                         //     break;
+                        
+                        case "openInternalBrowser":
+                            // ⭐⭐⭐ 在内嵌浏览器中打开链接 ⭐⭐⭐
+                            if (message.TryGetValue("url", out var urlObj))
+                            {
+                                var url = urlObj.ToString();
+                                System.Diagnostics.Debug.WriteLine($"🌐 打开内嵌浏览器: {url}");
+                                
+                                Dispatcher.Invoke(() =>
+                                {
+                                    try
+                                    {
+                                        var browserWindow = new Views.WebBrowserWindow(url);
+                                        browserWindow.Owner = this;
+                                        browserWindow.Show();
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"❌ 打开内嵌浏览器失败: {ex.Message}");
+                                        // 如果内嵌浏览器失败，回退到外部浏览器
+                                        try
+                                        {
+                                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                                            {
+                                                FileName = url,
+                                                UseShellExecute = true
+                                            });
+                                        }
+                                        catch { }
+                                    }
+                                });
+                            }
+                            break;
                             
                         case "changeModel":
                             // ⭐ 切换模型
