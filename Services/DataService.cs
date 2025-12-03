@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
@@ -303,6 +304,9 @@ namespace OMNINET.Services
                     System.Diagnostics.Debug.WriteLine("添加了默认API配置");
                 }
                 
+                // ⭐⭐⭐ 从独立JSON文件恢复对话消息 ⭐⭐⭐
+                LoadConversationsFromFiles(data);
+                
                 // 最终确认加载的数据状态
                 System.Diagnostics.Debug.WriteLine($"✓ 数据加载完成");
                 System.Diagnostics.Debug.WriteLine($"最终 IsActivated: {data.TraySettings?.IsActivated}");
@@ -353,7 +357,88 @@ namespace OMNINET.Services
             }
             return folder;
         }
+        
+        /// <summary>
+        /// ⭐⭐⭐ 从独立JSON文件恢复对话消息
+        /// </summary>
+        private void LoadConversationsFromFiles(AppData data)
+        {
+            try
+            {
+                var conversationsFolder = Path.Combine(DataFolder, "Conversations");
+                if (!Directory.Exists(conversationsFolder))
+                {
+                    System.Diagnostics.Debug.WriteLine($"📁 对话文件夹不存在，跳过加载");
+                    return;
+                }
+                
+                var files = Directory.GetFiles(conversationsFolder, "*.json");
+                System.Diagnostics.Debug.WriteLine($"📁 找到 {files.Length} 个对话文件");
+                
+                int restoredCount = 0;
+                
+                foreach (var file in files)
+                {
+                    try
+                    {
+                        var json = File.ReadAllText(file);
+                        var saveData = JsonConvert.DeserializeObject<ConversationSaveData>(json);
+                        
+                        if (saveData?.Id != null)
+                        {
+                            // 查找对应的对话
+                            var conversation = data.Conversations?.FirstOrDefault(c => c.Id == saveData.Id);
+                            
+                            if (conversation != null)
+                            {
+                                // 如果文件中的消息更新，使用文件中的消息
+                                if (saveData.Messages != null && saveData.Messages.Count > 0)
+                                {
+                                    // 比较消息数量，使用消息更多的版本
+                                    if (saveData.Messages.Count >= (conversation.Messages?.Count ?? 0))
+                                    {
+                                        conversation.Messages = saveData.Messages;
+                                        conversation.Title = saveData.Title ?? conversation.Title;
+                                        // ⭐ 不覆盖排序顺序，保持主数据中的排序
+                                        restoredCount++;
+                                        System.Diagnostics.Debug.WriteLine($"   ✓ 恢复对话: {conversation.Title} ({saveData.Messages.Count} 条消息)");
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                // 对话不存在于主数据中，创建新对话
+                                var newConversation = new Conversation
+                                {
+                                    Id = saveData.Id,
+                                    Title = saveData.Title ?? "恢复的对话",
+                                    CreatedAt = saveData.CreatedAt,
+                                    GroupId = saveData.GroupId,
+                                    SortOrder = saveData.SortOrder,  // ⭐ 恢复排序顺序
+                                    Messages = saveData.Messages ?? new List<Message>()
+                                };
+                                
+                                data.Conversations.Add(newConversation);
+                                restoredCount++;
+                                System.Diagnostics.Debug.WriteLine($"   ✓ 恢复丢失的对话: {newConversation.Title} ({newConversation.Messages.Count} 条消息)");
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"   ⚠️ 加载对话文件失败: {Path.GetFileName(file)} - {ex.Message}");
+                    }
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"📁 已从文件恢复 {restoredCount} 个对话");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 加载对话文件失败: {ex.Message}");
+            }
+        }
     }
+    
 }
 
 

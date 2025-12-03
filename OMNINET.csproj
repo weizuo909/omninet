@@ -233,6 +233,7 @@
     <Compile Include="Services\ChatOrchestrator.cs" />
     <Compile Include="Services\ConversationMemoryService.cs" />
     <Compile Include="Services\MessageSummaryManager.cs" />
+    <Compile Include="Services\ConversationStorageService.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="Views\InputDialog.xaml.cs">
       <DependentUpon>InputDialog.xaml</DependentUpon>

@@ -7804,6 +7804,62 @@ namespace OMNINET
                             }
                             break;
                             
+                        case "saveTaxAssistantMessage":
+                            // ⭐⭐⭐ 保存财税小助手消息到当前对话（仅保存数据，不更新UI） ⭐⭐⭐
+                            // 注意：UI显示已由JavaScript的appendMessage处理，这里只负责持久化
+                            if (message.TryGetValue("role", out var roleObj) &&
+                                message.TryGetValue("content", out var contentObj))
+                            {
+                                var role = roleObj.ToString();
+                                var content = contentObj.ToString();
+                                var modelName = message.TryGetValue("modelName", out var modelNameObj) && modelNameObj != null 
+                                    ? modelNameObj.ToString() : null;
+                                
+                                System.Diagnostics.Debug.WriteLine($"💾 保存财税小助手消息: Role={role}, ContentLength={content.Length}");
+                                
+                                Dispatcher.Invoke(() =>
+                                {
+                                    try
+                                    {
+                                        if (_viewModel?.CurrentConversation != null)
+                                        {
+                                            var msg = new Models.Message
+                                            {
+                                                Role = role == "user" ? Models.MessageRole.User : Models.MessageRole.Assistant,
+                                                Content = content,
+                                                Timestamp = DateTime.Now,
+                                                ModelName = modelName
+                                            };
+                                            
+                                            // ⭐ 只添加到Conversation.Messages用于持久化
+                                            // ⭐ 不要添加到_viewModel.Messages，因为UI已由JavaScript显示
+                                            _viewModel.CurrentConversation.Messages.Add(msg);
+                                            
+                                            // 如果是新对话，更新标题
+                                            if (_viewModel.CurrentConversation.Title == "新对话" && role == "user")
+                                            {
+                                                _viewModel.CurrentConversation.Title = content.Length > 20 
+                                                    ? content.Substring(0, 20) + "..." 
+                                                    : content;
+                                            }
+                                            
+                                            // ⭐⭐⭐ 立即保存对话到独立JSON文件 ⭐⭐⭐
+                                            Services.ConversationStorageService.SaveConversation(_viewModel.CurrentConversation);
+                                            
+                                            // 标记数据需要保存
+                                            App.CurrentData?.MarkDirty();
+                                            
+                                            System.Diagnostics.Debug.WriteLine($"✅ 财税小助手消息已保存到对话: {_viewModel.CurrentConversation.Title}");
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"❌ 保存财税小助手消息失败: {ex.Message}");
+                                    }
+                                });
+                            }
+                            break;
+                            
                         case "taxAssistantRequest":
                             // ⭐⭐⭐ 财税小助手API代理请求 ⭐⭐⭐
                             if (message.TryGetValue("question", out var questionObj) &&

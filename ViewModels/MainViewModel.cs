@@ -1117,6 +1117,12 @@ namespace OMNINET.ViewModels
         {
             try
             {
+                // ⭐⭐⭐ 立即保存当前对话到独立JSON文件（确保数据不丢失）
+                if (CurrentConversation != null)
+                {
+                    Services.ConversationStorageService.SaveConversation(CurrentConversation);
+                }
+                
                 // ⭐ 使用全局保存调度器，自动延迟合并保存
                 // 不再直接调用 _dataService.SaveData()
                 App.RequestSave();

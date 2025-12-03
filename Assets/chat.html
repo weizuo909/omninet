@@ -4519,19 +4519,35 @@
             console.log('   RequestId:', requestId);
             
             const data = window._taxStreamData[requestId];
+            let finalContent = '';
+            
             if (data) {
                 console.log('   总文本块数:', data.chunkCount);
                 console.log('   总内容长度:', data.content.length);
                 console.log('   参考来源数:', data.references?.length || 0);
                 
+                finalContent = data.content;
+                
                 // 添加格式化的参考来源
                 if (data.references && data.references.length > 0) {
                     const refText = formatTaxReferences(data.references);
                     window.chatApi.appendStreamChunk(refText);
+                    finalContent += refText;
                 }
                 
                 // 结束流式输出
                 window.chatApi.endStreaming();
+                
+                // ⭐⭐⭐ 保存AI回复到C#后端 ⭐⭐⭐
+                if (window.chrome && window.chrome.webview && finalContent) {
+                    console.log('💾 保存财税小助手回复到后端...');
+                    window.chrome.webview.postMessage({
+                        type: 'saveTaxAssistantMessage',
+                        role: 'assistant',
+                        content: finalContent,
+                        modelName: '财税小助手'
+                    });
+                }
                 
                 // 清理数据
                 delete window._taxStreamData[requestId];
@@ -4550,7 +4566,7 @@
                     clearTimeout(callback.timeoutId);
                 }
                 delete window._taxAssistantCallbacks[requestId];
-                callback.resolve(data?.content || '');
+                callback.resolve(finalContent || '');
             }
         };
         
@@ -5458,6 +5474,17 @@
                 
                 // 先显示用户消息
                 window.chatApi.appendMessage('user', text, null, currentQuote);
+                
+                // ⭐⭐⭐ 保存用户消息到C#后端 ⭐⭐⭐
+                if (window.chrome && window.chrome.webview) {
+                    console.log('💾 保存用户消息到后端...');
+                    window.chrome.webview.postMessage({
+                        type: 'saveTaxAssistantMessage',
+                        role: 'user',
+                        content: text,
+                        modelName: null
+                    });
+                }
                 
                 // 清空输入和预览
                 window.chatApi.clearInput();
