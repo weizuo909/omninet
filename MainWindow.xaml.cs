@@ -6752,6 +6752,7 @@ namespace OMNINET
                         var escapedTitle = System.Text.Json.JsonSerializer.Serialize(titleText);
                         var escapedMessageId = System.Text.Json.JsonSerializer.Serialize(tocItem.MessageId);
                         var messageIndex = tocItem.MessageIndex;
+                        var isGroupHeader = tocItem.IsGroupHeader;
                         
                         // ⭐ 精确定位 - 定位到消息内的具体标题/文字
                         var locateScript = $@"
@@ -6778,8 +6779,9 @@ namespace OMNINET
                                 
                                 var msgIndex = {messageIndex};
                                 var titleText = {escapedTitle};
+                                var isGroupHeader = {(isGroupHeader ? "true" : "false")};
                                 
-                                console.log('🔍 [TOC] 定位 - 消息索引:', msgIndex, '标题:', titleText);
+                                console.log('🔍 [TOC] 定位 - 消息索引:', msgIndex, '标题:', titleText, '是否抬头:', isGroupHeader);
                                 
                                 // ========== 1. 获取消息列表 ==========
                                 var allMsgs = document.querySelectorAll('.msg');
@@ -6797,99 +6799,105 @@ namespace OMNINET
                                 var msgElement = allMsgs[msgIndex];
                                 var contentDiv = msgElement.querySelector('.msg-content') || msgElement;
                                 
-                                // ========== 2. 在消息中精确定位目标元素 ==========
+                                // ========== 2. 定位策略 ==========
                                 var targetElement = null;
-                                var searchText = titleText || '';
+                                var scrollBlock = isGroupHeader ? 'start' : 'center';
                                 
-                                // 清理搜索文本（去除可能的省略号）
-                                searchText = searchText.replace(/\.\.\.$/,'').trim();
-                                var shortSearch = searchText.substring(0, Math.min(10, searchText.length));
+                                // 准备搜索文本（不截断，保留完整标题）
+                                var searchText = titleText.replace(/\.\.\.$/,'').trim();
                                 
-                                console.log('🔎 [TOC] 搜索文本:', shortSearch);
+                                console.log('🔎 [TOC] 定位目标:', searchText);
+                                console.log('🔎 [TOC] 是否分组头:', isGroupHeader);
+                                console.log('🔎 [TOC] 消息索引:', msgIndex);
                                 
-                                if (shortSearch) {{
-                                    // ===== 方法1: 精确匹配标题 h1-h6 =====
-                                    var headings = contentDiv.querySelectorAll('h1, h2, h3, h4, h5, h6');
-                                    console.log('📑 [TOC] 找到标题数:', headings.length);
-                                    for (var i = 0; i < headings.length; i++) {{
-                                        var hText = headings[i].textContent.trim();
-                                        if (hText.includes(shortSearch)) {{
-                                            targetElement = headings[i];
-                                            console.log('✅ [TOC] 匹配标题:', hText);
+                                if (searchText) {{
+                                    // ===== 方法1: 在 h1-h6 标题中搜索 =====
+                                    var allHeadings = contentDiv.querySelectorAll('h1, h2, h3, h4, h5, h6');
+                                    console.log('📑 [TOC] 找到', allHeadings.length, '个标题元素');
+                                    
+                                    for (var i = 0; i < allHeadings.length; i++) {{
+                                        var hText = allHeadings[i].textContent.trim();
+                                        console.log('  - 标题', i, ':', hText);
+                                        
+                                        // 精确匹配或包含匹配
+                                        if (hText === searchText || hText.includes(searchText)) {{
+                                            targetElement = allHeadings[i];
+                                            console.log('✅ [TOC] 精确匹配到标题:', hText);
                                             break;
                                         }}
                                     }}
                                     
-                                    // ===== 方法2: 代码块中的 hljs-section（Markdown标题高亮） =====
-                                    if (!targetElement) {{
-                                        var hljsSections = contentDiv.querySelectorAll('.hljs-section, span.hljs-section');
-                                        console.log('📑 [TOC] 找到hljs-section数:', hljsSections.length);
-                                        for (var i = 0; i < hljsSections.length; i++) {{
-                                            var sectionText = hljsSections[i].textContent.trim();
-                                            // 去掉 # 符号再匹配
-                                            var cleanText = sectionText.replace(/^#+\s*/, '');
-                                            if (cleanText.includes(shortSearch) || sectionText.includes(shortSearch)) {{
-                                                targetElement = hljsSections[i];
-                                                console.log('✅ [TOC] 匹配hljs-section:', cleanText);
+                                    // ===== 方法2: 如果没找到，尝试模糊匹配前15个字符 =====
+                                    if (!targetElement && searchText.length >= 5) {{
+                                        var searchPrefix = searchText.substring(0, Math.min(15, searchText.length));
+                                        for (var i = 0; i < allHeadings.length; i++) {{
+                                            var hText = allHeadings[i].textContent.trim();
+                                            if (hText.includes(searchPrefix)) {{
+                                                targetElement = allHeadings[i];
+                                                console.log('✅ [TOC] 模糊匹配到标题:', hText);
                                                 break;
                                             }}
                                         }}
                                     }}
                                     
-                                    // ===== 方法3: 在代码块中按行搜索文本 =====
+                                    // ===== 方法3: 在段落和列表项中搜索 =====
                                     if (!targetElement) {{
-                                        var codeBlocks = contentDiv.querySelectorAll('pre code, code');
-                                        for (var i = 0; i < codeBlocks.length; i++) {{
-                                            // 搜索代码块内的所有span元素
-                                            var spans = codeBlocks[i].querySelectorAll('span');
-                                            for (var j = 0; j < spans.length; j++) {{
-                                                var spanText = spans[j].textContent.trim().replace(/^#+\s*/, '');
-                                                if (spanText.includes(shortSearch)) {{
-                                                    targetElement = spans[j];
-                                                    console.log('✅ [TOC] 代码块span匹配:', spanText);
-                                                    break;
-                                                }}
-                                            }}
-                                            if (targetElement) break;
-                                        }}
-                                    }}
-                                    
-                                    // ===== 方法4: 搜索所有文本节点 =====
-                                    if (!targetElement) {{
-                                        var walker = document.createTreeWalker(contentDiv, NodeFilter.SHOW_TEXT, null, false);
-                                        var node;
-                                        while (node = walker.nextNode()) {{
-                                            var nodeText = node.textContent.replace(/^#+\s*/, '');
-                                            if (nodeText.includes(shortSearch)) {{
-                                                targetElement = node.parentElement;
-                                                console.log('✅ [TOC] 文本节点匹配:', targetElement.tagName);
-                                                break;
-                                            }}
-                                        }}
-                                    }}
-                                    
-                                    // ===== 方法5: 搜索任意元素 =====
-                                    if (!targetElement) {{
-                                        var allEls = contentDiv.querySelectorAll('p, li, div, span, strong, em, td, th');
-                                        for (var i = 0; i < allEls.length; i++) {{
-                                            var elText = allEls[i].textContent.replace(/^#+\s*/, '');
-                                            if (elText.includes(shortSearch)) {{
-                                                targetElement = allEls[i];
-                                                console.log('✅ [TOC] 元素匹配:', allEls[i].tagName);
+                                        var textElements = contentDiv.querySelectorAll('p, li');
+                                        for (var i = 0; i < textElements.length; i++) {{
+                                            var elText = textElements[i].textContent.trim();
+                                            if (elText.startsWith(searchText) || elText.includes(searchText)) {{
+                                                targetElement = textElements[i];
+                                                console.log('✅ [TOC] 匹配到文本元素:', elText.substring(0, 50));
                                                 break;
                                             }}
                                         }}
                                     }}
                                 }}
                                 
-                                // ===== 方法5: 兜底 - 使用消息内容区域 =====
+                                // ===== 兜底策略 =====
                                 if (!targetElement) {{
-                                    targetElement = contentDiv;
-                                    console.log('📝 [TOC] 使用消息内容区域');
+                                    console.warn('⚠️ [TOC] 未找到匹配元素，使用兜底策略');
+                                    if (isGroupHeader) {{
+                                        // 分组头兜底：定位到第一个子元素
+                                        targetElement = contentDiv.firstElementChild || contentDiv;
+                                        console.log('📝 [TOC] 分组头兜底 - 使用第一个子元素');
+                                    }} else {{
+                                        // 子标题兜底：使用内容区域
+                                        targetElement = contentDiv;
+                                        console.log('📝 [TOC] 子标题兜底 - 使用内容区域');
+                                    }}
                                 }}
                                 
-                                // ========== 3. 先滚动到目标位置（居中显示） ==========
-                                targetElement.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                                // ========== 3. 滚动到目标位置 ==========
+                                console.log('📍 [TOC] 准备滚动, scrollBlock:', scrollBlock);
+                                console.log('📍 [TOC] 目标元素:', targetElement.tagName, targetElement.textContent.substring(0, 50));
+                                
+                                var chatContainer = document.getElementById('chat');
+                                if (!chatContainer) {{
+                                    console.error('❌ [TOC] 找不到聊天容器 #chat');
+                                    return {{ success: false, reason: 'no_container' }};
+                                }}
+                                
+                                if (scrollBlock === 'start') {{
+                                    // ⭐ 分组头：精确滚动到顶部
+                                    var containerRect = chatContainer.getBoundingClientRect();
+                                    var targetRect = targetElement.getBoundingClientRect();
+                                    var scrollOffset = targetRect.top - containerRect.top + chatContainer.scrollTop;
+                                    
+                                    console.log('📍 [TOC] 分组头滚动');
+                                    console.log('  - 容器top:', containerRect.top);
+                                    console.log('  - 目标top:', targetRect.top);
+                                    console.log('  - 当前scrollTop:', chatContainer.scrollTop);
+                                    console.log('  - 计算scrollOffset:', scrollOffset);
+                                    
+                                    chatContainer.scrollTo({{ top: scrollOffset, behavior: 'smooth' }});
+                                    console.log('✅ [TOC] 已滚动到顶部');
+                                }} else {{
+                                    // ⭐ 子标题：居中显示
+                                    console.log('📍 [TOC] 子标题滚动到中心');
+                                    targetElement.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                                    console.log('✅ [TOC] 已滚动到中心');
+                                }}
                                 
                                 // ========== 4. 延迟后添加闪烁效果（等滚动完成） ==========
                                 setTimeout(function() {{
@@ -6907,8 +6915,8 @@ namespace OMNINET
                                     }}, 1500);
                                 }}, 300);  // 等待滚动完成
                                 
-                                console.log('✅ [TOC] 定位完成:', targetElement.tagName);
-                                return {{ success: true, index: msgIndex, element: targetElement.tagName }};
+                                console.log('✅ [TOC] 定位完成:', targetElement.tagName, '滚动模式:', scrollBlock);
+                                return {{ success: true, index: msgIndex, element: targetElement.tagName, scrollBlock: scrollBlock }};
                             }})();
                         ";
                         var result = await ChatView.CoreWebView2.ExecuteScriptAsync(locateScript);
