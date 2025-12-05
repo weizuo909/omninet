@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
@@ -18,17 +19,24 @@ namespace OMNINET.Views
         private readonly MetasoTopic _topic;
         private readonly MetasoApiService _metasoApiService;
         private readonly string _apiKey;
+        private readonly AppData _appData;
         private readonly ObservableCollection<MetasoTopicFile> _files;
-        private string _selectedFilePath;
+        private List<string> _selectedFilePaths = new List<string>();
         private bool _isPolling;
         private readonly object _filesLock = new object();
+        
+        /// <summary>
+        /// 文件数量变化事件（用于通知父窗口更新）
+        /// </summary>
+        public event Action<int> FileCountChanged;
 
-        public TopicFileManagerWindow(MetasoTopic topic, string apiKey)
+        public TopicFileManagerWindow(MetasoTopic topic, string apiKey, AppData appData)
         {
             InitializeComponent();
             
             _topic = topic;
             _apiKey = apiKey;
+            _appData = appData;
             _metasoApiService = new MetasoApiService();
             _metasoApiService.SetApiKey(apiKey);
             _files = new ObservableCollection<MetasoTopicFile>();
@@ -43,7 +51,12 @@ namespace OMNINET.Views
             // 确保主题资源正确继承（从 Application.Current.Resources 获取）
             EnsureThemeResources();
             
-            Closing += (s, e) => _isPolling = false;
+            // 窗口关闭时停止轮询并保存数据
+            Closing += (s, e) => 
+            {
+                _isPolling = false;
+                SaveData();
+            };
             
             System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 窗口初始化完成，专题: {topic.Name}");
         }
@@ -91,26 +104,51 @@ namespace OMNINET.Views
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             System.Diagnostics.Debug.WriteLine("[TopicFileManager] Window_Loaded 触发");
-            await LoadFiles();
+            
+            // 首先从本地缓存加载文件列表
+            LoadFilesFromCache();
+            
+            // 然后尝试从服务器刷新
+            await LoadFilesFromServer();
+        }
+        
+        /// <summary>
+        /// 从本地缓存加载文件列表
+        /// </summary>
+        private void LoadFilesFromCache()
+        {
+            System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 从缓存加载文件，缓存数量: {_topic.Files?.Count ?? 0}");
+            
+            _files.Clear();
+            
+            if (_topic.Files != null && _topic.Files.Count > 0)
+            {
+                foreach (var file in _topic.Files)
+                {
+                    _files.Add(file);
+                    System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 从缓存恢复: {file.FileName}");
+                }
+            }
+            
+            UpdateUI();
         }
 
         /// <summary>
-        /// 加载文件列表（如果服务器API失败，保持本地已有数据）
+        /// 从服务器加载文件列表（如果服务器API失败，保持本地已有数据）
         /// </summary>
-        private async System.Threading.Tasks.Task LoadFiles()
+        private async System.Threading.Tasks.Task LoadFilesFromServer()
         {
-            System.Diagnostics.Debug.WriteLine($"[TopicFileManager] LoadFiles 开始，DirRootId: {_topic.DirRootId}");
+            System.Diagnostics.Debug.WriteLine($"[TopicFileManager] LoadFilesFromServer 开始，DirRootId: {_topic.DirRootId}");
             
             if (string.IsNullOrEmpty(_topic.DirRootId))
             {
-                System.Diagnostics.Debug.WriteLine("[TopicFileManager] DirRootId 为空，跳过加载");
-                await Dispatcher.InvokeAsync(() => UpdateUI());
+                System.Diagnostics.Debug.WriteLine("[TopicFileManager] DirRootId 为空，跳过服务器加载");
                 return;
             }
 
             try
             {
-                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 正在请求文件列表...");
+                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 正在请求服务器文件列表...");
                 
                 var result = await _metasoApiService.GetTopicFilesAsync(_topic.DirRootId);
                 
@@ -121,7 +159,7 @@ namespace OMNINET.Views
                     // 在UI线程上更新集合
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 开始更新文件集合，当前数量: {_files.Count}");
+                        System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 服务器数据更新文件集合");
                         
                         _files.Clear();
                         
@@ -140,12 +178,13 @@ namespace OMNINET.Views
                             _files.Add(topicFile);
                         }
                         
-                        System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 文件集合更新完成，新数量: {_files.Count}");
+                        // 同步到本地缓存
+                        SyncFilesToCache();
                         
                         UpdateUI();
                     });
                     
-                    // 开始轮询未完成的文件（Progress 为 0-99 的都需要轮询）
+                    // 开始轮询未完成的文件
                     var pendingCount = _files.Count(f => f.Progress < 100);
                     if (pendingCount > 0)
                     {
@@ -155,22 +194,37 @@ namespace OMNINET.Views
                 }
                 else
                 {
-                    // 服务器返回错误，但不清空本地已有数据，只显示提示
-                    System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 服务器返回错误: {result.ErrMsg}，保持本地数据不变");
+                    // 服务器返回错误，保持本地缓存数据
+                    System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 服务器返回错误: {result.ErrMsg}，保持本地缓存数据");
                     
-                    // 如果本地有数据，不显示错误提示（可能是临时服务器问题）
-                    if (_files.Count == 0)
+                    // 开始轮询未完成的文件（使用本地缓存的数据）
+                    var pendingCount = _files.Count(f => f.Progress < 100);
+                    if (pendingCount > 0)
                     {
-                        // 只有在本地也没有数据时才更新UI
-                        await Dispatcher.InvokeAsync(() => UpdateUI());
+                        System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 有 {pendingCount} 个文件待处理，开始轮询");
+                        StartPolling();
                     }
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 加载异常: {ex.Message}，保持本地数据不变");
-                // 不显示错误消息，保持本地数据
+                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 服务器加载异常: {ex.Message}，保持本地缓存数据");
             }
+        }
+        
+        /// <summary>
+        /// 同步文件列表到本地缓存
+        /// </summary>
+        private void SyncFilesToCache()
+        {
+            _topic.Files.Clear();
+            foreach (var file in _files)
+            {
+                _topic.Files.Add(file);
+            }
+            _topic.FileCount = _files.Count;
+            SaveData();
+            System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 文件列表已同步到缓存，数量: {_files.Count}");
         }
 
         private void UpdateUI()
@@ -189,9 +243,10 @@ namespace OMNINET.Views
             
             System.Diagnostics.Debug.WriteLine($"[TopicFileManager] UpdateUI: 总数={totalCount}, 就绪={readyCount}, 处理中={processingCount}, 待处理={pendingCount}");
             
+            // 更新统计数字
             TxtFileCount.Text = totalCount.ToString();
-            TxtReadyCount.Text = $"{readyCount} 个已就绪";
-            TxtProcessingCount.Text = processingCount > 0 ? $"{processingCount} 个处理中" : $"{pendingCount} 个待处理";
+            TxtReadyCount.Text = readyCount.ToString();
+            TxtProcessingCount.Text = (processingCount + pendingCount).ToString();
             
             EmptyState.Visibility = totalCount == 0 ? Visibility.Visible : Visibility.Collapsed;
             FileScrollViewer.Visibility = totalCount > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -199,7 +254,38 @@ namespace OMNINET.Views
             // 强制刷新 ItemsControl
             FileListView.Items.Refresh();
             
-            _topic.FileCount = readyCount;
+            // 更新专题文件数量
+            var oldCount = _topic.FileCount;
+            _topic.FileCount = totalCount; // 使用总数而非就绪数，更直观
+            
+            // 同步文件列表到本地缓存（每次 UI 更新时都同步）
+            SyncFilesToCache();
+            
+            // 如果数量变化，触发事件
+            if (oldCount != totalCount)
+            {
+                FileCountChanged?.Invoke(totalCount);
+                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 文件数量已更新: {oldCount} → {totalCount}");
+            }
+        }
+        
+        /// <summary>
+        /// 保存数据到 AppData
+        /// </summary>
+        private void SaveData()
+        {
+            try
+            {
+                if (_appData != null)
+                {
+                    _appData.MarkDirty();
+                    System.Diagnostics.Debug.WriteLine("[TopicFileManager] 数据已标记为需要保存");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 保存数据失败: {ex.Message}");
+            }
         }
         
         #region 内嵌提示功能
@@ -341,116 +427,230 @@ namespace OMNINET.Views
         {
             var dialog = new OpenFileDialog
             {
-                Title = "选择要上传的文件",
+                Title = "选择要上传的文件（支持多选）",
                 Filter = "支持的文件|*.pdf;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.txt;*.md|" +
-                        "PDF|*.pdf|Word|*.doc;*.docx|Excel|*.xls;*.xlsx|PPT|*.ppt;*.pptx|文本|*.txt;*.md|所有文件|*.*"
+                        "PDF|*.pdf|Word|*.doc;*.docx|Excel|*.xls;*.xlsx|PPT|*.ppt;*.pptx|文本|*.txt;*.md|所有文件|*.*",
+                Multiselect = true  // 启用多选
             };
 
             if (dialog.ShowDialog() == true)
             {
-                _selectedFilePath = dialog.FileName;
-                TxtSelectedFile.Text = System.IO.Path.GetFileName(_selectedFilePath);
+                _selectedFilePaths = dialog.FileNames.ToList();
+                
+                if (_selectedFilePaths.Count == 1)
+                {
+                    TxtSelectedFile.Text = System.IO.Path.GetFileName(_selectedFilePaths[0]);
+                }
+                else
+                {
+                    TxtSelectedFile.Text = $"已选择 {_selectedFilePaths.Count} 个文件";
+                }
+                
                 TxtSelectedFile.Foreground = (System.Windows.Media.Brush)FindResource("TextBrush");
-                BtnUpload.IsEnabled = true;
+                BtnUpload.IsEnabled = _selectedFilePaths.Count > 0;
             }
         }
 
         private async void UploadFile_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrEmpty(_selectedFilePath)) return;
+            if (_selectedFilePaths == null || _selectedFilePaths.Count == 0) return;
             if (string.IsNullOrEmpty(_topic.DirRootId))
             {
                 MessageBox.Show("专题未正确创建，请先在专题库中创建专题。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            var filePath = _selectedFilePath;
-            var fileName = System.IO.Path.GetFileName(filePath);
+            // 过滤空文件
+            var filesToUpload = new List<string>();
+            var skippedFiles = new List<string>();
+            foreach (var path in _selectedFilePaths)
+            {
+                try
+                {
+                    var fileInfo = new System.IO.FileInfo(path);
+                    if (fileInfo.Length == 0)
+                    {
+                        skippedFiles.Add(System.IO.Path.GetFileName(path));
+                        System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ⚠️ 跳过空文件: {path}");
+                    }
+                    else
+                    {
+                        filesToUpload.Add(path);
+                    }
+                }
+                catch
+                {
+                    skippedFiles.Add(System.IO.Path.GetFileName(path));
+                }
+            }
+            
+            if (skippedFiles.Count > 0)
+            {
+                ShowWarningToast($"已跳过 {skippedFiles.Count} 个空文件", 3);
+            }
+            
+            if (filesToUpload.Count == 0)
+            {
+                ShowErrorToast("没有可上传的文件（所有文件都是空的）");
+                return;
+            }
+
+            var totalFiles = filesToUpload.Count;
+            var successCount = 0;
+            var existsCount = 0;
+            var failCount = 0;
             
             try
             {
                 BtnUpload.IsEnabled = false;
                 UploadProgressPanel.Visibility = Visibility.Visible;
                 UploadProgressBar.Value = 0;
-                UploadProgressText.Text = "准备中...";
                 UploadProgressBar.Foreground = new System.Windows.Media.SolidColorBrush(
                     System.Windows.Media.Color.FromRgb(59, 130, 246)); // 蓝色
 
-                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ⬆️ 开始上传: {filePath}");
+                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ⬆️ 开始上传 {totalFiles} 个文件");
 
-                var result = await _metasoApiService.UploadFileAsync(
-                    _topic.DirRootId,
-                    filePath,
-                    (uploaded, total) =>
-                    {
-                        Dispatcher.Invoke(() =>
-                        {
-                            var progress = (int)(uploaded * 100 / total);
-                            UploadProgressBar.Value = progress;
-                            UploadProgressText.Text = $"上传中 {progress}%";
-                        });
-                    });
-
-                if (result.IsSuccess)
+                for (int i = 0; i < filesToUpload.Count; i++)
                 {
-                    var uploadedFile = result.Data?.FirstOrDefault();
-                    var uploadedFileId = uploadedFile?.Id ?? result.ExistingFileId ?? "未知";
-                    System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ✅ 上传成功！FileId: {uploadedFileId}");
+                    var filePath = filesToUpload[i];
+                    var fileName = System.IO.Path.GetFileName(filePath);
                     
-                    UploadProgressText.Text = "✅ 上传成功！";
-                    UploadProgressBar.Value = 100;
+                    // 更新进度显示
+                    var fileProgress = (int)((i * 100.0) / totalFiles);
+                    UploadProgressBar.Value = fileProgress;
+                    UploadProgressText.Text = $"上传中 ({i + 1}/{totalFiles}) {fileName}";
+                    
+                    try
+                    {
+                        var result = await _metasoApiService.UploadFileAsync(
+                            _topic.DirRootId,
+                            filePath,
+                            (uploaded, total) =>
+                            {
+                                Dispatcher.Invoke(() =>
+                                {
+                                    var singleFileProgress = (int)(uploaded * 100 / total);
+                                    var overallProgress = (int)((i * 100.0 + singleFileProgress) / totalFiles);
+                                    UploadProgressBar.Value = overallProgress;
+                                });
+                            });
+
+                        if (result.IsSuccess)
+                        {
+                            var uploadedFile = result.Data?.FirstOrDefault();
+                            
+                            // 处理"文件已存在"的情况
+                            if (result.FileAlreadyExists)
+                            {
+                                existsCount++;
+                                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ℹ️ 文件已存在: {fileName}, ID: {result.ExistingFileId}");
+                                
+                                // 文件已存在时，添加到本地列表（如果不存在）
+                                var existingFileId = result.ExistingFileId;
+                                if (!string.IsNullOrEmpty(existingFileId))
+                                {
+                                    await Dispatcher.InvokeAsync(() =>
+                                    {
+                                        var existing = _files.FirstOrDefault(f => f.Id == existingFileId);
+                                        if (existing == null)
+                                        {
+                                            var fileInfo = new System.IO.FileInfo(filePath);
+                                            var newFile = new MetasoTopicFile
+                                            {
+                                                Id = existingFileId,
+                                                FileName = fileName,
+                                                ContentType = GetMimeType(filePath),
+                                                Size = fileInfo.Length,
+                                                Progress = 100, // 已存在的文件通常已处理完成
+                                                CreateTime = DateTime.Now
+                                            };
+                                            _files.Add(newFile);
+                                        }
+                                        UpdateUI();
+                                    });
+                                }
+                            }
+                            else
+                            {
+                                successCount++;
+                                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ✅ 上传成功: {fileName}");
+                            }
+                            
+                            // 添加新上传的文件到本地列表
+                            if (uploadedFile != null && !result.FileAlreadyExists)
+                            {
+                                await Dispatcher.InvokeAsync(() =>
+                                {
+                                    var existing = _files.FirstOrDefault(f => f.Id == uploadedFile.Id);
+                                    if (existing == null)
+                                    {
+                                        var newFile = new MetasoTopicFile
+                                        {
+                                            Id = uploadedFile.Id,
+                                            FileName = uploadedFile.FileName ?? fileName,
+                                            ContentType = uploadedFile.ContentType ?? GetMimeType(filePath),
+                                            Size = uploadedFile.Size,
+                                            Progress = uploadedFile.Progress,
+                                            CreateTime = uploadedFile.CreateTime ?? DateTime.Now
+                                        };
+                                        _files.Add(newFile);
+                                    }
+                                    UpdateUI();
+                                });
+                            }
+                        }
+                        else
+                        {
+                            failCount++;
+                            System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ❌ 上传失败: {fileName} - {result.GetErrorMessage()}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        failCount++;
+                        System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ❌ 上传异常: {fileName} - {ex.Message}");
+                    }
+                }
+                
+                // 上传完成
+                UploadProgressBar.Value = 100;
+                
+                var totalSuccess = successCount + existsCount;
+                
+                if (failCount == 0)
+                {
+                    UploadProgressText.Text = $"✅ 全部完成！";
                     UploadProgressBar.Foreground = new System.Windows.Media.SolidColorBrush(
                         System.Windows.Media.Color.FromRgb(16, 185, 129)); // 绿色
                     
-                    // 直接从上传响应中添加文件到本地列表（不依赖刷新API）
-                    if (uploadedFile != null)
+                    if (existsCount > 0)
                     {
-                        await Dispatcher.InvokeAsync(() =>
-                        {
-                            // 检查是否已存在（避免重复）
-                            var existing = _files.FirstOrDefault(f => f.Id == uploadedFile.Id);
-                            if (existing == null)
-                            {
-                                var newFile = new MetasoTopicFile
-                                {
-                                    Id = uploadedFile.Id,
-                                    FileName = uploadedFile.FileName,
-                                    ContentType = uploadedFile.ContentType,
-                                    Size = uploadedFile.Size,
-                                    Progress = uploadedFile.Progress, // 通常是 0，表示待处理
-                                    CreateTime = uploadedFile.CreateTime
-                                };
-                                _files.Add(newFile);
-                                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] 📄 已添加文件到本地列表: {newFile.FileName}");
-                            }
-                            UpdateUI();
-                        });
-                        
-                        // 开始轮询这个新文件的进度
-                        StartPolling();
+                        ShowSuccessToast($"完成！新增 {successCount} 个，{existsCount} 个已存在", 5);
                     }
-                    
-                    // 重置选择
-                    _selectedFilePath = null;
-                    TxtSelectedFile.Text = "未选择文件";
-                    TxtSelectedFile.Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
-                    
-                    // 显示成功提示（内嵌，不阻塞）
-                    ShowSuccessToast($"文件 \"{fileName}\" 上传成功！正在后台处理中...", 8);
+                    else
+                    {
+                        ShowSuccessToast($"成功上传 {successCount} 个文件！正在后台处理中...", 5);
+                    }
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ❌ 上传失败: {result.GetErrorMessage()}");
-                    
-                    UploadProgressText.Text = "❌ 上传失败";
+                    UploadProgressText.Text = $"完成 ({totalSuccess}成功, {failCount}失败)";
                     UploadProgressBar.Foreground = new System.Windows.Media.SolidColorBrush(
-                        System.Windows.Media.Color.FromRgb(239, 68, 68)); // 红色
-                    ShowErrorToast($"上传失败: {result.GetErrorMessage()}");
+                        System.Windows.Media.Color.FromRgb(245, 158, 11)); // 橙色
+                    ShowWarningToast($"上传完成: {successCount} 新增, {existsCount} 已存在, {failCount} 失败", 5);
                 }
+                
+                // 开始轮询新文件的进度
+                StartPolling();
+                
+                // 重置选择
+                _selectedFilePaths.Clear();
+                TxtSelectedFile.Text = "点击选择文件（支持多选）";
+                TxtSelectedFile.Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ❌ 上传异常: {ex.Message}\n{ex.StackTrace}");
+                System.Diagnostics.Debug.WriteLine($"[TopicFileManager] ❌ 批量上传异常: {ex.Message}");
                 
                 UploadProgressText.Text = "❌ 上传失败";
                 UploadProgressBar.Foreground = new System.Windows.Media.SolidColorBrush(
@@ -459,9 +659,9 @@ namespace OMNINET.Views
             }
             finally
             {
-                await System.Threading.Tasks.Task.Delay(1500);
+                await System.Threading.Tasks.Task.Delay(2000);
                 UploadProgressPanel.Visibility = Visibility.Collapsed;
-                BtnUpload.IsEnabled = !string.IsNullOrEmpty(_selectedFilePath);
+                BtnUpload.IsEnabled = _selectedFilePaths.Count > 0;
             }
         }
 
@@ -513,12 +713,49 @@ namespace OMNINET.Views
 
         private async void RefreshFiles_Click(object sender, RoutedEventArgs e)
         {
-            await LoadFiles();
+            await LoadFilesFromServer();
         }
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+        
+        /// <summary>
+        /// 标题栏拖拽移动窗口
+        /// </summary>
+        private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+            {
+                // 双击切换最大化
+                WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            }
+            else
+            {
+                DragMove();
+            }
+        }
+        
+        /// <summary>
+        /// 获取文件 MIME 类型
+        /// </summary>
+        private string GetMimeType(string filePath)
+        {
+            var ext = System.IO.Path.GetExtension(filePath).ToLower();
+            switch (ext)
+            {
+                case ".pdf": return "application/pdf";
+                case ".doc": return "application/msword";
+                case ".docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                case ".xls": return "application/vnd.ms-excel";
+                case ".xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                case ".ppt": return "application/vnd.ms-powerpoint";
+                case ".pptx": return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+                case ".txt": return "text/plain";
+                case ".md": return "text/markdown";
+                default: return "application/octet-stream";
+            }
         }
     }
 }

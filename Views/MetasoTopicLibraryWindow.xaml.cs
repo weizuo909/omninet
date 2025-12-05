@@ -422,6 +422,7 @@ namespace OMNINET.Views
                     _currentTopic.TopicId = result.Data.Id;
                     _currentTopic.DirRootId = result.Data.DirRootId;
                     _currentTopic.Name = name;
+                    _currentTopic.Description = TxtTopicDescription.Text?.Trim() ?? ""; // 保存描述
                     _currentTopic.UpdatedAt = DateTime.Now;
                     
                     // 保存引用，因为 LoadTopics() 会触发 SelectionChanged 导致 _currentTopic 被重置
@@ -504,15 +505,32 @@ namespace OMNINET.Views
                 return;
             }
 
-            var fileManager = new TopicFileManagerWindow(_currentTopic, apiKey)
+            var fileManager = new TopicFileManagerWindow(_currentTopic, apiKey, _appData)
             {
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             
+            // 订阅文件数量变化事件，实时更新显示
+            fileManager.FileCountChanged += (newCount) =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    if (_currentTopic != null)
+                    {
+                        _currentTopic.FileCount = newCount;
+                        // 更新相关显示控件
+                        TxtInfoFileCount.Text = newCount.ToString();
+                        TxtTotalFileCount.Text = newCount.ToString();
+                        UpdateStatistics(); // 更新统计信息
+                        _appData.MarkDirty(); // 标记数据需要保存
+                    }
+                });
+            };
+            
             fileManager.ShowDialog();
             
-            // 刷新文件数显示
+            // 刷新文件数显示（作为后备）
             UpdateFileCountDisplay();
         }
 

@@ -724,19 +724,17 @@ namespace OMNINET.Models
                                                        .Replace("{searchTopicId}", TopicId);
                 }
                 
-                // ⭐⭐⭐ 自动添加 stream 和 lang 字段（如果启用了流式输出且body是JSON格式）
-                if (EnableStreaming && bodyFromTemplate.Trim().StartsWith("{"))
+                // ⭐⭐⭐ 根据复选框状态设置 stream 字段（覆盖模板中的值）
+                if (bodyFromTemplate.Trim().StartsWith("{"))
                 {
                     try
                     {
                         var jsonObj = JsonConvert.DeserializeObject<Dictionary<string, object>>(bodyFromTemplate);
                         if (jsonObj != null)
                         {
-                            // 添加 stream: true（如果不存在）
-                            if (!jsonObj.ContainsKey("stream"))
-                            {
-                                jsonObj["stream"] = true;
-                            }
+                            // ⭐ 根据 EnableStreaming 设置 stream 值（覆盖模板中的值）
+                            jsonObj["stream"] = EnableStreaming;
+                            
                             // 添加 lang: "zh"（如果不存在）
                             if (!jsonObj.ContainsKey("lang"))
                             {
@@ -747,7 +745,7 @@ namespace OMNINET.Models
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ExpertConfig] 自动添加stream/lang失败: {ex.Message}");
+                        System.Diagnostics.Debug.WriteLine($"[ExpertConfig] 自动设置stream/lang失败: {ex.Message}");
                     }
                 }
                 

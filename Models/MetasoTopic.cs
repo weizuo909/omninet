@@ -18,6 +18,7 @@ namespace OMNINET.Models
         private int _fileCount;
         private DateTime _createdAt;
         private DateTime _updatedAt;
+        private List<MetasoTopicFile> _files;
 
         /// <summary>
         /// 唯一标识（本地生成）
@@ -97,6 +98,15 @@ namespace OMNINET.Models
         public int SortOrder { get; set; }
 
         /// <summary>
+        /// 文件列表（本地缓存）
+        /// </summary>
+        public List<MetasoTopicFile> Files
+        {
+            get => _files ?? (_files = new List<MetasoTopicFile>());
+            set { _files = value; OnPropertyChanged(nameof(Files)); }
+        }
+
+        /// <summary>
         /// 显示名称
         /// </summary>
         [JsonIgnore]
@@ -125,6 +135,7 @@ namespace OMNINET.Models
             CreatedAt = DateTime.Now;
             UpdatedAt = DateTime.Now;
             SortOrder = 0;
+            Files = new List<MetasoTopicFile>();
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

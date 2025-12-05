@@ -587,6 +587,16 @@ namespace OMNINET.Services
         public string ExistingFileId { get; set; }
         
         /// <summary>
+        /// 上传是否成功（errCode=0 表示新上传成功，errCode=1 表示文件已存在也算成功）
+        /// </summary>
+        public new bool IsSuccess => ErrCode == 0 || ErrCode == 1;
+        
+        /// <summary>
+        /// 文件是否已存在
+        /// </summary>
+        public bool FileAlreadyExists => ErrCode == 1;
+        
+        /// <summary>
         /// 原始 data 字段（用于处理不同类型的响应）
         /// </summary>
         [JsonProperty("data")]

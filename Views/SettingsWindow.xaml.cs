@@ -8187,8 +8187,8 @@ namespace OMNINET.Views
                 ApiKey = "",  // 用户需要填写
                 
                 // 请求体模板（使用 {question} 占位符）
-                // 官方格式: {"question":"...", "searchTopicId":"...", "stream":true, "lang":"zh"}
-                BodyTemplate = @"{""question"":""{question}"",""searchTopicId"":""请填写您的专题ID"",""stream"":true,""lang"":""zh""}",
+                // 注意：stream 由复选框控制，无需在模板中写死
+                BodyTemplate = @"{""question"":""{question}"",""searchTopicId"":""请填写您的专题ID"",""lang"":""zh""}",
                 
                 // 响应解析配置（基于官方文档）
                 ResponseConfig = new ResponseParseConfig
@@ -8208,10 +8208,10 @@ namespace OMNINET.Views
             newConfig.Headers.Add(new ExpertHeader("Content-Type", "application/json"));
             
             // 添加请求体参数说明
+            // 注意：stream 由复选框控制，不作为固定参数
             newConfig.BodyParams.Clear();
             newConfig.BodyParams.Add(new ExpertBodyParam { Key = "question", Value = "{question}", ValueType = "string", Required = true });
             newConfig.BodyParams.Add(new ExpertBodyParam { Key = "searchTopicId", Value = "请填写您的专题ID", ValueType = "string", Required = true });
-            newConfig.BodyParams.Add(new ExpertBodyParam { Key = "stream", Value = "true", ValueType = "boolean", Required = false });
             newConfig.BodyParams.Add(new ExpertBodyParam { Key = "lang", Value = "zh", ValueType = "string", Required = false });
             
             _appData.ExpertConfigs.Add(newConfig);
@@ -8659,9 +8659,13 @@ namespace OMNINET.Views
         /// </summary>
         private void ApplyMetasoTemplate_Click(object sender, RoutedEventArgs e)
         {
-            // Metaso API 标准请求体模板
-            // 注意：stream 必须在请求体中设置，不能只在外层配置
-            string metasoTemplate = @"{""question"":""{question}"",""searchTopicId"":""{topicId}"",""stream"":true,""lang"":""zh""}";
+            // Metaso API 标准请求体模板（格式化便于阅读）
+            // 注意：stream 由"启用流式输出"复选框控制，无需在模板中写死
+            string metasoTemplate = @"{
+  ""question"": ""{question}"",
+  ""searchTopicId"": ""{topicId}"",
+  ""lang"": ""zh""
+}";
             
             TxtExpertBodyTemplate.Text = metasoTemplate;
             

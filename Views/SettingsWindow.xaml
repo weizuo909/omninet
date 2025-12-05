@@ -1894,22 +1894,21 @@
                                                                       VerticalAlignment="Center"/>
                                                         </StackPanel>
 
-                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                                            <TextBlock Text="使用 {question} 作为问题占位符，{topicId} 作为专题ID占位符" 
+                                                        <TextBlock Text="使用 {question} 作为问题占位符，{topicId} 作为专题ID占位符" 
                                                                   FontSize="11"
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                      VerticalAlignment="Center"/>
-                                                            <Button Content="📝 Metaso模板"
+                                                                  Margin="0,0,0,6"/>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                            <Button Content="📝 Metaso默认配置"
                                                                    FontSize="11"
-                                                                   Padding="8,2"
-                                                                   Margin="10,0,0,0"
+                                                                   Padding="10,4"
                                                                    Click="ApplyMetasoTemplate_Click"
                                                                    ToolTip="一键填入 Metaso API 请求体模板"
                                                                    Style="{StaticResource SecondaryButtonStyle}"/>
                                                             <Button Content="📋 从剪贴板导入cURL"
                                                                    FontSize="11"
-                                                                   Padding="8,2"
-                                                                   Margin="6,0,0,0"
+                                                                   Padding="10,4"
+                                                                   Margin="8,0,0,0"
                                                                    Click="ImportCurlFromClipboard_Click"
                                                                    ToolTip="从剪贴板导入 cURL 命令并自动解析"
                                                                    Style="{StaticResource SecondaryButtonStyle}"/>
