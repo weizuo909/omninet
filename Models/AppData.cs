@@ -39,6 +39,9 @@ namespace OMNINET.Models
         // ⭐ 专家模式配置列表
         public List<ExpertConfig> ExpertConfigs { get; set; }
         
+        // ⭐ Metaso 专题库列表
+        public List<MetasoTopic> MetasoTopics { get; set; }
+        
         #region 脏标记机制（不序列化）
         
         /// <summary>
@@ -84,6 +87,7 @@ namespace OMNINET.Models
             ExportSettings = new ExportSettings();
             ModelCategorySortOrder = new List<string>();
             ExpertConfigs = new List<ExpertConfig>();
+            MetasoTopics = new List<MetasoTopic>();
         }
     }
 

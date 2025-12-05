@@ -159,6 +159,14 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Views\MetasoTopicLibraryWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\TopicFileManagerWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Views\ExportDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -181,6 +189,7 @@
     </Compile>
     <Compile Include="Converters\MessageRoleToAlignmentConverter.cs" />
     <Compile Include="Converters\FontSizeConverter.cs" />
+    <Compile Include="Converters\IconPathToImageSourceConverter.cs" />
     <Compile Include="Helpers\FileNameHelper.cs" />
     <Compile Include="Helpers\FlowDocumentBehavior.cs" />
     <Compile Include="Helpers\PunctuationConverter.cs" />
@@ -208,6 +217,7 @@
     <Compile Include="Models\ThemeSettings.cs" />
     <Compile Include="Models\UserProfile.cs" />
     <Compile Include="Models\ExpertConfig.cs" />
+    <Compile Include="Models\MetasoTopic.cs" />
     <Compile Include="Models\ChatMessageRecord.cs" />
     <Compile Include="Models\ConversationState.cs" />
     <Compile Include="Models\ContextBuildOptions.cs" />
@@ -259,6 +269,12 @@
     </Compile>
     <Compile Include="Views\ModelManagementWindow.xaml.cs">
       <DependentUpon>ModelManagementWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MetasoTopicLibraryWindow.xaml.cs">
+      <DependentUpon>MetasoTopicLibraryWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\TopicFileManagerWindow.xaml.cs">
+      <DependentUpon>TopicFileManagerWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\ExportDialog.xaml.cs">
       <DependentUpon>ExportDialog.xaml</DependentUpon>

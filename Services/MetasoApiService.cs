@@ -574,8 +574,44 @@ namespace OMNINET.Services
     /// </summary>
     public class MetasoFileUploadResult : MetasoBaseResult
     {
-        [JsonProperty("data")]
+        /// <summary>
+        /// 上传成功时返回文件列表，文件已存在时返回文件ID字符串
+        /// </summary>
+        [JsonIgnore]
         public List<MetasoFileData> Data { get; set; }
+        
+        /// <summary>
+        /// 文件已存在时返回的文件ID
+        /// </summary>
+        [JsonIgnore]
+        public string ExistingFileId { get; set; }
+        
+        /// <summary>
+        /// 原始 data 字段（用于处理不同类型的响应）
+        /// </summary>
+        [JsonProperty("data")]
+        public object RawData
+        {
+            set
+            {
+                if (value == null) return;
+                
+                // 如果是字符串（文件已存在的情况）
+                if (value is string strValue)
+                {
+                    ExistingFileId = strValue;
+                    Data = new List<MetasoFileData> 
+                    { 
+                        new MetasoFileData { Id = strValue } 
+                    };
+                }
+                // 如果是列表（正常上传的情况）
+                else if (value is Newtonsoft.Json.Linq.JArray jArray)
+                {
+                    Data = jArray.ToObject<List<MetasoFileData>>();
+                }
+            }
+        }
     }
 
     /// <summary>

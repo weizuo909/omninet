@@ -317,6 +317,39 @@ namespace OMNINET.Models
         public string Icon { get; set; }
         
         /// <summary>
+        /// 判断图标是否是图片文件路径
+        /// </summary>
+        [JsonIgnore]
+        public bool IsIconImagePath
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Icon)) return false;
+                // 检查是否是文件路径
+                return Icon.Contains("\\") || Icon.Contains("/") || 
+                       Icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                       Icon.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                       Icon.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                       Icon.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ||
+                       Icon.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        
+        /// <summary>
+        /// 用于显示的图标（如果是文件路径则显示默认emoji）
+        /// </summary>
+        [JsonIgnore]
+        public string DisplayIcon
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Icon)) return "🧠";
+                if (IsIconImagePath) return "🧠";
+                return Icon.Length > 2 ? Icon.Substring(0, 2) : Icon;
+            }
+        }
+        
+        /// <summary>
         /// 是否启用
         /// </summary>
         public bool IsEnabled { get; set; }
@@ -406,6 +439,16 @@ namespace OMNINET.Models
         /// </summary>
         public string TopicId { get; set; }
         
+        /// <summary>
+        /// 专题目录 ID（用于 Metaso API 的 dirRootId，文件上传用）
+        /// </summary>
+        public string DirRootId { get; set; }
+        
+        /// <summary>
+        /// 专题名称（用于显示）
+        /// </summary>
+        public string TopicName { get; set; }
+        
         // ===== 元数据 =====
         
         /// <summary>
@@ -453,6 +496,8 @@ namespace OMNINET.Models
             EnableStreaming = false;
             StreamParamName = "stream";
             TopicId = "";  // Metaso API searchTopicId
+            DirRootId = "";  // Metaso API dirRootId（文件上传用）
+            TopicName = "";  // 专题名称
             
             CreatedAt = DateTime.Now;
             UpdatedAt = DateTime.Now;

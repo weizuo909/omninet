@@ -781,6 +781,18 @@
             flex-shrink: 0;
         }
         
+        /* 专家模式标签 */
+        .expert-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+        
+        .expert-chip.active .expert-label {
+            color: white;
+        }
+        
         /* 自定义专家下拉框样式 */
         .expert-dropdown {
             position: relative;
@@ -821,6 +833,7 @@
             font-size: 8px;
             margin-left: 2px;
             opacity: 0.6;
+            color: inherit;
         }
         
         .expert-options {
@@ -849,11 +862,13 @@
             gap: 8px;
             padding: 8px 12px;
             cursor: pointer;
-            transition: background 0.15s;
+            transition: background 0.15s, color 0.15s;
+            color: var(--text-primary);
         }
         
         .expert-option:hover {
             background: var(--bg-tertiary);
+            color: var(--text-primary);
         }
         
         .expert-option.selected {
@@ -868,6 +883,7 @@
             align-items: center;
             justify-content: center;
             font-size: 16px;
+            color: inherit;
         }
         
         .expert-option-icon img {
@@ -879,6 +895,7 @@
         
         .expert-option-name {
             font-size: 13px;
+            color: inherit;
         }
 
         #expertSelect {
@@ -925,12 +942,13 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
-            padding: 6px 16px;
+            padding: 4px 16px;
             background: linear-gradient(90deg, rgba(139, 92, 246, 0.15) 0%, rgba(109, 40, 217, 0.15) 100%);
             border-bottom: 1px solid rgba(139, 92, 246, 0.3);
-            font-size: 12px;
+            font-size: 11px;
             color: #8B5CF6;
             animation: indicator-slide-in 0.3s ease-out;
+            flex-shrink: 0; /* 不压缩 */
         }
         
         .expert-mode-indicator.hidden {
@@ -2449,6 +2467,7 @@
             <div class="toolbar-right">
                 <!-- 专家模式选择器 -->
                 <div id="expertChip" class="expert-chip" title="专家模式选择">
+                    <span class="expert-label">🧠专家模式</span>
                     <!-- 自定义下拉框，支持图片图标 -->
                     <div id="expertDropdown" class="expert-dropdown">
                         <div id="expertSelected" class="expert-selected">

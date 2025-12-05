@@ -8000,11 +8000,61 @@ namespace OMNINET.Views
                 ExpertConfigListBox.ItemsSource = _appData.ExpertConfigs;
                 ExpertConfigListBox.Items.Refresh();
                 
+                // ⭐ 加载专题库下拉框
+                LoadTopicLibraryComboBox();
+                
                 System.Diagnostics.Debug.WriteLine($"✅ 加载了 {_appData.ExpertConfigs.Count} 个专家配置");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 加载专家配置失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 加载专题库（已移除下拉框，仅确保数据初始化）
+        /// </summary>
+        private void LoadTopicLibraryComboBox()
+        {
+            try
+            {
+                if (_appData?.MetasoTopics == null)
+                {
+                    _appData.MetasoTopics = new List<MetasoTopic>();
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 专题库已加载，共 {_appData.MetasoTopics.Count} 个专题");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 加载专题库失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 打开专题库管理器
+        /// </summary>
+        private void OpenTopicLibraryManager_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var topicLibraryWindow = new MetasoTopicLibraryWindow(_appData)
+                {
+                    Owner = this,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner
+                };
+                
+                topicLibraryWindow.ShowDialog();
+                
+                // 刷新专题库数据
+                LoadTopicLibraryComboBox();
+                    
+                System.Diagnostics.Debug.WriteLine("✅ 专题库已更新");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 打开专题库管理器失败: {ex.Message}");
+                MessageBox.Show($"打开专题库管理器失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         
@@ -8047,15 +8097,6 @@ namespace OMNINET.Views
             // 设置专题ID
             TxtExpertTopicId.Text = config.TopicId ?? "";
             
-            // ⭐ 自动同步 TopicId 到文件上传的 dirRootId
-            // 注意：Metaso API 中 searchTopicId 和 dirRootId 可能不同
-            // searchTopicId 用于搜索，dirRootId 用于文件上传
-            // 但很多情况下它们是相同的值
-            if (!string.IsNullOrEmpty(config.TopicId) && string.IsNullOrEmpty(TxtExpertDirRootId?.Text))
-            {
-                TxtExpertDirRootId.Text = config.TopicId;
-            }
-            
             // 设置请求方法
             CmbExpertMethod.SelectedIndex = (int)config.Method;
             
@@ -8069,6 +8110,8 @@ namespace OMNINET.Views
                 TxtExpertErrorCodePath.Text = config.ResponseConfig.ErrorCodePath;
                 TxtExpertSuccessCode.Text = config.ResponseConfig.SuccessCode;
             }
+            
+            // 专题信息已移至专题库管理窗口
             
             // 更新 curl 预览
             UpdateExpertCurlPreview();
@@ -8090,6 +8133,7 @@ namespace OMNINET.Views
             config.Url = TxtExpertUrl.Text?.Trim() ?? "";
             config.ApiKey = _isExpertApiKeyVisible ? TxtExpertApiKey.Text : PwdExpertApiKey.Password;
             config.TopicId = TxtExpertTopicId.Text?.Trim() ?? "";  // Metaso searchTopicId
+            // DirRootId 和 TopicName 在选择专题库时自动设置
             config.Method = (Models.ExpertHttpMethod)CmbExpertMethod.SelectedIndex;
             config.EnableStreaming = ChkExpertStreaming.IsChecked == true;
             config.BodyTemplate = TxtExpertBodyTemplate.Text ?? "";
@@ -8362,7 +8406,7 @@ namespace OMNINET.Views
                     var response = await client.SendAsync(request);
                     var content = await response.Content.ReadAsStringAsync();
                     
-                    // ⭐ 解析响应内容，提取关键信息
+                    // 解析响应内容，提取关键信息
                     string parsedInfo = ParseExpertTestResponse(content, _currentExpertConfig);
                     
                     // 构建详细的测试报告
@@ -8820,7 +8864,6 @@ namespace OMNINET.Views
         #region 📁 文件上传功能
 
         private Services.MetasoApiService _metasoApiService;
-        private List<ExpertFileInfo> _uploadedFiles = new List<ExpertFileInfo>();
 
         /// <summary>
         /// 获取 Metaso API 服务实例
@@ -8842,280 +8885,9 @@ namespace OMNINET.Views
             return _metasoApiService;
         }
 
-        /// <summary>
-        /// 粘贴目录ID
-        /// </summary>
-        private void PasteDirRootId_Click(object sender, RoutedEventArgs e)
-        {
-            if (Clipboard.ContainsText())
-            {
-                TxtExpertDirRootId.Text = Clipboard.GetText().Trim();
-            }
-        }
+        // PasteDirRootId_Click 已移除，功能已移至专题库管理窗口
 
-        /// <summary>
-        /// 创建新专题
-        /// </summary>
-        private async void CreateTopic_Click(object sender, RoutedEventArgs e)
-        {
-            // 验证 API Key
-            var apiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password;
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                MessageBox.Show("请先填写 API Key！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var topicName = TxtNewTopicName?.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(topicName))
-            {
-                MessageBox.Show("请输入专题名称！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            BtnCreateTopic.IsEnabled = false;
-            BtnCreateTopic.Content = "⏳ 创建中...";
-
-            try
-            {
-                var service = GetMetasoApiService();
-                var result = await service.CreateTopicAsync(topicName, $"通过 OMNINET 创建于 {DateTime.Now:yyyy-MM-dd HH:mm}");
-
-                if (result.IsSuccess && result.Data != null)
-                {
-                    // 自动填充 ID
-                    TxtExpertDirRootId.Text = result.Data.DirRootId;
-                    
-                    // 同时更新专题ID（searchTopicId）
-                    TxtExpertTopicId.Text = result.Data.Id;
-                    TxtQueryTopicId.Text = result.Data.Id;
-
-                    // 显示专题信息面板
-                    ShowTopicInfo(result.Data.Name, result.Data.Id, result.Data.DirRootId, 0);
-
-                    var sb = new StringBuilder();
-                    sb.AppendLine("✅ 专题创建成功！");
-                    sb.AppendLine();
-                    sb.AppendLine($"专题名称: {result.Data.Name}");
-                    sb.AppendLine($"专题ID (searchTopicId): {result.Data.Id}");
-                    sb.AppendLine($"目录ID (dirRootId): {result.Data.DirRootId}");
-                    sb.AppendLine();
-                    sb.AppendLine("已自动填充到相应字段：");
-                    sb.AppendLine("• 「专题/主题 ID」- 用于搜索");
-                    sb.AppendLine("• 「专题目录ID」- 用于文件上传");
-
-                    MessageBox.Show(sb.ToString(), "创建成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                else
-                {
-                    MessageBox.Show($"创建失败：{result.GetErrorMessage()}\n\n错误码：{result.ErrCode}", 
-                        "创建失败", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"创建失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                BtnCreateTopic.IsEnabled = true;
-                BtnCreateTopic.Content = "🆕 创建新专题";
-            }
-        }
-
-        /// <summary>
-        /// 显示专题信息面板
-        /// </summary>
-        private void ShowTopicInfo(string name, string topicId, string dirRootId, int fileCount)
-        {
-            TopicInfoPanel.Visibility = Visibility.Visible;
-            TxtTopicInfoName.Text = name ?? "-";
-            TxtTopicInfoId.Text = topicId ?? "-";
-            TxtTopicInfoDirRoot.Text = dirRootId ?? "-";
-            TxtTopicInfoFileCount.Text = fileCount >= 0 ? fileCount.ToString() : "-";
-        }
-
-        /// <summary>
-        /// 查询/验证专题 ID
-        /// </summary>
-        private async void QueryTopic_Click(object sender, RoutedEventArgs e)
-        {
-            // 验证 API Key
-            var apiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password;
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                MessageBox.Show("请先填写 API Key！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var inputId = TxtQueryTopicId?.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(inputId))
-            {
-                MessageBox.Show("请输入要验证的 ID！\n\n" +
-                    "可以输入：\n" +
-                    "• dirRootId - 用于文件上传\n" +
-                    "• searchTopicId - 用于搜索", 
-                    "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            BtnQueryTopic.IsEnabled = false;
-            BtnQueryTopic.Content = "🔍 验证中...";
-
-            try
-            {
-                var service = GetMetasoApiService();
-                
-                // 首先尝试将输入作为 dirRootId 验证（获取文件列表）
-                System.Diagnostics.Debug.WriteLine($"[QueryTopic] 尝试将 {inputId} 作为 dirRootId 验证...");
-                var dirResult = await service.ValidateDirRootIdAsync(inputId);
-                
-                if (dirResult.IsValid)
-                {
-                    // ✅ 输入的是有效的 dirRootId
-                    TxtExpertDirRootId.Text = inputId;
-                    
-                    // 显示专题信息面板
-                    ShowTopicInfo("（通过 dirRootId 验证）", "未知", inputId, dirResult.FileCount);
-                    
-                    // 加载文件列表
-                    _uploadedFiles.Clear();
-                    if (dirResult.Files != null)
-                    {
-                        foreach (var file in dirResult.Files)
-                        {
-                            _uploadedFiles.Add(new Models.ExpertFileInfo
-                            {
-                                Id = file.Id,
-                                FileName = file.FileName,
-                                Progress = file.Progress,
-                                Size = file.Size,
-                                ContentType = file.ContentType,
-                                IsFolder = file.Folder,
-                                ParentId = file.ParentId,
-                                UploadTime = file.UpdateTime ?? file.CreateTime ?? DateTime.Now
-                            });
-                        }
-                    }
-                    RefreshFileList();
-                    TxtNoFilesHint.Visibility = _uploadedFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-                    MessageBox.Show($"✅ 验证成功！\n\n" +
-                        $"此 ID 是有效的 dirRootId（文件上传用）\n" +
-                        $"文件数量: {dirResult.FileCount}\n\n" +
-                        $"可以直接上传文件！",
-                        "验证成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                else
-                {
-                    // 尝试作为 searchTopicId 获取专题详情
-                    System.Diagnostics.Debug.WriteLine($"[QueryTopic] dirRootId 验证失败，尝试获取专题详情...");
-                    var topicResult = await service.GetTopicInfoAsync(inputId);
-                    
-                    if (topicResult.IsSuccess && topicResult.Data != null)
-                    {
-                        TxtExpertTopicId.Text = inputId;
-                        
-                        // 检查是否成功获取到 dirRootId
-                        if (!string.IsNullOrEmpty(topicResult.Data.DirRootId))
-                        {
-                            // ✅ 成功获取到 dirRootId
-                            TxtExpertDirRootId.Text = topicResult.Data.DirRootId;
-                            ShowTopicInfo(topicResult.Data.Name, inputId, topicResult.Data.DirRootId, topicResult.Data.FileCount);
-                            
-                            // 加载文件列表
-                            await LoadTopicFilesAsync(topicResult.Data.DirRootId);
-                            
-                            MessageBox.Show(
-                                $"✅ 查询成功！\n\n" +
-                                $"专题名称: {topicResult.Data.Name}\n" +
-                                $"searchTopicId: {inputId}\n" +
-                                $"dirRootId: {topicResult.Data.DirRootId}\n" +
-                                $"文件数量: {topicResult.Data.FileCount}\n\n" +
-                                $"dirRootId 已自动填充，可以直接上传文件！",
-                                "查询成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                        }
-                        else
-                        {
-                            // 专题存在但无法获取 dirRootId
-                            ShowTopicInfo(topicResult.Data.Name ?? "专题", inputId, "❌ 无法获取", 0);
-                            
-                            MessageBox.Show(
-                                $"⚠️ 专题存在，但无法自动获取 dirRootId\n\n" +
-                                $"专题名称: {topicResult.Data.Name}\n" +
-                                $"searchTopicId: {inputId}\n\n" +
-                                $"解决方法：\n" +
-                                $"1. 【推荐】点击「创建新专题」获取完整的两个 ID\n" +
-                                $"2. 或在 Metaso 网站控制台 (F12) 查找 dirRootId",
-                                "需要 dirRootId", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        }
-                    }
-                    else
-                    {
-                        // 两种验证都失败
-                        TopicInfoPanel.Visibility = Visibility.Collapsed;
-                        
-                        MessageBox.Show(
-                            $"❌ 验证失败\n\n" +
-                            $"此 ID 既不是有效的 dirRootId，也不是有效的 searchTopicId。\n\n" +
-                            $"错误信息: {dirResult.GetErrorMessage()}\n\n" +
-                            $"请检查 ID 是否正确，或点击「创建新专题」创建新的专题。",
-                            "验证失败", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"验证失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                BtnQueryTopic.IsEnabled = true;
-                BtnQueryTopic.Content = "🔍 查询专题";
-            }
-        }
-
-        /// <summary>
-        /// 加载专题下的文件列表
-        /// </summary>
-        private async Task LoadTopicFilesAsync(string dirRootId)
-        {
-            try
-            {
-                var service = GetMetasoApiService();
-                var result = await service.GetTopicFilesAsync(dirRootId);
-
-                _uploadedFiles.Clear();
-
-                if (result.IsSuccess && result.Data != null)
-                {
-                    foreach (var file in result.Data)
-                    {
-                        _uploadedFiles.Add(new Models.ExpertFileInfo
-                        {
-                            Id = file.Id,
-                            FileName = file.FileName,
-                            Progress = file.Progress,
-                            Size = file.Size,
-                            ContentType = file.ContentType,
-                            IsFolder = file.Folder,
-                            ParentId = file.ParentId,
-                            UploadTime = file.UpdateTime ?? file.CreateTime ?? DateTime.Now
-                        });
-                    }
-                }
-
-                ExpertFileListBox.ItemsSource = null;
-                ExpertFileListBox.ItemsSource = _uploadedFiles;
-
-                // 显示/隐藏空状态提示
-                TxtNoFilesHint.Visibility = _uploadedFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"加载文件列表失败: {ex.Message}");
-            }
-        }
+        // ⭐ 专题管理功能已移至 MetasoTopicLibraryWindow
 
         /// <summary>
         /// 选择专家图标图片
@@ -9190,269 +8962,7 @@ namespace OMNINET.Views
             ImgExpertIcon.Visibility = Visibility.Collapsed;
         }
 
-        /// <summary>
-        /// 复制文件ID
-        /// </summary>
-        private void CopyFileId_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.Tag is string fileId)
-            {
-                Clipboard.SetText(fileId);
-                TxtUploadStatus.Text = $"✅ 已复制文件ID: {fileId.Substring(0, Math.Min(10, fileId.Length))}...";
-            }
-        }
-
-        /// <summary>
-        /// 上传文件到专家专题
-        /// </summary>
-        private async void UploadExpertFile_Click(object sender, RoutedEventArgs e)
-        {
-            // 验证必要参数
-            var apiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password;
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                MessageBox.Show("请先填写 API Key！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var dirRootId = TxtExpertDirRootId?.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(dirRootId))
-            {
-                MessageBox.Show("请先填写专题目录ID (dirRootId)！\n\n" +
-                    "获取方法：\n" +
-                    "1. 调用创建专题接口获取\n" +
-                    "2. 或从 Metaso 网站控制台获取", 
-                    "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            // 打开文件选择对话框
-            var openFileDialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Title = "选择要上传的文件",
-                Filter = "文档文件|*.pdf;*.doc;*.docx;*.ppt;*.pptx;*.xls;*.xlsx;*.txt;*.md|" +
-                         "PDF文件|*.pdf|" +
-                         "Word文档|*.doc;*.docx|" +
-                         "所有文件|*.*",
-                Multiselect = true
-            };
-
-            if (openFileDialog.ShowDialog() != true || openFileDialog.FileNames.Length == 0)
-            {
-                return;
-            }
-
-            // 禁用按钮，显示进度
-            BtnUploadFile.IsEnabled = false;
-            BtnUploadFile.Content = "📤 上传中...";
-            UploadProgressPanel.Visibility = Visibility.Visible;
-            UploadProgressBar.Value = 0;
-            UploadProgressText.Text = "";
-            TxtUploadStatus.Text = "";
-
-            var service = GetMetasoApiService();
-            var totalFiles = openFileDialog.FileNames.Length;
-            var completedFiles = 0;
-            var successCount = 0;
-            var failedCount = 0;
-
-            try
-            {
-                foreach (var filePath in openFileDialog.FileNames)
-                {
-                    var fileName = System.IO.Path.GetFileName(filePath);
-                    TxtUploadStatus.Text = $"正在上传: {fileName}";
-                    UploadProgressText.Text = $"文件 {completedFiles + 1}/{totalFiles}";
-
-                    try
-                    {
-                        // 上传文件
-                        var result = await service.UploadFileAsync(
-                            dirRootId, 
-                            filePath,
-                            (bytesRead, totalBytes) =>
-                            {
-                                Dispatcher.Invoke(() =>
-                                {
-                                    var percent = totalBytes > 0 ? (int)(bytesRead * 100 / totalBytes) : 0;
-                                    UploadProgressBar.Value = percent;
-                                    UploadProgressText.Text = $"{fileName}: {percent}%";
-                                });
-                            });
-
-                        if (result.IsSuccess && result.Data?.Count > 0)
-                        {
-                            var fileData = result.Data[0];
-                            
-                            // 添加到已上传列表
-                            var fileInfo = new Models.ExpertFileInfo
-                            {
-                                Id = fileData.Id,
-                                FileName = fileData.FileName,
-                                Progress = fileData.Progress,
-                                Size = fileData.Size,
-                                ContentType = fileData.ContentType,
-                                IsFolder = fileData.Folder,
-                                ParentId = fileData.ParentId,
-                                UploadTime = DateTime.Now
-                            };
-                            _uploadedFiles.Add(fileInfo);
-                            
-                            // 刷新文件列表显示
-                            RefreshFileList();
-                            
-                            successCount++;
-                            System.Diagnostics.Debug.WriteLine($"✅ 文件上传成功: {fileName}, ID={fileData.Id}");
-
-                            // 开始轮询文件处理进度
-                            _ = PollFileProgressAsync(fileInfo);
-                        }
-                        else
-                        {
-                            failedCount++;
-                            var errorMsg = result.GetErrorMessage();
-                            System.Diagnostics.Debug.WriteLine($"❌ 文件上传失败: {fileName}, {errorMsg}");
-                            
-                            // 特殊错误提示
-                            if (result.ErrCode == 404 || errorMsg.Contains("权限"))
-                            {
-                                MessageBox.Show(
-                                    $"文件「{fileName}」上传失败：{errorMsg}\n\n" +
-                                    "⚠️ 可能原因：\n" +
-                                    "1. 「专题目录ID (dirRootId)」填写错误\n" +
-                                    "2. 您可能填写的是 searchTopicId 而不是 dirRootId\n\n" +
-                                    "💡 解决方法：\n" +
-                                    "点击「创建新专题」按钮，系统会自动获取正确的 dirRootId",
-                                    "上传权限错误", MessageBoxButton.OK, MessageBoxImage.Warning);
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        failedCount++;
-                        System.Diagnostics.Debug.WriteLine($"❌ 文件上传异常: {fileName}, {ex.Message}");
-                    }
-
-                    completedFiles++;
-                }
-
-                // 刷新文件列表
-                RefreshFileList();
-
-                // 显示结果
-                var resultMsg = $"上传完成！\n\n成功: {successCount} 个\n失败: {failedCount} 个";
-                MessageBox.Show(resultMsg, "上传结果", MessageBoxButton.OK, 
-                    failedCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"上传失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                // 恢复按钮状态
-                BtnUploadFile.IsEnabled = true;
-                BtnUploadFile.Content = "📤 上传文件";
-                UploadProgressPanel.Visibility = Visibility.Collapsed;
-                UploadProgressText.Text = "";
-                TxtUploadStatus.Text = successCount > 0 ? $"✅ 已上传 {successCount} 个文件" : "";
-                
-                // 刷新文件列表
-                RefreshFileList();
-                TxtNoFilesHint.Visibility = _uploadedFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            }
-        }
-
-        /// <summary>
-        /// 轮询文件处理进度
-        /// </summary>
-        private async Task PollFileProgressAsync(ExpertFileInfo fileInfo)
-        {
-            var service = GetMetasoApiService();
-            var maxAttempts = 60; // 最多轮询60次（约5分钟）
-            var attempt = 0;
-
-            while (attempt < maxAttempts && fileInfo.Progress < 100)
-            {
-                await Task.Delay(5000); // 每5秒检查一次
-                attempt++;
-
-                try
-                {
-                    var result = await service.GetFileProgressAsync(fileInfo.Id);
-                    if (result.IsSuccess)
-                    {
-                        fileInfo.Progress = result.Progress;
-                        
-                        // 更新UI
-                        Dispatcher.Invoke(() =>
-                        {
-                            RefreshFileList();
-                        });
-
-                        if (result.IsComplete)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"✅ 文件处理完成: {fileInfo.FileName}");
-                            break;
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"⚠️ 获取文件进度失败: {ex.Message}");
-                }
-            }
-        }
-
-        /// <summary>
-        /// 刷新文件列表
-        /// </summary>
-        private void RefreshFileList()
-        {
-            ExpertFileListBox.ItemsSource = null;
-            ExpertFileListBox.ItemsSource = _uploadedFiles;
-        }
-
-        /// <summary>
-        /// 删除专家文件
-        /// </summary>
-        private async void DeleteExpertFile_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.Tag is string fileId)
-            {
-                var fileInfo = _uploadedFiles.FirstOrDefault(f => f.Id == fileId);
-                if (fileInfo == null) return;
-
-                var result = MessageBox.Show(
-                    $"确定要删除文件 \"{fileInfo.FileName}\" 吗？",
-                    "确认删除",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-
-                if (result != MessageBoxResult.Yes) return;
-
-                try
-                {
-                    var service = GetMetasoApiService();
-                    var deleteResult = await service.DeleteFilesAsync(fileId);
-
-                    if (deleteResult.IsSuccess)
-                    {
-                        _uploadedFiles.Remove(fileInfo);
-                        RefreshFileList();
-                        MessageBox.Show("文件已删除！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                    }
-                    else
-                    {
-                        MessageBox.Show($"删除失败：{deleteResult.GetErrorMessage()}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"删除失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
-            }
-        }
+        // 文件管理功能已移至 MetasoTopicLibraryWindow
 
         #endregion
 

@@ -1,7 +1,8 @@
 <Window x:Class="OMNINET.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:OMNINET.Views"
+        xmlns:local="clr-namespace:OMNINET.Converters"
+        xmlns:views="clr-namespace:OMNINET.Views"
         Title="设置中心" Height="900" Width="1000"
         WindowStartupLocation="CenterOwner"
         Background="Transparent"
@@ -17,6 +18,9 @@
         SnapsToDevicePixels="True">
 
     <Window.Resources>
+        <!-- Bool转Visibility转换器 -->
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+        
         <!-- 美化滚动条样式 -->
         <Style TargetType="ScrollBar">
             <Setter Property="Background" Value="{DynamicResource ScrollBarBackgroundBrush}"/>
@@ -1385,11 +1389,47 @@
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
                                     
-                                    <!-- 新增配置按钮 -->
+                                    <!-- ⭐ 管理专题库按钮（置顶） -->
                                     <Button Grid.Row="0" 
+                                           Content="📚 管理专题库" 
+                                           Click="OpenTopicLibraryManager_Click"
+                                           Background="#6366F1"
+                                           Foreground="White"
+                                           HorizontalAlignment="Stretch"
+                                           Height="40"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Cursor="Hand"
+                                           Margin="0,0,0,12"
+                                           ToolTip="管理 Metaso 专题库，创建和上传文件">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}"
+                                                                   CornerRadius="8"
+                                                                   Padding="12,8">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#818CF8"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    
+                                    <!-- 新增配置按钮 -->
+                                    <Button Grid.Row="1" 
                                            Content="+ 新增专家配置" 
                                            Click="AddExpertConfig_Click"
                                            Style="{StaticResource ModernButtonStyle}"
@@ -1400,7 +1440,7 @@
                                            Margin="0,0,0,8"/>
 
                                     <!-- 从 curl 导入按钮 -->
-                                    <Button Grid.Row="1" 
+                                    <Button Grid.Row="2" 
                                            Content="📋 从 curl 导入" 
                                            Click="ImportExpertFromCurl_Click"
                                            Background="#10B981"
@@ -1435,7 +1475,7 @@
 
                                     <!-- 配置列表 -->
                                     <ListBox x:Name="ExpertConfigListBox"
-                                            Grid.Row="2"
+                                            Grid.Row="3"
                                             BorderThickness="0"
                                             Background="Transparent"
                                             HorizontalContentAlignment="Stretch"
@@ -1452,11 +1492,56 @@
                                                         <RowDefinition Height="Auto"/>
                                                         <RowDefinition Height="Auto"/>
                                                     </Grid.RowDefinitions>
-                                                    <TextBlock Grid.Column="0" Grid.Row="0" Grid.RowSpan="2"
-                                                              Text="{Binding Icon}" 
-                                                              FontSize="24"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,10,0"/>
+                                                    <!-- 图标区域：支持图片和 Emoji -->
+                                                    <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="2"
+                                                           Width="36" Height="36"
+                                                           CornerRadius="6"
+                                                           Background="{DynamicResource InputBackgroundBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,10,0">
+                                                        <Grid>
+                                                            <!-- 图片图标 -->
+                                                            <Image x:Name="IconImage" 
+                                                                  Stretch="UniformToFill"
+                                                                  Width="32" Height="32"
+                                                                  HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center">
+                                                                <Image.Style>
+                                                                    <Style TargetType="Image">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsIconImagePath}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Image.Style>
+                                                                <Image.Source>
+                                                                    <Binding Path="Icon" TargetNullValue="{x:Null}">
+                                                                        <Binding.Converter>
+                                                                            <local:IconPathToImageSourceConverter/>
+                                                                        </Binding.Converter>
+                                                                    </Binding>
+                                                                </Image.Source>
+                                                            </Image>
+                                                            <!-- Emoji/文字图标 -->
+                                                            <TextBlock Text="{Binding DisplayIcon}" 
+                                                                      FontSize="20"
+                                                                      HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsIconImagePath}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Grid>
+                                                    </Border>
                                                     <TextBlock Grid.Column="1" Grid.Row="0"
                                                               Text="{Binding Name}" 
                                                               FontWeight="SemiBold"
@@ -1750,7 +1835,7 @@
                                                         </Grid>
 
                                                         <!-- 专题ID (Metaso searchTopicId) -->
-                                                        <TextBlock Text="专题/主题 ID (Metaso: searchTopicId)" 
+                                                        <TextBlock Text="专题/主题 ID (searchTopicId)" 
                                                                   FontWeight="SemiBold" 
                                                                   FontSize="13"
                                                                   Foreground="{DynamicResource TextBrush}" 
@@ -1761,7 +1846,7 @@
                                                                 Padding="10,0"
                                                                 VerticalContentAlignment="Center"
                                                                 TextChanged="ExpertConfig_Changed"
-                                                                ToolTip="Metaso API 的 searchTopicId 参数"
+                                                                ToolTip="Metaso API 的 searchTopicId 参数，在左侧「管理专题库」中创建专题获取"
                                                                 Margin="0,0,0,12"/>
 
                                                         <!-- 请求方法 -->
@@ -1938,214 +2023,27 @@
                                                     </StackPanel>
                                                 </Border>
 
-                                                <!-- ========== 📁 文件管理区域 (Metaso API) ========== -->
+                                                <!-- ========== 📁 专题库管理提示 ========== -->
                                                 <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
-                                                       Background="{DynamicResource ContentBackgroundBrush}"
+                                                       Background="{DynamicResource InputBackgroundBrush}"
                                                        BorderBrush="#10B981"
-                                                       BorderThickness="2"
-                                                       CornerRadius="10"
+                                                       BorderThickness="1"
+                                                       CornerRadius="8"
                                                        Padding="16"
                                                        Margin="0,0,0,12">
-                                                    <StackPanel>
-                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                                            <TextBlock Text="📁" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                            <TextBlock Text="Metaso 专题文件管理" 
-                                                                      FontSize="15" 
-                                                                      FontWeight="SemiBold"
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                        <TextBlock Text="📚" FontSize="18" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <TextBlock Text="专题和文件管理已移至" 
+                                                                  FontSize="13" 
                                                                       Foreground="{DynamicResource TextBrush}"
                                                                       VerticalAlignment="Center"/>
-                                                        </StackPanel>
-
-                                                        <!-- ===== 专题操作区 ===== -->
-                                                        <Border Background="{DynamicResource InputBackgroundBrush}" 
-                                                               CornerRadius="8" 
-                                                               Padding="12" 
-                                                               Margin="0,0,0,12">
-                                                            <StackPanel>
-                                                                <TextBlock Text="专题操作" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8" Foreground="{DynamicResource TextBrush}"/>
-                                                                
-                                                                <!-- 第一行：创建新专题 -->
-                                                                <Grid Margin="0,0,0,8">
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="80"/>
-                                                                        <ColumnDefinition Width="*"/>
-                                                                        <ColumnDefinition Width="Auto"/>
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <TextBlock Text="专题名称:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                                                    <TextBox x:Name="TxtNewTopicName" Grid.Column="1" Height="30" FontSize="12" Padding="8,0" VerticalContentAlignment="Center" Text="我的知识库"/>
-                                                                    <Button x:Name="BtnCreateTopic" Grid.Column="2" Content="🆕 创建新专题" Click="CreateTopic_Click" Style="{StaticResource SecondaryButtonStyle}" Height="30" Margin="8,0,0,0" Padding="12,0" FontSize="12"/>
-                                                                </Grid>
-                                                                
-                                                                <!-- 第二行：查询现有专题 -->
-                                                                <Grid>
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="80"/>
-                                                                        <ColumnDefinition Width="*"/>
-                                                                        <ColumnDefinition Width="Auto"/>
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <TextBlock Text="专题ID:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                                                    <TextBox x:Name="TxtQueryTopicId" Grid.Column="1" Height="30" FontSize="12" Padding="8,0" VerticalContentAlignment="Center" ToolTip="输入专题ID (searchTopicId) 查询现有专题信息"/>
-                                                                    <Button x:Name="BtnQueryTopic" Grid.Column="2" Content="🔍 查询专题" Click="QueryTopic_Click" Style="{StaticResource SecondaryButtonStyle}" Height="30" Margin="8,0,0,0" Padding="12,0" FontSize="12" ToolTip="通过专题ID查询 dirRootId 等信息"/>
-                                            </Grid>
-                                        </StackPanel>
-                                                        </Border>
-
-                                                        <!-- ===== 专题信息显示 ===== -->
-                                                        <Border x:Name="TopicInfoPanel" 
-                                                               Background="#E0F2FE" 
-                                                               CornerRadius="8" 
-                                                               Padding="12" 
-                                                               Margin="0,0,0,12"
-                                                               Visibility="Collapsed">
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="*"/>
-                                                                    <ColumnDefinition Width="*"/>
-                                                                </Grid.ColumnDefinitions>
-                                                                <Grid.RowDefinitions>
-                                                                    <RowDefinition Height="Auto"/>
-                                                                    <RowDefinition Height="Auto"/>
-                                                                </Grid.RowDefinitions>
-                                                                
-                                                                <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,8,4">
-                                                                    <TextBlock Text="专题名称" FontSize="10" Foreground="#0369A1"/>
-                                                                    <TextBlock x:Name="TxtTopicInfoName" Text="-" FontSize="12" FontWeight="SemiBold" Foreground="#0C4A6E"/>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Column="1" Grid.Row="0" Margin="8,0,0,4">
-                                                                    <TextBlock Text="searchTopicId (搜索用)" FontSize="10" Foreground="#0369A1"/>
-                                                                    <TextBlock x:Name="TxtTopicInfoId" Text="-" FontSize="11" Foreground="#0C4A6E" TextTrimming="CharacterEllipsis"/>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Column="0" Grid.Row="1" Margin="0,4,8,0">
-                                                                    <TextBlock Text="dirRootId (文件上传用)" FontSize="10" Foreground="#0369A1"/>
-                                                                    <TextBlock x:Name="TxtTopicInfoDirRoot" Text="-" FontSize="11" Foreground="#0C4A6E" TextTrimming="CharacterEllipsis"/>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Column="1" Grid.Row="1" Margin="8,4,0,0">
-                                                                    <TextBlock Text="文件数量" FontSize="10" Foreground="#0369A1"/>
-                                                                    <TextBlock x:Name="TxtTopicInfoFileCount" Text="-" FontSize="12" FontWeight="SemiBold" Foreground="#0C4A6E"/>
-                                                                </StackPanel>
-                                                            </Grid>
-                                                        </Border>
-
-                                                        <!-- ===== 文件上传区 ===== -->
-                                                        <Border Background="{DynamicResource InputBackgroundBrush}" 
-                                                               CornerRadius="8" 
-                                                               Padding="12" 
-                                                               Margin="0,0,0,12">
-                                                            <StackPanel>
-                                                                <Grid Margin="0,0,0,8">
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="80"/>
-                                                                        <ColumnDefinition Width="*"/>
-                                                                        <ColumnDefinition Width="Auto"/>
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <TextBlock Text="目录ID:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                                                    <TextBox x:Name="TxtExpertDirRootId" Grid.Column="1" Height="30" FontSize="12" Padding="8,0" VerticalContentAlignment="Center" ToolTip="上传文件使用的 dirRootId"/>
-                                                                    <Button x:Name="BtnUploadFile" Grid.Column="2" Content="📤 上传文件" Click="UploadExpertFile_Click" Style="{StaticResource SecondaryButtonStyle}" Height="30" Margin="8,0,0,0" Padding="12,0" FontSize="12"/>
-                                                                </Grid>
-                                                                
-                                                                <!-- 上传进度 -->
-                                                                <Grid x:Name="UploadProgressPanel" Visibility="Collapsed">
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="*"/>
-                                                                        <ColumnDefinition Width="Auto"/>
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <ProgressBar x:Name="UploadProgressBar" Height="20" Minimum="0" Maximum="100" Value="0"/>
-                                                                    <TextBlock x:Name="UploadProgressText" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextBrush}"/>
-                                                                </Grid>
-                                                                <TextBlock x:Name="TxtUploadStatus" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
-                                                            </StackPanel>
-                                                        </Border>
-
-                                                        <!-- ===== 文件列表（缩略图布局） ===== -->
-                                                        <TextBlock Text="专题文件" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8" Foreground="{DynamicResource TextBrush}"/>
-                                                        <Border Background="{DynamicResource InputBackgroundBrush}"
-                                                               BorderBrush="{DynamicResource BorderBrush}"
-                                                               BorderThickness="1"
-                                                               CornerRadius="8"
-                                                               MinHeight="100"
-                                                               MaxHeight="200">
-                                                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                                                <ItemsControl x:Name="ExpertFileListBox">
-                                                                    <ItemsControl.ItemsPanel>
-                                                                        <ItemsPanelTemplate>
-                                                                            <WrapPanel Orientation="Horizontal" Margin="8"/>
-                                                                        </ItemsPanelTemplate>
-                                                                    </ItemsControl.ItemsPanel>
-                                                                    <ItemsControl.ItemTemplate>
-                                                                        <DataTemplate>
-                                                                            <Border Width="100" 
-                                                                                   Margin="4"
-                                                                                   Background="{DynamicResource ContentBackgroundBrush}"
-                                                                                   BorderBrush="{DynamicResource BorderBrush}"
-                                                                                   BorderThickness="1"
-                                                                                   CornerRadius="6"
-                                                                                   Padding="6"
-                                                                                   ToolTip="{Binding FileName}">
-                                                                                <StackPanel>
-                                                                                    <!-- 文件图标 -->
-                                                                                    <TextBlock Text="{Binding FileIcon}" 
-                                                                                              FontSize="28" 
-                                                                                              HorizontalAlignment="Center"
-                                                                                              Margin="0,0,0,4"/>
-                                                                                    <!-- 文件名 -->
-                                                                                    <TextBlock Text="{Binding FileName}" 
-                                                                                              FontSize="10"
-                                                                                              TextAlignment="Center"
-                                                                                              TextTrimming="CharacterEllipsis"
-                                                                                              MaxHeight="28"
-                                                                                              Foreground="{DynamicResource TextBrush}"/>
-                                                                                    <!-- 进度/状态 -->
-                                                                                    <Grid Margin="0,4,0,0">
-                                                                                        <ProgressBar Height="4" 
-                                                                                                    Minimum="0" Maximum="100" 
-                                                                                                    Value="{Binding Progress}"
-                                                                                                    Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                                                        <TextBlock Text="{Binding StatusText}" 
-                                                                                                  FontSize="9"
-                                                                                                  HorizontalAlignment="Center"
-                                                                                                  Foreground="{Binding StatusColor}"
-                                                                                                  Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                                                    </Grid>
-                                                                                    <!-- 操作按钮 -->
-                                                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
-                                                                                        <Button Content="📋" 
-                                                                                               ToolTip="复制文件ID"
-                                                                                               Tag="{Binding Id}"
-                                                                                               Click="CopyFileId_Click"
+                                                        <Button Content="📚 专题库管理"
+                                                               Click="OpenTopicLibraryManager_Click"
                                                                                                Style="{StaticResource SecondaryButtonStyle}"
-                                                                                               Width="24" Height="24"
-                                                                                               FontSize="10" Padding="0"/>
-                                                                                        <Button Content="🗑️" 
-                                                                                               ToolTip="删除文件"
-                                                                                               Tag="{Binding Id}"
-                                                                                               Click="DeleteExpertFile_Click"
-                                                                                               Style="{StaticResource SecondaryButtonStyle}"
-                                                                                               Width="24" Height="24"
-                                                                                               FontSize="10" Padding="0"
-                                                                                               Margin="4,0,0,0"/>
-                                                                                    </StackPanel>
-                                                                                </StackPanel>
-                                                                            </Border>
-                                                                        </DataTemplate>
-                                                                    </ItemsControl.ItemTemplate>
-                                                                </ItemsControl>
-                                                            </ScrollViewer>
-                                                        </Border>
-                                                        
-                                                        <!-- 空状态提示 -->
-                                                        <TextBlock x:Name="TxtNoFilesHint"
-                                                                  Text="📂 暂无文件，请先上传文件到专题" 
+                                                               Padding="12,6"
                                                                   FontSize="12"
-                                                                  Foreground="{DynamicResource SecondaryTextBrush}"
-                                                                  HorizontalAlignment="Center"
-                                                                  Margin="0,8,0,0"
-                                                                  Visibility="Collapsed"/>
-                                                        
-                                                        <TextBlock Text="💡 上传文件后，可通过专家搜索查询文件内容" 
-                                                                  FontSize="11"
-                                                                  Foreground="{DynamicResource SecondaryTextBrush}"
-                                                                  TextWrapping="Wrap"
-                                                                  Margin="0,8,0,0"/>
+                                                               Margin="8,0,0,0"
+                                                               ToolTip="打开专题库管理窗口，创建和管理多个专题"/>
                                                     </StackPanel>
                                                 </Border>
                                             </Grid>
