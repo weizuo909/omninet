@@ -7428,6 +7428,9 @@ namespace OMNINET
                             // ⭐ 同步模型列表和UI状态到WebView
                             _ = SyncToolbarStateToWebView();
                             
+                            // ⭐ 同步专家配置到WebView
+                            RefreshExpertConfigs();
+                            
                             // 页面加载完成后，同步现有消息
                             _ = SyncMessagesToWebView();
                             break;
@@ -7903,6 +7906,123 @@ namespace OMNINET
                                 _ = CallTaxAssistantApiAsync(requestId, question, apiKey, topicId, useStream);
                             }
                             break;
+                            
+                        case "expertRequest":
+                            // ⭐⭐⭐ 专家模式API代理请求 ⭐⭐⭐
+                            if (message.TryGetValue("question", out var expertQuestionObj) &&
+                                message.TryGetValue("requestId", out var expertRequestIdObj))
+                            {
+                                var expertQuestion = expertQuestionObj.ToString();
+                                var expertRequestId = expertRequestIdObj.ToString();
+                                var expertId = message.TryGetValue("expertId", out var expertIdObj) ? expertIdObj.ToString() : "tax";
+                                
+                                // 获取配置参数
+                                var expertApiKey = message.TryGetValue("apiKey", out var expertApiKeyObj) ? expertApiKeyObj.ToString() : "";
+                                var expertTopicId = message.TryGetValue("topicId", out var expertTopicIdObj) ? expertTopicIdObj.ToString() : "";
+                                var expertUseStream = message.TryGetValue("stream", out var expertStreamObj) && expertStreamObj.ToString() == "True";
+                                
+                                System.Diagnostics.Debug.WriteLine($"📤 专家模式API请求 [{expertId}]: {expertQuestion.Substring(0, Math.Min(50, expertQuestion.Length))}...");
+                                
+                                // 如果是内置财税专家，使用原有的API调用
+                                if (expertId == "tax")
+                                {
+                                    _ = CallTaxAssistantApiAsync(expertRequestId, expertQuestion, expertApiKey, expertTopicId, expertUseStream);
+                                }
+                                else
+                                {
+                                    // ⭐⭐⭐ 自定义专家API调用 ⭐⭐⭐
+                                    // 从 AppData 中获取专家配置
+                                    var expertConfig = _viewModel?.AppData?.ExpertConfigs?.FirstOrDefault(c => c.Id == expertId);
+                                    if (expertConfig != null)
+                                    {
+                                        _ = CallCustomExpertApiAsync(expertRequestId, expertQuestion, expertConfig);
+                                    }
+                                    else
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"❌ 未找到专家配置: {expertId}");
+                                        // 发送错误到前端
+                                        Dispatcher.InvokeAsync(async () =>
+                                        {
+                                            if (ChatView?.CoreWebView2 != null)
+                                            {
+                                                var errorMsg = System.Text.Json.JsonSerializer.Serialize($"未找到专家配置: {expertId}");
+                                                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                                    $"window.handleExpertError('{expertRequestId}', {errorMsg})");
+                                            }
+                                        });
+                                    }
+                                }
+                            }
+                            break;
+                            
+                        case "expertModeChanged":
+                            // ⭐ 专家模式切换通知
+                            {
+                                var expertEnabled = message.TryGetValue("enabled", out var enabledObj) && enabledObj.ToString() == "True";
+                                var selectedExpertId = message.TryGetValue("expertId", out var selExpertIdObj) ? selExpertIdObj?.ToString() : null;
+                                System.Diagnostics.Debug.WriteLine($"🧠 专家模式切换: Enabled={expertEnabled}, ExpertId={selectedExpertId}");
+                            }
+                            break;
+                            
+                        case "saveExpertMessage":
+                            // ⭐⭐⭐ 保存专家模式消息 ⭐⭐⭐
+                            {
+                                var role = message.TryGetValue("role", out var expRoleObj) ? expRoleObj.ToString() : "assistant";
+                                var content = message.TryGetValue("content", out var expContentObj) ? expContentObj.ToString() : "";
+                                
+                                string modelName = null;
+                                if (message.TryGetValue("modelName", out var modelNameObj) && modelNameObj != null)
+                                {
+                                    if (modelNameObj is System.Text.Json.JsonElement modelNameElem)
+                                    {
+                                        modelName = modelNameElem.ValueKind == System.Text.Json.JsonValueKind.String 
+                                            ? modelNameElem.GetString() 
+                                            : null;
+                                    }
+                                    else
+                                    {
+                                        modelName = modelNameObj.ToString();
+                                    }
+                                }
+                                
+                                System.Diagnostics.Debug.WriteLine($"💾 保存专家模式消息: Role={role}, ContentLength={content?.Length ?? 0}, ModelName={modelName ?? "null"}");
+                                
+                                Dispatcher.Invoke(() =>
+                                {
+                                    try
+                                    {
+                                        if (_viewModel?.CurrentConversation != null)
+                                        {
+                                            var msg = new Models.Message
+                                            {
+                                                Role = role == "user" ? Models.MessageRole.User : Models.MessageRole.Assistant,
+                                                Content = content,
+                                                Timestamp = DateTime.Now,
+                                                ModelName = modelName
+                                            };
+                                            
+                                            _viewModel.CurrentConversation.Messages.Add(msg);
+                                            
+                                            if (_viewModel.CurrentConversation.Title == "新对话" && role == "user")
+                                            {
+                                                _viewModel.CurrentConversation.Title = content.Length > 20 
+                                                    ? content.Substring(0, 20) + "..." 
+                                                    : content;
+                                            }
+                                            
+                                            Services.ConversationStorageService.SaveConversation(_viewModel.CurrentConversation);
+                                            App.CurrentData?.MarkDirty();
+                                            
+                                            System.Diagnostics.Debug.WriteLine($"✅ 专家模式消息已保存到对话: {_viewModel.CurrentConversation.Title}");
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"❌ 保存专家模式消息失败: {ex.Message}");
+                                    }
+                                });
+                            }
+                            break;
                     }
                 }
             }
@@ -8173,6 +8293,311 @@ namespace OMNINET
                             $"window.handleTaxAssistantResponse({errorJson})");
                     }
                 });
+            }
+        }
+
+        /// <summary>
+        /// ⭐⭐⭐ 自定义专家API调用（使用ExpertConfig配置） ⭐⭐⭐
+        /// </summary>
+        private async Task CallCustomExpertApiAsync(string requestId, string question, Models.ExpertConfig expertConfig)
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine($"════════════════════════════════════════");
+                System.Diagnostics.Debug.WriteLine($"📤 自定义专家API开始调用");
+                System.Diagnostics.Debug.WriteLine($"   RequestId: {requestId}");
+                System.Diagnostics.Debug.WriteLine($"   专家名称: {expertConfig.Name}");
+                System.Diagnostics.Debug.WriteLine($"   URL: {expertConfig.Url}");
+                System.Diagnostics.Debug.WriteLine($"   问题: {question}");
+                System.Diagnostics.Debug.WriteLine($"   流式: {expertConfig.EnableStreaming}");
+                System.Diagnostics.Debug.WriteLine($"════════════════════════════════════════");
+
+                // 验证URL
+                if (string.IsNullOrWhiteSpace(expertConfig.Url))
+                {
+                    throw new Exception("专家配置的URL不能为空");
+                }
+
+                using (var httpClient = new System.Net.Http.HttpClient())
+                {
+                    httpClient.Timeout = TimeSpan.FromSeconds(120);
+                    
+                    // 构建请求体
+                    string requestBody = expertConfig.BuildRequestBody(question);
+                    
+                    // 创建请求
+                    var request = new System.Net.Http.HttpRequestMessage(
+                        new System.Net.Http.HttpMethod(expertConfig.Method.ToString()),
+                        expertConfig.Url
+                    );
+                    
+                    // 添加请求头
+                    foreach (var header in expertConfig.Headers)
+                    {
+                        if (!string.IsNullOrWhiteSpace(header.Key))
+                        {
+                            request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                        }
+                    }
+                    
+                    // 添加认证头
+                    if (!string.IsNullOrWhiteSpace(expertConfig.ApiKey))
+                    {
+                        request.Headers.TryAddWithoutValidation(
+                            expertConfig.AuthHeaderName ?? "Authorization",
+                            (expertConfig.AuthPrefix ?? "Bearer ") + expertConfig.ApiKey
+                        );
+                    }
+                    
+                    // 添加请求体（POST/PUT/PATCH）
+                    if (expertConfig.Method == Models.ExpertHttpMethod.POST ||
+                        expertConfig.Method == Models.ExpertHttpMethod.PUT ||
+                        expertConfig.Method == Models.ExpertHttpMethod.PATCH)
+                    {
+                        request.Content = new System.Net.Http.StringContent(
+                            requestBody, 
+                            System.Text.Encoding.UTF8, 
+                            "application/json"
+                        );
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine($"📤 请求体: {requestBody.Substring(0, Math.Min(200, requestBody.Length))}...");
+                    
+                    if (expertConfig.EnableStreaming)
+                    {
+                        // ⭐⭐⭐ 流式响应处理 ⭐⭐⭐
+                        var response = await httpClient.SendAsync(request, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+                        
+                        System.Diagnostics.Debug.WriteLine($"📥 流式响应状态: {(int)response.StatusCode} {response.StatusCode}");
+                        
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var errorText = await response.Content.ReadAsStringAsync();
+                            throw new Exception($"API请求失败: {(int)response.StatusCode} - {errorText}");
+                        }
+                        
+                        // 通知JavaScript开始流式输出
+                        var expertNameJson = System.Text.Json.JsonSerializer.Serialize(expertConfig.Name);
+                        await Dispatcher.InvokeAsync(async () =>
+                        {
+                            if (ChatView?.CoreWebView2 != null)
+                            {
+                                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                    $"window.handleExpertStreamStart('{requestId}', {expertNameJson})");
+                            }
+                        });
+                        
+                        // 读取流式响应
+                        using (var stream = await response.Content.ReadAsStreamAsync())
+                        using (var reader = new System.IO.StreamReader(stream))
+                        {
+                            string line;
+                            int lineCount = 0;
+                            int textChunkCount = 0;
+                            
+                            while ((line = await reader.ReadLineAsync()) != null)
+                            {
+                                lineCount++;
+                                if (string.IsNullOrWhiteSpace(line)) continue;
+                                
+                                if (line.StartsWith("data:"))
+                                {
+                                    var dataStr = line.Substring(5).Trim();
+                                    if (dataStr == "[DONE]") break;
+                                    
+                                    try
+                                    {
+                                        var jsonDoc = System.Text.Json.JsonDocument.Parse(dataStr);
+                                        var root = jsonDoc.RootElement;
+                                        
+                                        // ⭐ 处理 metaso 格式的流式响应 {"type":"append-text","text":"..."}
+                                        if (root.TryGetProperty("type", out var typeElem))
+                                        {
+                                            var msgType = typeElem.GetString();
+                                            
+                                            if (msgType == "append-text" && root.TryGetProperty("text", out var textElem))
+                                            {
+                                                var text = textElem.GetString();
+                                                if (!string.IsNullOrEmpty(text))
+                                                {
+                                                    textChunkCount++;
+                                                    if (textChunkCount <= 3)
+                                                    {
+                                                        System.Diagnostics.Debug.WriteLine($"📝 [自定义专家] 文本块 #{textChunkCount}: {text.Substring(0, Math.Min(50, text.Length))}...");
+                                                    }
+                                                    
+                                                    var chunkJson = System.Text.Json.JsonSerializer.Serialize(text);
+                                                    await Dispatcher.InvokeAsync(async () =>
+                                                    {
+                                                        if (ChatView?.CoreWebView2 != null)
+                                                        {
+                                                            await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                                                $"window.handleExpertStreamChunk('{requestId}', {chunkJson})");
+                                                        }
+                                                    });
+                                                }
+                                            }
+                                            else if (msgType == "set-reference" && root.TryGetProperty("list", out var listElem))
+                                            {
+                                                // 处理参考来源
+                                                var refsJson = listElem.GetRawText();
+                                                System.Diagnostics.Debug.WriteLine($"📚 [自定义专家] 收到参考来源");
+                                                await Dispatcher.InvokeAsync(async () =>
+                                                {
+                                                    if (ChatView?.CoreWebView2 != null)
+                                                    {
+                                                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                                            $"window.handleExpertReferences('{requestId}', {refsJson})");
+                                                    }
+                                                });
+                                            }
+                                        }
+                                        else
+                                        {
+                                            // 尝试使用配置的 ContentPath 提取内容
+                                            var content = ExtractContentFromExpertResponse(dataStr, expertConfig);
+                                            if (!string.IsNullOrEmpty(content))
+                                            {
+                                                var chunkJson = System.Text.Json.JsonSerializer.Serialize(content);
+                                                await Dispatcher.InvokeAsync(async () =>
+                                                {
+                                                    if (ChatView?.CoreWebView2 != null)
+                                                    {
+                                                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                                            $"window.handleExpertStreamChunk('{requestId}', {chunkJson})");
+                                                    }
+                                                });
+                                            }
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"⚠️ [自定义专家] 解析流式数据失败: {ex.Message}");
+                                    }
+                                }
+                            }
+                            
+                            System.Diagnostics.Debug.WriteLine($"📊 [自定义专家] 流式读取完成: 共 {lineCount} 行, {textChunkCount} 个文本块");
+                        }
+                        
+                        // 通知流式输出结束
+                        await Dispatcher.InvokeAsync(async () =>
+                        {
+                            if (ChatView?.CoreWebView2 != null)
+                            {
+                                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                    $"window.handleExpertStreamEnd('{requestId}')");
+                            }
+                        });
+                    }
+                    else
+                    {
+                        // ⭐⭐⭐ 非流式响应处理 ⭐⭐⭐
+                        var response = await httpClient.SendAsync(request);
+                        
+                        System.Diagnostics.Debug.WriteLine($"📥 响应状态: {(int)response.StatusCode} {response.StatusCode}");
+                        
+                        var responseText = await response.Content.ReadAsStringAsync();
+                        System.Diagnostics.Debug.WriteLine($"📥 响应内容: {responseText.Substring(0, Math.Min(500, responseText.Length))}...");
+                        
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            throw new Exception($"API请求失败: {(int)response.StatusCode} - {responseText}");
+                        }
+                        
+                        // 解析响应内容
+                        var content = ExtractContentFromExpertResponse(responseText, expertConfig);
+                        
+                        // 发送响应到JavaScript
+                        var expertNameJson = System.Text.Json.JsonSerializer.Serialize(expertConfig.Name);
+                        var contentJson = System.Text.Json.JsonSerializer.Serialize(content ?? responseText);
+                        
+                        await Dispatcher.InvokeAsync(async () =>
+                        {
+                            if (ChatView?.CoreWebView2 != null)
+                            {
+                                await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                    $"window.handleExpertResponse('{requestId}', {contentJson}, {expertNameJson})");
+                            }
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 自定义专家API调用失败: {ex.Message}");
+                
+                var errorMsg = System.Text.Json.JsonSerializer.Serialize(ex.Message);
+                
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    if (ChatView?.CoreWebView2 != null)
+                    {
+                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                            $"window.handleExpertError('{requestId}', {errorMsg})");
+                    }
+                });
+            }
+        }
+
+        /// <summary>
+        /// 从专家API响应中提取内容
+        /// </summary>
+        private string ExtractContentFromExpertResponse(string responseText, Models.ExpertConfig expertConfig)
+        {
+            try
+            {
+                var jsonDoc = System.Text.Json.JsonDocument.Parse(responseText);
+                var root = jsonDoc.RootElement;
+                
+                // 使用配置的路径提取内容
+                var contentPath = expertConfig.ResponseConfig?.ContentPath ?? "data.content";
+                var pathParts = contentPath.Split('.');
+                
+                var current = root;
+                foreach (var part in pathParts)
+                {
+                    // 处理数组索引，如 "choices[0]"
+                    if (part.Contains("["))
+                    {
+                        var bracketIndex = part.IndexOf('[');
+                        var propName = part.Substring(0, bracketIndex);
+                        var indexStr = part.Substring(bracketIndex + 1, part.Length - bracketIndex - 2);
+                        
+                        if (int.TryParse(indexStr, out int index))
+                        {
+                            if (current.TryGetProperty(propName, out var arrayElem) && 
+                                arrayElem.ValueKind == System.Text.Json.JsonValueKind.Array)
+                            {
+                                current = arrayElem[index];
+                            }
+                            else
+                            {
+                                return null;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (current.TryGetProperty(part, out var nextElem))
+                        {
+                            current = nextElem;
+                        }
+                        else
+                        {
+                            return null;
+                        }
+                    }
+                }
+                
+                return current.ValueKind == System.Text.Json.JsonValueKind.String 
+                    ? current.GetString() 
+                    : current.GetRawText();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 解析专家响应失败: {ex.Message}");
+                return null;
             }
         }
 
@@ -9088,5 +9513,89 @@ namespace OMNINET
             
             System.Diagnostics.Debug.WriteLine("═══════════════════════════════════════════════════════════");
         }
+        
+        #region 专家模式
+        
+        /// <summary>
+        /// 刷新专家配置到 WebView
+        /// </summary>
+        public async void RefreshExpertConfigs()
+        {
+            try
+            {
+                if (!_isWebViewInitialized || ChatView?.CoreWebView2 == null)
+                {
+                    System.Diagnostics.Debug.WriteLine("⚠️ WebView2 未初始化，无法刷新专家配置");
+                    return;
+                }
+                
+                var expertConfigs = App.CurrentData?.ExpertConfigs ?? new List<Models.ExpertConfig>();
+                
+                // 只传递启用的专家配置 - 包含完整配置以便 JavaScript 可以正确调用 API
+                var enabledConfigs = expertConfigs
+                    .Where(c => c.IsEnabled)
+                    .Select(c => new
+                    {
+                        id = c.Id,
+                        name = c.Name,
+                        icon = c.Icon,
+                        description = c.Description,
+                        url = c.Url,
+                        apiKey = c.ApiKey,
+                        method = c.Method.ToString(),
+                        enableStreaming = c.EnableStreaming,
+                        stream = c.EnableStreaming, // JavaScript 兼容性
+                        bodyTemplate = c.BodyTemplate,
+                        isEnabled = c.IsEnabled,
+                        isDefault = c.IsDefault,
+                        // ⭐ 添加缺失的重要字段
+                        headers = c.Headers?.Select(h => new { key = h.Key, value = h.Value }).ToList(),
+                        authHeaderName = c.AuthHeaderName,
+                        authPrefix = c.AuthPrefix,
+                        bodyParams = c.BodyParams?.Select(p => new { 
+                            key = p.Key, 
+                            value = p.Value, 
+                            valueType = p.ValueType,
+                            required = p.Required
+                        }).ToList(),
+                        responseConfig = new {
+                            contentPath = c.ResponseConfig?.ContentPath,
+                            errorCodePath = c.ResponseConfig?.ErrorCodePath,
+                            errorMessagePath = c.ResponseConfig?.ErrorMessagePath,
+                            successCode = c.ResponseConfig?.SuccessCode,
+                            referencesPath = c.ResponseConfig?.ReferencesPath
+                        },
+                        // ⭐ Metaso API 特定字段
+                        topicId = c.TopicId
+                    })
+                    .ToList();
+                
+                var configsJson = System.Text.Json.JsonSerializer.Serialize(enabledConfigs);
+                
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    if (ChatView?.CoreWebView2 != null)
+                    {
+                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                            $"window.updateExpertOptions({configsJson})");
+                        System.Diagnostics.Debug.WriteLine($"✅ 已刷新 {enabledConfigs.Count} 个专家配置到 WebView");
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 刷新专家配置失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// WebView 初始化完成后同步专家配置
+        /// </summary>
+        private void SyncExpertConfigsToWebView()
+        {
+            RefreshExpertConfigs();
+        }
+        
+        #endregion
     }
 }

@@ -1359,6 +1359,852 @@
             </Grid>
             </TabItem>
 
+                    <!-- 🧠 专家模式 -->
+                    <TabItem>
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🧠" FontSize="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="专家模式" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Grid x:Name="ExpertConfigGrid" Margin="20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="ExpertConfigListColumn" Width="220" MinWidth="150" MaxWidth="400"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 左侧列表 -->
+                            <Border Grid.Column="0" 
+                                   Background="{DynamicResource SidebarBackgroundBrush}" 
+                                   BorderBrush="{DynamicResource BorderBrush}" 
+                                   BorderThickness="1"
+                                   CornerRadius="6"
+                                   Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    
+                                    <!-- 新增配置按钮 -->
+                                    <Button Grid.Row="0" 
+                                           Content="+ 新增专家配置" 
+                                           Click="AddExpertConfig_Click"
+                                           Style="{StaticResource ModernButtonStyle}"
+                                           HorizontalAlignment="Stretch"
+                                           Height="42"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,8"/>
+
+                                    <!-- 从 curl 导入按钮 -->
+                                    <Button Grid.Row="1" 
+                                           Content="📋 从 curl 导入" 
+                                           Click="ImportExpertFromCurl_Click"
+                                           Background="#10B981"
+                                           Foreground="White"
+                                           HorizontalAlignment="Stretch"
+                                           Height="36"
+                                           FontSize="13"
+                                           Cursor="Hand"
+                                           Margin="0,0,0,12"
+                                           ToolTip="粘贴 curl 命令自动解析配置">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}"
+                                                                   CornerRadius="6"
+                                                                   Padding="12,8">
+                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#059669"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+
+                                    <!-- 配置列表 -->
+                                    <ListBox x:Name="ExpertConfigListBox"
+                                            Grid.Row="2"
+                                            BorderThickness="0"
+                                            Background="Transparent"
+                                            HorizontalContentAlignment="Stretch"
+                                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                            SelectionChanged="ExpertConfigListBox_SelectionChanged">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,4" Background="Transparent">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto"/>
+                                                        <RowDefinition Height="Auto"/>
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock Grid.Column="0" Grid.Row="0" Grid.RowSpan="2"
+                                                              Text="{Binding Icon}" 
+                                                              FontSize="24"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,10,0"/>
+                                                    <TextBlock Grid.Column="1" Grid.Row="0"
+                                                              Text="{Binding Name}" 
+                                                              FontWeight="SemiBold"
+                                                              FontSize="14"
+                                                              Foreground="{DynamicResource TextBrush}"
+                                                              TextWrapping="Wrap"
+                                                              HorizontalAlignment="Stretch"/>
+                                                    <TextBlock Grid.Column="1" Grid.Row="1"
+                                                              Text="{Binding Description}" 
+                                                              FontSize="11" 
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              Margin="0,2,0,0"
+                                                              TextWrapping="Wrap"
+                                                              TextTrimming="CharacterEllipsis"
+                                                              MaxHeight="32"
+                                                              HorizontalAlignment="Stretch"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+
+                            <!-- 可拖动的分隔条 -->
+                            <GridSplitter x:Name="ExpertConfigSplitter"
+                                         Grid.Column="1"
+                                         Width="6"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Stretch"
+                                         Background="Transparent"
+                                         ShowsPreview="False"
+                                         Cursor="SizeWE">
+                                <GridSplitter.Style>
+                                    <Style TargetType="GridSplitter">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="GridSplitter">
+                                                    <Border Background="Transparent" Width="6">
+                                                        <Border Width="2"
+                                                               Background="{DynamicResource BorderBrush}"
+                                                               CornerRadius="1"
+                                                               Opacity="0.3"
+                                                               HorizontalAlignment="Center">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter Property="Opacity" Value="0.7"/>
+                                                                            <Setter Property="Background" Value="#667eea"/>
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                        </Border>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </GridSplitter.Style>
+                            </GridSplitter>
+
+                            <!-- 右侧配置详情 -->
+                            <Border Grid.Column="2" 
+                                   Background="{DynamicResource ContentBackgroundBrush}" 
+                                   BorderBrush="{DynamicResource BorderBrush}" 
+                                   BorderThickness="1"
+                                   CornerRadius="6">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <!-- 可滚动的配置区域 -->
+                                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="15">
+                                        <StackPanel>
+                                            <Grid x:Name="ExpertConfigPanel" IsEnabled="False">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="12"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- 标题 -->
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3"
+                                                          Text="专家配置详情" 
+                                                          FontSize="14" 
+                                                          FontWeight="SemiBold"
+                                                          Foreground="{DynamicResource TextBrush}"
+                                                          Opacity="0.8"
+                                                          Margin="0,0,0,12"/>
+
+                                                <!-- ========== 左侧：基本信息 🏷️ ========== -->
+                                                <Border Grid.Row="1" Grid.Column="0"
+                                                       Background="{DynamicResource ContentBackgroundBrush}"
+                                                       BorderBrush="#667eea"
+                                                       BorderThickness="2"
+                                                       CornerRadius="10"
+                                                       Padding="16"
+                                                       Margin="0,0,0,12">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                                            <TextBlock Text="🏷️" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="基本信息" 
+                                                                      FontSize="15" 
+                                                                      FontWeight="SemiBold"
+                                                                      Foreground="{DynamicResource TextBrush}"
+                                                                      VerticalAlignment="Center"/>
+                                                        </StackPanel>
+
+                                                        <!-- 配置名称 -->
+                                                        <TextBlock Text="配置名称" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="13"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,6"/>
+                                                        <TextBox x:Name="TxtExpertName" 
+                                                                Height="36"
+                                                                FontSize="13"
+                                                                Padding="10,0"
+                                                                VerticalContentAlignment="Center"
+                                                                TextChanged="ExpertConfig_Changed"
+                                                                Margin="0,0,0,12"/>
+
+                                                        <!-- 图标选择 -->
+                                                        <TextBlock Text="图标" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="13"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,6"/>
+                                                        <Grid Margin="0,0,0,12">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="50"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <!-- 图标预览 -->
+                                                            <Border Grid.Column="0" 
+                                                                   Width="44" Height="44" 
+                                                                   CornerRadius="8"
+                                                                   Background="{DynamicResource InputBackgroundBrush}"
+                                                                   BorderBrush="{DynamicResource BorderBrush}"
+                                                                   BorderThickness="1">
+                                                                <Grid>
+                                                                    <!-- 图片图标 -->
+                                                                    <Image x:Name="ImgExpertIcon" 
+                                                                          Stretch="UniformToFill"
+                                                                          Visibility="Collapsed"/>
+                                                                    <!-- 文字/Emoji图标 -->
+                                                                    <TextBlock x:Name="TxtExpertIconPreview"
+                                                                              Text="🧠"
+                                                                              FontSize="24"
+                                                                              HorizontalAlignment="Center"
+                                                                              VerticalAlignment="Center"/>
+                                                                </Grid>
+                                                            </Border>
+                                                            <!-- 图标输入框 -->
+                                                            <TextBox x:Name="TxtExpertIcon" 
+                                                                    Grid.Column="1"
+                                                                    Height="36"
+                                                                    FontSize="14"
+                                                                    Padding="8,0"
+                                                                    VerticalContentAlignment="Center"
+                                                                    ToolTip="输入 emoji 或图片路径"
+                                                                    Margin="8,0,0,0"
+                                                                    TextChanged="ExpertIcon_TextChanged"/>
+                                                            <!-- 选择图片按钮 -->
+                                                            <Button Grid.Column="2"
+                                                                   Content="📁 选择图片"
+                                                                   Click="SelectExpertIcon_Click"
+                                                                   Style="{StaticResource SecondaryButtonStyle}"
+                                                                   Height="36"
+                                                                   Margin="8,0,0,0"
+                                                                   Padding="12,0"
+                                                                   FontSize="12"
+                                                                   ToolTip="选择 PNG/JPG/ICO 图片作为图标"/>
+                                                        </Grid>
+
+                                                        <!-- 描述 -->
+                                                        <TextBlock Text="描述" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="13"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,6"/>
+                                                        <TextBox x:Name="TxtExpertDescription" 
+                                                                Height="60"
+                                                                FontSize="13"
+                                                                Padding="10,8"
+                                                                TextWrapping="Wrap"
+                                                                AcceptsReturn="True"
+                                                                VerticalScrollBarVisibility="Auto"
+                                                                TextChanged="ExpertConfig_Changed"
+                                                                Margin="0,0,0,12"/>
+
+                                                        <!-- 启用状态 -->
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                            <CheckBox x:Name="ChkExpertEnabled" 
+                                                                     Content="启用此专家配置"
+                                                                     FontSize="13"
+                                                                     IsChecked="True"
+                                                                     Checked="ExpertConfig_Changed"
+                                                                     Unchecked="ExpertConfig_Changed"/>
+                                                        </StackPanel>
+                                                        
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <CheckBox x:Name="ChkExpertDefault" 
+                                                                     Content="设为默认专家"
+                                                                     FontSize="13"
+                                                                     Checked="ExpertConfig_Changed"
+                                                                     Unchecked="ExpertConfig_Changed"/>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- ========== 右侧：API 配置 🔌 ========== -->
+                                                <Border Grid.Row="1" Grid.Column="2"
+                                                       Background="{DynamicResource ContentBackgroundBrush}"
+                                                       BorderBrush="#10B981"
+                                                       BorderThickness="2"
+                                                       CornerRadius="10"
+                                                       Padding="16"
+                                                       Margin="0,0,0,12">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                                            <TextBlock Text="🔌" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="API 配置" 
+                                                                      FontSize="15" 
+                                                                      FontWeight="SemiBold"
+                                                                      Foreground="{DynamicResource TextBrush}"
+                                                                      VerticalAlignment="Center"/>
+                                                        </StackPanel>
+
+                                                        <!-- API URL -->
+                                                        <TextBlock Text="API 地址" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="13"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,6"/>
+                                                        <TextBox x:Name="TxtExpertUrl" 
+                                                                Height="36"
+                                                                FontSize="13"
+                                                                Padding="10,0"
+                                                                VerticalContentAlignment="Center"
+                                                                TextChanged="ExpertConfig_Changed"
+                                                                Margin="0,0,0,12"/>
+
+                                                        <!-- API Key -->
+                                                        <TextBlock Text="API 密钥" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="13"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,6"/>
+                                                        <Grid Margin="0,0,0,12">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <PasswordBox x:Name="PwdExpertApiKey" 
+                                                                        Grid.Column="0"
+                                                                        PasswordChar="●"
+                                                                        Height="36"
+                                                                        FontSize="13"
+                                                                        Padding="10,0"
+                                                                        VerticalContentAlignment="Center"
+                                                                        PasswordChanged="ExpertApiKey_Changed"/>
+                                                            <TextBox x:Name="TxtExpertApiKey" 
+                                                                    Grid.Column="0"
+                                                                    Height="36"
+                                                                    FontSize="13"
+                                                                    Padding="10,0"
+                                                                    VerticalContentAlignment="Center"
+                                                                    Visibility="Collapsed"
+                                                                    TextChanged="ExpertConfig_Changed"/>
+                                                            <Button x:Name="BtnToggleExpertApiKey"
+                                                                   Grid.Column="1"
+                                                                   Content="👁"
+                                                                   Width="36"
+                                                                   Height="36"
+                                                                   Margin="4,0,0,0"
+                                                                   Click="ToggleExpertApiKey_Click"
+                                                                   ToolTip="显示/隐藏密钥"
+                                                                   Style="{StaticResource SecondaryButtonStyle}"/>
+                                                        </Grid>
+
+                                                        <!-- 专题ID (Metaso searchTopicId) -->
+                                                        <TextBlock Text="专题/主题 ID (Metaso: searchTopicId)" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="13"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,6"/>
+                                                        <TextBox x:Name="TxtExpertTopicId" 
+                                                                Height="36"
+                                                                FontSize="13"
+                                                                Padding="10,0"
+                                                                VerticalContentAlignment="Center"
+                                                                TextChanged="ExpertConfig_Changed"
+                                                                ToolTip="Metaso API 的 searchTopicId 参数"
+                                                                Margin="0,0,0,12"/>
+
+                                                        <!-- 请求方法 -->
+                                                        <TextBlock Text="请求方法" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="13"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,6"/>
+                                                        <ComboBox x:Name="CmbExpertMethod" 
+                                                                 Height="36"
+                                                                 SelectedIndex="1"
+                                                                 SelectionChanged="ExpertConfig_Changed"
+                                                                 Margin="0,0,0,12">
+                                                            <ComboBoxItem Content="GET"/>
+                                                            <ComboBoxItem Content="POST"/>
+                                                            <ComboBoxItem Content="PUT"/>
+                                                            <ComboBoxItem Content="DELETE"/>
+                                                            <ComboBoxItem Content="PATCH"/>
+                                                        </ComboBox>
+
+                                                        <!-- 流式输出 -->
+                                                        <CheckBox x:Name="ChkExpertStreaming" 
+                                                                 Content="启用流式输出"
+                                                                 FontSize="13"
+                                                                 Checked="ExpertConfig_Changed"
+                                                                 Unchecked="ExpertConfig_Changed"/>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- ========== 左下：请求体配置 📝 ========== -->
+                                                <Border Grid.Row="2" Grid.Column="0"
+                                                       Background="{DynamicResource ContentBackgroundBrush}"
+                                                       BorderBrush="#F59E0B"
+                                                       BorderThickness="2"
+                                                       CornerRadius="10"
+                                                       Padding="16"
+                                                       Margin="0,0,0,12">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                                            <TextBlock Text="📝" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="请求体模板" 
+                                                                      FontSize="15" 
+                                                                      FontWeight="SemiBold"
+                                                                      Foreground="{DynamicResource TextBrush}"
+                                                                      VerticalAlignment="Center"/>
+                                                        </StackPanel>
+
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                            <TextBlock Text="使用 {question} 作为问题占位符，{topicId} 作为专题ID占位符" 
+                                                                  FontSize="11"
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                      VerticalAlignment="Center"/>
+                                                            <Button Content="📝 Metaso模板"
+                                                                   FontSize="11"
+                                                                   Padding="8,2"
+                                                                   Margin="10,0,0,0"
+                                                                   Click="ApplyMetasoTemplate_Click"
+                                                                   ToolTip="一键填入 Metaso API 请求体模板"
+                                                                   Style="{StaticResource SecondaryButtonStyle}"/>
+                                                            <Button Content="📋 从剪贴板导入cURL"
+                                                                   FontSize="11"
+                                                                   Padding="8,2"
+                                                                   Margin="6,0,0,0"
+                                                                   Click="ImportCurlFromClipboard_Click"
+                                                                   ToolTip="从剪贴板导入 cURL 命令并自动解析"
+                                                                   Style="{StaticResource SecondaryButtonStyle}"/>
+                                                        </StackPanel>
+                                                        
+                                                        <TextBox x:Name="TxtExpertBodyTemplate" 
+                                                                Height="120"
+                                                                FontSize="12"
+                                                                FontFamily="Consolas, Courier New"
+                                                                Padding="10,8"
+                                                                TextWrapping="Wrap"
+                                                                AcceptsReturn="True"
+                                                                VerticalScrollBarVisibility="Auto"
+                                                                TextChanged="ExpertConfig_Changed"/>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- ========== 右下：响应解析 📊 ========== -->
+                                                <Border Grid.Row="2" Grid.Column="2"
+                                                       Background="{DynamicResource ContentBackgroundBrush}"
+                                                       BorderBrush="#8B5CF6"
+                                                       BorderThickness="2"
+                                                       CornerRadius="10"
+                                                       Padding="16"
+                                                       Margin="0,0,0,12">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                                            <TextBlock Text="📊" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="响应解析配置" 
+                                                                      FontSize="15" 
+                                                                      FontWeight="SemiBold"
+                                                                      Foreground="{DynamicResource TextBrush}"
+                                                                      VerticalAlignment="Center"/>
+                                                        </StackPanel>
+
+                                                        <!-- 内容路径 -->
+                                                        <TextBlock Text="内容字段路径（如 data.content）" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="12"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,4"/>
+                                                        <TextBox x:Name="TxtExpertContentPath" 
+                                                                Height="32"
+                                                                FontSize="12"
+                                                                Padding="8,0"
+                                                                VerticalContentAlignment="Center"
+                                                                TextChanged="ExpertConfig_Changed"
+                                                                Margin="0,0,0,8"/>
+
+                                                        <!-- 错误码路径 -->
+                                                        <TextBlock Text="错误码字段路径（如 errCode）" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="12"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,4"/>
+                                                        <TextBox x:Name="TxtExpertErrorCodePath" 
+                                                                Height="32"
+                                                                FontSize="12"
+                                                                Padding="8,0"
+                                                                VerticalContentAlignment="Center"
+                                                                TextChanged="ExpertConfig_Changed"
+                                                                Margin="0,0,0,8"/>
+
+                                                        <!-- 成功码 -->
+                                                        <TextBlock Text="成功时的错误码值（如 0）" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="12"
+                                                                  Foreground="{DynamicResource TextBrush}" 
+                                                                  Margin="0,0,0,4"/>
+                                                        <TextBox x:Name="TxtExpertSuccessCode" 
+                                                                Height="32"
+                                                                FontSize="12"
+                                                                Padding="8,0"
+                                                                VerticalContentAlignment="Center"
+                                                                TextChanged="ExpertConfig_Changed"/>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- ========== curl 命令显示区域 ========== -->
+                                                <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                                                       Background="{DynamicResource SidebarBackgroundBrush}"
+                                                       BorderBrush="{DynamicResource BorderBrush}"
+                                                       BorderThickness="1"
+                                                       CornerRadius="8"
+                                                       Padding="12"
+                                                       Margin="0,0,0,12">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                            <TextBlock Text="📋" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="生成的 curl 命令" 
+                                                                      FontSize="13" 
+                                                                      FontWeight="SemiBold"
+                                                                      Foreground="{DynamicResource TextBrush}"
+                                                                      VerticalAlignment="Center"/>
+                                                            <Button Content="复制" 
+                                                                   Click="CopyExpertCurl_Click"
+                                                                   Margin="12,0,0,0"
+                                                                   Padding="12,4"
+                                                                   FontSize="11"
+                                                                   Style="{StaticResource SecondaryButtonStyle}"/>
+                                                        </StackPanel>
+                                                        <TextBox x:Name="TxtExpertCurlPreview" 
+                                                                Height="80"
+                                                                FontSize="11"
+                                                                FontFamily="Consolas, Courier New"
+                                                                Padding="8"
+                                                                TextWrapping="Wrap"
+                                                                IsReadOnly="True"
+                                                                VerticalScrollBarVisibility="Auto"
+                                                                Background="{DynamicResource InputBackgroundBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- ========== 📁 文件管理区域 (Metaso API) ========== -->
+                                                <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
+                                                       Background="{DynamicResource ContentBackgroundBrush}"
+                                                       BorderBrush="#10B981"
+                                                       BorderThickness="2"
+                                                       CornerRadius="10"
+                                                       Padding="16"
+                                                       Margin="0,0,0,12">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                                            <TextBlock Text="📁" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="Metaso 专题文件管理" 
+                                                                      FontSize="15" 
+                                                                      FontWeight="SemiBold"
+                                                                      Foreground="{DynamicResource TextBrush}"
+                                                                      VerticalAlignment="Center"/>
+                                                        </StackPanel>
+
+                                                        <!-- ===== 专题操作区 ===== -->
+                                                        <Border Background="{DynamicResource InputBackgroundBrush}" 
+                                                               CornerRadius="8" 
+                                                               Padding="12" 
+                                                               Margin="0,0,0,12">
+                                                            <StackPanel>
+                                                                <TextBlock Text="专题操作" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8" Foreground="{DynamicResource TextBrush}"/>
+                                                                
+                                                                <!-- 第一行：创建新专题 -->
+                                                                <Grid Margin="0,0,0,8">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="80"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="专题名称:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                                    <TextBox x:Name="TxtNewTopicName" Grid.Column="1" Height="30" FontSize="12" Padding="8,0" VerticalContentAlignment="Center" Text="我的知识库"/>
+                                                                    <Button x:Name="BtnCreateTopic" Grid.Column="2" Content="🆕 创建新专题" Click="CreateTopic_Click" Style="{StaticResource SecondaryButtonStyle}" Height="30" Margin="8,0,0,0" Padding="12,0" FontSize="12"/>
+                                                                </Grid>
+                                                                
+                                                                <!-- 第二行：查询现有专题 -->
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="80"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="专题ID:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                                    <TextBox x:Name="TxtQueryTopicId" Grid.Column="1" Height="30" FontSize="12" Padding="8,0" VerticalContentAlignment="Center" ToolTip="输入专题ID (searchTopicId) 查询现有专题信息"/>
+                                                                    <Button x:Name="BtnQueryTopic" Grid.Column="2" Content="🔍 查询专题" Click="QueryTopic_Click" Style="{StaticResource SecondaryButtonStyle}" Height="30" Margin="8,0,0,0" Padding="12,0" FontSize="12" ToolTip="通过专题ID查询 dirRootId 等信息"/>
+                                            </Grid>
+                                        </StackPanel>
+                                                        </Border>
+
+                                                        <!-- ===== 专题信息显示 ===== -->
+                                                        <Border x:Name="TopicInfoPanel" 
+                                                               Background="#E0F2FE" 
+                                                               CornerRadius="8" 
+                                                               Padding="12" 
+                                                               Margin="0,0,0,12"
+                                                               Visibility="Collapsed">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                
+                                                                <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,8,4">
+                                                                    <TextBlock Text="专题名称" FontSize="10" Foreground="#0369A1"/>
+                                                                    <TextBlock x:Name="TxtTopicInfoName" Text="-" FontSize="12" FontWeight="SemiBold" Foreground="#0C4A6E"/>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="1" Grid.Row="0" Margin="8,0,0,4">
+                                                                    <TextBlock Text="searchTopicId (搜索用)" FontSize="10" Foreground="#0369A1"/>
+                                                                    <TextBlock x:Name="TxtTopicInfoId" Text="-" FontSize="11" Foreground="#0C4A6E" TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="0" Grid.Row="1" Margin="0,4,8,0">
+                                                                    <TextBlock Text="dirRootId (文件上传用)" FontSize="10" Foreground="#0369A1"/>
+                                                                    <TextBlock x:Name="TxtTopicInfoDirRoot" Text="-" FontSize="11" Foreground="#0C4A6E" TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="1" Grid.Row="1" Margin="8,4,0,0">
+                                                                    <TextBlock Text="文件数量" FontSize="10" Foreground="#0369A1"/>
+                                                                    <TextBlock x:Name="TxtTopicInfoFileCount" Text="-" FontSize="12" FontWeight="SemiBold" Foreground="#0C4A6E"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <!-- ===== 文件上传区 ===== -->
+                                                        <Border Background="{DynamicResource InputBackgroundBrush}" 
+                                                               CornerRadius="8" 
+                                                               Padding="12" 
+                                                               Margin="0,0,0,12">
+                                                            <StackPanel>
+                                                                <Grid Margin="0,0,0,8">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="80"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="目录ID:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                                    <TextBox x:Name="TxtExpertDirRootId" Grid.Column="1" Height="30" FontSize="12" Padding="8,0" VerticalContentAlignment="Center" ToolTip="上传文件使用的 dirRootId"/>
+                                                                    <Button x:Name="BtnUploadFile" Grid.Column="2" Content="📤 上传文件" Click="UploadExpertFile_Click" Style="{StaticResource SecondaryButtonStyle}" Height="30" Margin="8,0,0,0" Padding="12,0" FontSize="12"/>
+                                                                </Grid>
+                                                                
+                                                                <!-- 上传进度 -->
+                                                                <Grid x:Name="UploadProgressPanel" Visibility="Collapsed">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <ProgressBar x:Name="UploadProgressBar" Height="20" Minimum="0" Maximum="100" Value="0"/>
+                                                                    <TextBlock x:Name="UploadProgressText" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextBrush}"/>
+                                                                </Grid>
+                                                                <TextBlock x:Name="TxtUploadStatus" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                                                            </StackPanel>
+                                                        </Border>
+
+                                                        <!-- ===== 文件列表（缩略图布局） ===== -->
+                                                        <TextBlock Text="专题文件" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8" Foreground="{DynamicResource TextBrush}"/>
+                                                        <Border Background="{DynamicResource InputBackgroundBrush}"
+                                                               BorderBrush="{DynamicResource BorderBrush}"
+                                                               BorderThickness="1"
+                                                               CornerRadius="8"
+                                                               MinHeight="100"
+                                                               MaxHeight="200">
+                                                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                                <ItemsControl x:Name="ExpertFileListBox">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <WrapPanel Orientation="Horizontal" Margin="8"/>
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Border Width="100" 
+                                                                                   Margin="4"
+                                                                                   Background="{DynamicResource ContentBackgroundBrush}"
+                                                                                   BorderBrush="{DynamicResource BorderBrush}"
+                                                                                   BorderThickness="1"
+                                                                                   CornerRadius="6"
+                                                                                   Padding="6"
+                                                                                   ToolTip="{Binding FileName}">
+                                                                                <StackPanel>
+                                                                                    <!-- 文件图标 -->
+                                                                                    <TextBlock Text="{Binding FileIcon}" 
+                                                                                              FontSize="28" 
+                                                                                              HorizontalAlignment="Center"
+                                                                                              Margin="0,0,0,4"/>
+                                                                                    <!-- 文件名 -->
+                                                                                    <TextBlock Text="{Binding FileName}" 
+                                                                                              FontSize="10"
+                                                                                              TextAlignment="Center"
+                                                                                              TextTrimming="CharacterEllipsis"
+                                                                                              MaxHeight="28"
+                                                                                              Foreground="{DynamicResource TextBrush}"/>
+                                                                                    <!-- 进度/状态 -->
+                                                                                    <Grid Margin="0,4,0,0">
+                                                                                        <ProgressBar Height="4" 
+                                                                                                    Minimum="0" Maximum="100" 
+                                                                                                    Value="{Binding Progress}"
+                                                                                                    Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                                                        <TextBlock Text="{Binding StatusText}" 
+                                                                                                  FontSize="9"
+                                                                                                  HorizontalAlignment="Center"
+                                                                                                  Foreground="{Binding StatusColor}"
+                                                                                                  Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                                                    </Grid>
+                                                                                    <!-- 操作按钮 -->
+                                                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                                                                                        <Button Content="📋" 
+                                                                                               ToolTip="复制文件ID"
+                                                                                               Tag="{Binding Id}"
+                                                                                               Click="CopyFileId_Click"
+                                                                                               Style="{StaticResource SecondaryButtonStyle}"
+                                                                                               Width="24" Height="24"
+                                                                                               FontSize="10" Padding="0"/>
+                                                                                        <Button Content="🗑️" 
+                                                                                               ToolTip="删除文件"
+                                                                                               Tag="{Binding Id}"
+                                                                                               Click="DeleteExpertFile_Click"
+                                                                                               Style="{StaticResource SecondaryButtonStyle}"
+                                                                                               Width="24" Height="24"
+                                                                                               FontSize="10" Padding="0"
+                                                                                               Margin="4,0,0,0"/>
+                                                                                    </StackPanel>
+                                                                                </StackPanel>
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </ScrollViewer>
+                                                        </Border>
+                                                        
+                                                        <!-- 空状态提示 -->
+                                                        <TextBlock x:Name="TxtNoFilesHint"
+                                                                  Text="📂 暂无文件，请先上传文件到专题" 
+                                                                  FontSize="12"
+                                                                  Foreground="{DynamicResource SecondaryTextBrush}"
+                                                                  HorizontalAlignment="Center"
+                                                                  Margin="0,8,0,0"
+                                                                  Visibility="Collapsed"/>
+                                                        
+                                                        <TextBlock Text="💡 上传文件后，可通过专家搜索查询文件内容" 
+                                                                  FontSize="11"
+                                                                  Foreground="{DynamicResource SecondaryTextBrush}"
+                                                                  TextWrapping="Wrap"
+                                                                  Margin="0,8,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+                                        </StackPanel>
+                                    </ScrollViewer>
+
+                                    <!-- 底部操作按钮 -->
+                                    <Border Grid.Row="1" 
+                                           Background="{DynamicResource SidebarBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="0,1,0,0"
+                                           Padding="15">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- 测试按钮 -->
+                                                <Button Grid.Column="0"
+                                                       x:Name="BtnTestExpert"
+                                                       Content="🔬 测试连接"
+                                                       Click="TestExpertConfig_Click"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="14"
+                                                       HorizontalAlignment="Left"
+                                                       Padding="20,0"/>
+
+                                                <!-- 删除按钮 -->
+                                                <Button Grid.Column="1"
+                                                       x:Name="BtnDeleteExpert"
+                                                       Content="🗑️ 删除"
+                                                       Click="DeleteExpertConfig_Click"
+                                                       Style="{StaticResource DangerButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="14"
+                                                       Margin="0,0,10,0"
+                                                       Padding="20,0"/>
+
+                                                <!-- 保存按钮 -->
+                                                <Button Grid.Column="2"
+                                                       x:Name="BtnSaveExpert"
+                                                       Content="💾 保存"
+                                                       Click="SaveExpertConfig_Click"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="14"
+                                                       Padding="20,0"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
                     <!-- 全局配置 -->
                     <TabItem>
                         <TabItem.Header>

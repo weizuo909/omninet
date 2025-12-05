@@ -36,6 +36,9 @@ namespace OMNINET.Models
         // ⭐ 模型分类排序（分类名称列表，按显示顺序）
         public List<string> ModelCategorySortOrder { get; set; }
         
+        // ⭐ 专家模式配置列表
+        public List<ExpertConfig> ExpertConfigs { get; set; }
+        
         #region 脏标记机制（不序列化）
         
         /// <summary>
@@ -80,6 +83,7 @@ namespace OMNINET.Models
             ThemeSettings = new ThemeSettings();
             ExportSettings = new ExportSettings();
             ModelCategorySortOrder = new List<string>();
+            ExpertConfigs = new List<ExpertConfig>();
         }
     }
 

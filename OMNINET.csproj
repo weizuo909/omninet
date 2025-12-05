@@ -171,6 +171,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Views\CurlImportDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -203,6 +207,7 @@
     <Compile Include="Models\QuickPhrase.cs" />
     <Compile Include="Models\ThemeSettings.cs" />
     <Compile Include="Models\UserProfile.cs" />
+    <Compile Include="Models\ExpertConfig.cs" />
     <Compile Include="Models\ChatMessageRecord.cs" />
     <Compile Include="Models\ConversationState.cs" />
     <Compile Include="Models\ContextBuildOptions.cs" />
@@ -234,6 +239,8 @@
     <Compile Include="Services\ConversationMemoryService.cs" />
     <Compile Include="Services\MessageSummaryManager.cs" />
     <Compile Include="Services\ConversationStorageService.cs" />
+    <Compile Include="Services\ThemeConfigService.cs" />
+    <Compile Include="Services\MetasoApiService.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="Views\InputDialog.xaml.cs">
       <DependentUpon>InputDialog.xaml</DependentUpon>
@@ -261,6 +268,9 @@
     </Compile>
     <Compile Include="Views\WebBrowserWindow.xaml.cs">
       <DependentUpon>WebBrowserWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\CurlImportDialog.xaml.cs">
+      <DependentUpon>CurlImportDialog.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
   <ItemGroup>

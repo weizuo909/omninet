@@ -251,6 +251,16 @@ namespace OMNINET.Views
                 
                 try
                 {
+                    // ⭐ 加载专家模式配置
+                    LoadExpertConfigs();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"加载专家配置失败：{ex.Message}\n{ex.StackTrace}");
+                }
+                
+                try
+                {
                     // 【设置模块】加载导出设置
                     InitializeExportSettings();
                 }
@@ -7967,6 +7977,1484 @@ namespace OMNINET.Views
                 System.Diagnostics.Debug.WriteLine($"❌ 同步导出设置到主页失败: {ex.Message}");
             }
         }
+
+        #endregion
+
+        #region 🧠 专家模式配置
+
+        private ExpertConfig _currentExpertConfig;
+        private bool _isExpertApiKeyVisible = false;
+        
+        /// <summary>
+        /// 加载专家配置列表
+        /// </summary>
+        private void LoadExpertConfigs()
+        {
+            try
+            {
+                if (_appData?.ExpertConfigs == null)
+                {
+                    _appData.ExpertConfigs = new List<ExpertConfig>();
+                }
+                
+                ExpertConfigListBox.ItemsSource = _appData.ExpertConfigs;
+                ExpertConfigListBox.Items.Refresh();
+                
+                System.Diagnostics.Debug.WriteLine($"✅ 加载了 {_appData.ExpertConfigs.Count} 个专家配置");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 加载专家配置失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 专家配置列表选择变化
+        /// </summary>
+        private void ExpertConfigListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (ExpertConfigListBox.SelectedItem is ExpertConfig config)
+            {
+                _currentExpertConfig = config;
+                LoadExpertConfigToForm(config);
+                ExpertConfigPanel.IsEnabled = true;
+            }
+        }
+        
+        /// <summary>
+        /// 加载专家配置到表单
+        /// </summary>
+        private void LoadExpertConfigToForm(ExpertConfig config)
+        {
+            if (config == null) return;
+            
+            TxtExpertName.Text = config.Name;
+            TxtExpertIcon.Text = config.Icon;
+            TxtExpertDescription.Text = config.Description;
+            ChkExpertEnabled.IsChecked = config.IsEnabled;
+            ChkExpertDefault.IsChecked = config.IsDefault;
+            
+            TxtExpertUrl.Text = config.Url;
+            
+            // 设置 API Key
+            PwdExpertApiKey.PasswordChanged -= ExpertApiKey_Changed;
+            TxtExpertApiKey.TextChanged -= ExpertConfig_Changed;
+            PwdExpertApiKey.Password = config.ApiKey;
+            TxtExpertApiKey.Text = config.ApiKey;
+            PwdExpertApiKey.PasswordChanged += ExpertApiKey_Changed;
+            TxtExpertApiKey.TextChanged += ExpertConfig_Changed;
+            
+            // 设置专题ID
+            TxtExpertTopicId.Text = config.TopicId ?? "";
+            
+            // ⭐ 自动同步 TopicId 到文件上传的 dirRootId
+            // 注意：Metaso API 中 searchTopicId 和 dirRootId 可能不同
+            // searchTopicId 用于搜索，dirRootId 用于文件上传
+            // 但很多情况下它们是相同的值
+            if (!string.IsNullOrEmpty(config.TopicId) && string.IsNullOrEmpty(TxtExpertDirRootId?.Text))
+            {
+                TxtExpertDirRootId.Text = config.TopicId;
+            }
+            
+            // 设置请求方法
+            CmbExpertMethod.SelectedIndex = (int)config.Method;
+            
+            ChkExpertStreaming.IsChecked = config.EnableStreaming;
+            TxtExpertBodyTemplate.Text = config.BodyTemplate;
+            
+            // 响应解析配置
+            if (config.ResponseConfig != null)
+            {
+                TxtExpertContentPath.Text = config.ResponseConfig.ContentPath;
+                TxtExpertErrorCodePath.Text = config.ResponseConfig.ErrorCodePath;
+                TxtExpertSuccessCode.Text = config.ResponseConfig.SuccessCode;
+            }
+            
+            // 更新 curl 预览
+            UpdateExpertCurlPreview();
+            
+            System.Diagnostics.Debug.WriteLine($"✅ 加载专家配置: {config.Name}");
+        }
+        
+        /// <summary>
+        /// 从表单保存专家配置
+        /// </summary>
+        private void SaveExpertConfigFromForm(ExpertConfig config)
+        {
+            config.Name = TxtExpertName.Text?.Trim() ?? "新专家配置";
+            config.Icon = TxtExpertIcon.Text?.Trim() ?? "🧠";
+            config.Description = TxtExpertDescription.Text?.Trim() ?? "";
+            config.IsEnabled = ChkExpertEnabled.IsChecked == true;
+            config.IsDefault = ChkExpertDefault.IsChecked == true;
+            
+            config.Url = TxtExpertUrl.Text?.Trim() ?? "";
+            config.ApiKey = _isExpertApiKeyVisible ? TxtExpertApiKey.Text : PwdExpertApiKey.Password;
+            config.TopicId = TxtExpertTopicId.Text?.Trim() ?? "";  // Metaso searchTopicId
+            config.Method = (Models.ExpertHttpMethod)CmbExpertMethod.SelectedIndex;
+            config.EnableStreaming = ChkExpertStreaming.IsChecked == true;
+            config.BodyTemplate = TxtExpertBodyTemplate.Text ?? "";
+            
+            // 响应解析配置
+            if (config.ResponseConfig == null)
+            {
+                config.ResponseConfig = new ResponseParseConfig();
+            }
+            config.ResponseConfig.ContentPath = TxtExpertContentPath.Text?.Trim() ?? "data.content";
+            config.ResponseConfig.ErrorCodePath = TxtExpertErrorCodePath.Text?.Trim() ?? "errCode";
+            config.ResponseConfig.SuccessCode = TxtExpertSuccessCode.Text?.Trim() ?? "0";
+            
+            config.UpdatedAt = DateTime.Now;
+            
+            // 处理默认专家
+            if (config.IsDefault)
+            {
+                foreach (var c in _appData.ExpertConfigs)
+                {
+                    if (c.Id != config.Id)
+                    {
+                        c.IsDefault = false;
+                    }
+                }
+            }
+        }
+        
+        /// <summary>
+        /// 添加新专家配置
+        /// </summary>
+        private void AddExpertConfig_Click(object sender, RoutedEventArgs e)
+        {
+            // ⭐ 提供默认的 Metaso API 格式模板（基于官方文档）
+            var newConfig = new ExpertConfig
+            {
+                Name = "新专家配置",
+                Icon = "🧠",
+                Description = "基于知识库的智能问答专家（Metaso API）",
+                SortOrder = _appData.ExpertConfigs.Count,
+                
+                // Metaso API 配置
+                Url = "https://metaso.cn/api/open/search/v2",
+                Method = Models.ExpertHttpMethod.POST,
+                EnableStreaming = true,
+                StreamParamName = "stream",
+                
+                // 认证配置
+                AuthHeaderName = "Authorization",
+                AuthPrefix = "Bearer ",
+                ApiKey = "",  // 用户需要填写
+                
+                // 请求体模板（使用 {question} 占位符）
+                // 官方格式: {"question":"...", "searchTopicId":"...", "stream":true, "lang":"zh"}
+                BodyTemplate = @"{""question"":""{question}"",""searchTopicId"":""请填写您的专题ID"",""stream"":true,""lang"":""zh""}",
+                
+                // 响应解析配置（基于官方文档）
+                ResponseConfig = new ResponseParseConfig
+                {
+                    ContentPath = "data.text",           // 非流式响应的文本路径
+                    ErrorCodePath = "errCode",           // 错误码: 0=成功
+                    ErrorMessagePath = "errMsg",         // 错误消息
+                    SuccessCode = "0",                   // 成功码
+                    ReferencesPath = "data.references",  // 引用来源
+                    BalancePath = "data.balance",        // API余额
+                    SupportsStreaming = true             // 支持流式
+                }
+            };
+            
+            // 设置请求头
+            newConfig.Headers.Clear();
+            newConfig.Headers.Add(new ExpertHeader("Content-Type", "application/json"));
+            
+            // 添加请求体参数说明
+            newConfig.BodyParams.Clear();
+            newConfig.BodyParams.Add(new ExpertBodyParam { Key = "question", Value = "{question}", ValueType = "string", Required = true });
+            newConfig.BodyParams.Add(new ExpertBodyParam { Key = "searchTopicId", Value = "请填写您的专题ID", ValueType = "string", Required = true });
+            newConfig.BodyParams.Add(new ExpertBodyParam { Key = "stream", Value = "true", ValueType = "boolean", Required = false });
+            newConfig.BodyParams.Add(new ExpertBodyParam { Key = "lang", Value = "zh", ValueType = "string", Required = false });
+            
+            _appData.ExpertConfigs.Add(newConfig);
+            ExpertConfigListBox.Items.Refresh();
+            ExpertConfigListBox.SelectedItem = newConfig;
+            
+            System.Diagnostics.Debug.WriteLine($"✅ 新增专家配置（Metaso模板）: {newConfig.Name}");
+            
+            MessageBox.Show(
+                "已创建 Metaso API 格式的专家配置！\n\n" +
+                "【必填项】\n" +
+                "1. API Key：在 metaso.cn 获取\n" +
+                "2. searchTopicId：您的专题ID\n\n" +
+                "【请求格式】\n" +
+                "POST https://metaso.cn/api/open/search/v2\n" +
+                "Authorization: Bearer {your-api-key}\n\n" +
+                "【响应格式】\n" +
+                "流式：type=append-text 的 text 字段\n" +
+                "非流式：data.text 字段\n\n" +
+                "提示：也可以直接使用「从 curl 导入」功能",
+                "Metaso API 专家配置",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        
+        /// <summary>
+        /// 从 curl 命令导入专家配置
+        /// </summary>
+        private void ImportExpertFromCurl_Click(object sender, RoutedEventArgs e)
+        {
+            var curlDialog = new CurlImportDialog();
+            curlDialog.Owner = this;
+            curlDialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            
+            if (curlDialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(curlDialog.CurlCommand))
+            {
+                try
+                {
+                    var config = ExpertConfig.ParseFromCurl(curlDialog.CurlCommand);
+                    config.SortOrder = _appData.ExpertConfigs.Count;
+                    
+                    _appData.ExpertConfigs.Add(config);
+                    ExpertConfigListBox.Items.Refresh();
+                    ExpertConfigListBox.SelectedItem = config;
+                    
+                    // 保存数据
+                    var dataService = new DataService();
+                    dataService.SaveData(_appData);
+                    
+                    MessageBox.Show($"成功导入专家配置：{config.Name}\n\n请检查并完善配置信息。", 
+                        "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"解析 curl 命令失败：{ex.Message}", 
+                        "导入失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+        
+        /// <summary>
+        /// 保存专家配置
+        /// </summary>
+        private void SaveExpertConfig_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentExpertConfig == null)
+            {
+                MessageBox.Show("请先选择一个专家配置！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            
+            // 验证必填字段
+            if (string.IsNullOrWhiteSpace(TxtExpertName.Text))
+            {
+                MessageBox.Show("请输入配置名称！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtExpertName.Focus();
+                return;
+            }
+            
+            if (string.IsNullOrWhiteSpace(TxtExpertUrl.Text))
+            {
+                MessageBox.Show("请输入 API 地址！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtExpertUrl.Focus();
+                return;
+            }
+            
+            SaveExpertConfigFromForm(_currentExpertConfig);
+            ExpertConfigListBox.Items.Refresh();
+            
+            // 保存数据
+            var dataService = new DataService();
+            dataService.SaveData(_appData);
+            
+            // 通知主窗口更新专家列表
+            NotifyMainWindowExpertConfigChanged();
+            
+            MessageBox.Show("专家配置已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        
+        /// <summary>
+        /// 删除专家配置
+        /// </summary>
+        private void DeleteExpertConfig_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentExpertConfig == null)
+            {
+                MessageBox.Show("请先选择一个专家配置！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            
+            var result = MessageBox.Show($"确定要删除专家配置 '{_currentExpertConfig.Name}' 吗？", 
+                "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            
+            if (result == MessageBoxResult.Yes)
+            {
+                _appData.ExpertConfigs.Remove(_currentExpertConfig);
+                ExpertConfigListBox.Items.Refresh();
+                
+                if (_appData.ExpertConfigs.Count > 0)
+                {
+                    ExpertConfigListBox.SelectedIndex = 0;
+                }
+                else
+                {
+                    ExpertConfigPanel.IsEnabled = false;
+                    _currentExpertConfig = null;
+                }
+                
+                var dataService = new DataService();
+                dataService.SaveData(_appData);
+                
+                // 通知主窗口更新专家列表
+                NotifyMainWindowExpertConfigChanged();
+            }
+        }
+        
+        /// <summary>
+        /// 测试专家配置连接
+        /// </summary>
+        private async void TestExpertConfig_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentExpertConfig == null)
+            {
+                MessageBox.Show("请先选择一个专家配置！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            
+            SaveExpertConfigFromForm(_currentExpertConfig);
+            
+            BtnTestExpert.IsEnabled = false;
+            BtnTestExpert.Content = "⏳ 测试中...";
+            
+            try
+            {
+                using (var client = new HttpClient())
+                {
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                    
+                    var request = new HttpRequestMessage(
+                        new System.Net.Http.HttpMethod(_currentExpertConfig.Method.ToString()),
+                        _currentExpertConfig.Url
+                    );
+                    
+                    // 添加请求头
+                    foreach (var header in _currentExpertConfig.Headers)
+                    {
+                        if (!string.IsNullOrWhiteSpace(header.Key))
+                        {
+                            request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                        }
+                    }
+                    
+                    // 添加认证头
+                    if (!string.IsNullOrWhiteSpace(_currentExpertConfig.ApiKey))
+                    {
+                        request.Headers.TryAddWithoutValidation(
+                            _currentExpertConfig.AuthHeaderName,
+                            _currentExpertConfig.AuthPrefix + _currentExpertConfig.ApiKey
+                        );
+                    }
+                    
+                    // 添加请求体
+                    string requestBody = "";
+                    if (_currentExpertConfig.Method == Models.ExpertHttpMethod.POST ||
+                        _currentExpertConfig.Method == Models.ExpertHttpMethod.PUT ||
+                        _currentExpertConfig.Method == Models.ExpertHttpMethod.PATCH)
+                    {
+                        requestBody = _currentExpertConfig.BuildRequestBody("测试连接");
+                        request.Content = new StringContent(requestBody, Encoding.UTF8, "application/json");
+                    }
+                    
+                    var response = await client.SendAsync(request);
+                    var content = await response.Content.ReadAsStringAsync();
+                    
+                    // ⭐ 解析响应内容，提取关键信息
+                    string parsedInfo = ParseExpertTestResponse(content, _currentExpertConfig);
+                    
+                    // 构建详细的测试报告
+                    var sb = new StringBuilder();
+                    sb.AppendLine($"【请求信息】");
+                    sb.AppendLine($"URL: {_currentExpertConfig.Url}");
+                    sb.AppendLine($"方法: {_currentExpertConfig.Method}");
+                    sb.AppendLine($"API Key: {(string.IsNullOrEmpty(_currentExpertConfig.ApiKey) ? "❌ 未设置" : "✅ 已设置")}");
+                    if (!string.IsNullOrEmpty(_currentExpertConfig.TopicId))
+                    {
+                        sb.AppendLine($"专题ID: {_currentExpertConfig.TopicId}");
+                    }
+                    if (!string.IsNullOrEmpty(requestBody))
+                    {
+                        sb.AppendLine($"请求体: {requestBody.Substring(0, Math.Min(200, requestBody.Length))}{(requestBody.Length > 200 ? "..." : "")}");
+                    }
+                    sb.AppendLine();
+                    sb.AppendLine($"【响应信息】");
+                    sb.AppendLine($"状态码: {(int)response.StatusCode} ({response.StatusCode})");
+                    sb.AppendLine($"响应长度: {content.Length} 字符");
+                    sb.AppendLine();
+                    
+                    if (response.IsSuccessStatusCode)
+                    {
+                        sb.AppendLine($"【解析结果】");
+                        sb.AppendLine(parsedInfo);
+                        sb.AppendLine();
+                        sb.AppendLine($"【原始响应（前500字符）】");
+                        sb.AppendLine(content.Substring(0, Math.Min(500, content.Length)));
+                        
+                        MessageBox.Show(sb.ToString(), "✅ 测试成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        sb.AppendLine($"【错误信息】");
+                        sb.AppendLine(parsedInfo);
+                        sb.AppendLine();
+                        sb.AppendLine($"【原始响应】");
+                        sb.AppendLine(content.Substring(0, Math.Min(800, content.Length)));
+                        
+                        MessageBox.Show(sb.ToString(), "❌ 测试失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine($"【请求信息】");
+                sb.AppendLine($"URL: {_currentExpertConfig?.Url ?? "未设置"}");
+                sb.AppendLine($"方法: {_currentExpertConfig?.Method}");
+                sb.AppendLine($"API Key: {(string.IsNullOrEmpty(_currentExpertConfig?.ApiKey) ? "❌ 未设置" : "✅ 已设置")}");
+                sb.AppendLine();
+                sb.AppendLine($"【错误详情】");
+                sb.AppendLine($"类型: {ex.GetType().Name}");
+                sb.AppendLine($"消息: {ex.Message}");
+                
+                if (ex.InnerException != null)
+                {
+                    sb.AppendLine($"内部错误: {ex.InnerException.Message}");
+                }
+                
+                MessageBox.Show(sb.ToString(), "❌ 连接错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnTestExpert.IsEnabled = true;
+                BtnTestExpert.Content = "🔬 测试连接";
+            }
+        }
+        
+        /// <summary>
+        /// 解析专家API测试响应（基于 Metaso API 官方文档格式）
+        /// </summary>
+        private string ParseExpertTestResponse(string responseContent, ExpertConfig config)
+        {
+            var sb = new StringBuilder();
+            
+            try
+            {
+                var json = JObject.Parse(responseContent);
+                
+                // ===== Metaso API 格式解析 =====
+                
+                // 1. 错误码 (errCode)
+                var errCode = json.SelectToken("errCode");
+                if (errCode != null)
+                {
+                    var code = errCode.ToString();
+                    sb.AppendLine($"错误码 (errCode): {code}");
+                    
+                    // Metaso 官方错误码说明
+                    switch (code)
+                    {
+                        case "0": sb.AppendLine("  ✅ 请求成功"); break;
+                        case "1": sb.AppendLine("  ⚠️ 文件已存在"); break;
+                        case "400": sb.AppendLine("  ❌ 参数错误，请检查请求参数"); break;
+                        case "401": sb.AppendLine("  ❌ 认证失败，请检查 API Key 是否正确"); break;
+                        case "403": sb.AppendLine("  ❌ 该用户已被封禁"); break;
+                        case "500":
+                        case "-500": sb.AppendLine("  ❌ 搜索失败，服务器出现未知异常"); break;
+                        case "4002": sb.AppendLine("  ❌ 搜索次数已耗尽，请充值后继续使用"); break;
+                        case "4009": sb.AppendLine("  ❌ 涉及敏感领域，无法搜索该内容"); break;
+                        default: sb.AppendLine($"  ⚠️ 未知错误码"); break;
+                    }
+                }
+                
+                // 2. 错误消息 (errMsg)
+                var errMsg = json.SelectToken("errMsg");
+                if (errMsg != null && !string.IsNullOrEmpty(errMsg.ToString()))
+                {
+                    sb.AppendLine($"错误消息 (errMsg): {errMsg}");
+                }
+                
+                // 3. 数据部分 (data)
+                var data = json.SelectToken("data");
+                if (data != null)
+                {
+                    // 3.1 余额信息
+                    var balance = data.SelectToken("balance");
+                    if (balance != null)
+                    {
+                        sb.AppendLine($"API余额 (balance): {balance} 次");
+                    }
+                    
+                    // 3.2 会话ID
+                    var sessionId = data.SelectToken("sessionId");
+                    if (sessionId != null)
+                    {
+                        sb.AppendLine($"会话ID (sessionId): {sessionId}");
+                    }
+                    
+                    // 3.3 结果ID
+                    var resultId = data.SelectToken("resultId");
+                    if (resultId != null)
+                    {
+                        sb.AppendLine($"结果ID (resultId): {resultId}");
+                    }
+                    
+                    // 3.4 搜索结果文本
+                    var text = data.SelectToken("text");
+                    if (text != null)
+                    {
+                        var textStr = text.ToString();
+                        sb.AppendLine($"搜索结果 (text):");
+                        sb.AppendLine($"  {(textStr.Length > 300 ? textStr.Substring(0, 300) + "..." : textStr)}");
+                    }
+                    
+                    // 3.5 引用来源数量
+                    var references = data.SelectToken("references");
+                    if (references != null && references.Type == JTokenType.Array)
+                    {
+                        sb.AppendLine($"引用来源 (references): {references.Count()} 条");
+                    }
+                }
+                
+                // ===== 流式响应格式解析 (SSE) =====
+                var type = json.SelectToken("type");
+                if (type != null)
+                {
+                    var typeStr = type.ToString();
+                    sb.AppendLine($"消息类型 (type): {typeStr}");
+                    
+                    switch (typeStr)
+                    {
+                        case "balance":
+                            var balanceData = json.SelectToken("data");
+                            if (balanceData != null)
+                            {
+                                sb.AppendLine($"  → API余额: {balanceData} 次");
+                            }
+                            break;
+                            
+                        case "heartbeat":
+                            sb.AppendLine("  → 心跳消息（可忽略）");
+                            break;
+                            
+                        case "query":
+                            var queryData = json.SelectToken("data");
+                            var querySessionId = json.SelectToken("sessionId");
+                            sb.AppendLine($"  → 查询信息: {queryData}");
+                            if (querySessionId != null)
+                            {
+                                sb.AppendLine($"  → 会话ID: {querySessionId}");
+                            }
+                            break;
+                            
+                        case "set-reference":
+                            var refList = json.SelectToken("list");
+                            if (refList != null && refList.Type == JTokenType.Array)
+                            {
+                                sb.AppendLine($"  → 引用来源: {refList.Count()} 条");
+                            }
+                            break;
+                            
+                        case "append-text":
+                            var appendText = json.SelectToken("text");
+                            if (appendText != null)
+                            {
+                                var textContent = appendText.ToString();
+                                sb.AppendLine($"  → 文本内容: {(textContent.Length > 100 ? textContent.Substring(0, 100) + "..." : textContent)}");
+                            }
+                            break;
+                            
+                        case "error":
+                            var errorCode = json.SelectToken("code");
+                            if (errorCode != null)
+                            {
+                                sb.AppendLine($"  → ❌ 错误码: {errorCode}");
+                            }
+                            break;
+                    }
+                }
+                
+                if (sb.Length == 0)
+                {
+                    sb.AppendLine("无法识别的响应格式，请查看原始响应");
+                }
+            }
+            catch (Exception ex)
+            {
+                sb.AppendLine($"JSON解析失败: {ex.Message}");
+                sb.AppendLine("响应可能不是有效的JSON格式，或为SSE流式数据");
+            }
+            
+            return sb.ToString().TrimEnd();
+        }
+        
+        /// <summary>
+        /// 专家配置变更事件
+        /// </summary>
+        private void ExpertConfig_Changed(object sender, EventArgs e)
+        {
+            UpdateExpertCurlPreview();
+        }
+        
+        /// <summary>
+        /// 专家 API Key 变更
+        /// </summary>
+        private void ExpertApiKey_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_isExpertApiKeyVisible)
+            {
+                TxtExpertApiKey.Text = PwdExpertApiKey.Password;
+            }
+            UpdateExpertCurlPreview();
+        }
+        
+        /// <summary>
+        /// 应用 Metaso API 模板
+        /// </summary>
+        private void ApplyMetasoTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            // Metaso API 标准请求体模板
+            // 注意：stream 必须在请求体中设置，不能只在外层配置
+            string metasoTemplate = @"{""question"":""{question}"",""searchTopicId"":""{topicId}"",""stream"":true,""lang"":""zh""}";
+            
+            TxtExpertBodyTemplate.Text = metasoTemplate;
+            
+            // 如果 URL 为空，也填充 Metaso API URL
+            if (string.IsNullOrWhiteSpace(TxtExpertUrl.Text))
+            {
+                TxtExpertUrl.Text = "https://metaso.cn/api/open/search/v2";
+            }
+            
+            // 确保使用 POST 方法
+            CmbExpertMethod.SelectedIndex = 1; // POST
+            
+            // 启用流式输出
+            ChkExpertStreaming.IsChecked = true;
+            
+            // 设置响应解析配置
+            TxtExpertContentPath.Text = "data.text";
+            TxtExpertErrorCodePath.Text = "errCode";
+            TxtExpertSuccessCode.Text = "0";
+            
+            MessageBox.Show("已应用 Metaso API 模板！\n\n请确保：\n1. 填写 API 密钥\n2. 填写专题/主题 ID", 
+                "模板已应用", MessageBoxButton.OK, MessageBoxImage.Information);
+            
+            UpdateExpertCurlPreview();
+        }
+        
+        /// <summary>
+        /// 从剪贴板导入 cURL 命令
+        /// </summary>
+        private void ImportCurlFromClipboard_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (Clipboard.ContainsText())
+                {
+                    string curlCommand = Clipboard.GetText();
+                    if (curlCommand.Trim().StartsWith("curl", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var config = ExpertConfig.ParseFromCurl(curlCommand);
+                        
+                        // 如果当前没有选中配置，创建新配置
+                        if (_currentExpertConfig == null)
+                        {
+                            _currentExpertConfig = config;
+                            _appData.ExpertConfigs.Add(_currentExpertConfig);
+                            ExpertConfigListBox.Items.Refresh();
+                            ExpertConfigListBox.SelectedItem = _currentExpertConfig;
+                        }
+                        else
+                        {
+                            // 更新当前配置
+                            _currentExpertConfig.Name = config.Name;
+                            _currentExpertConfig.Url = config.Url;
+                            _currentExpertConfig.Method = config.Method;
+                            _currentExpertConfig.ApiKey = config.ApiKey;
+                            _currentExpertConfig.TopicId = config.TopicId;
+                            _currentExpertConfig.AuthHeaderName = config.AuthHeaderName;
+                            _currentExpertConfig.AuthPrefix = config.AuthPrefix;
+                            _currentExpertConfig.Headers = config.Headers;
+                            _currentExpertConfig.BodyTemplate = config.BodyTemplate;
+                            _currentExpertConfig.OriginalCurl = config.OriginalCurl;
+                        }
+                        
+                        LoadExpertConfigToForm(_currentExpertConfig);
+                        
+                        var sb = new StringBuilder();
+                        sb.AppendLine("cURL 解析成功！");
+                        sb.AppendLine();
+                        sb.AppendLine($"名称: {_currentExpertConfig.Name}");
+                        sb.AppendLine($"URL: {_currentExpertConfig.Url}");
+                        sb.AppendLine($"方法: {_currentExpertConfig.Method}");
+                        sb.AppendLine($"API Key: {(string.IsNullOrEmpty(_currentExpertConfig.ApiKey) ? "未识别" : "已识别")}");
+                        sb.AppendLine($"专题ID: {(string.IsNullOrEmpty(_currentExpertConfig.TopicId) ? "未识别" : _currentExpertConfig.TopicId)}");
+                        sb.AppendLine();
+                        sb.AppendLine($"请求体模板:");
+                        sb.AppendLine(_currentExpertConfig.BodyTemplate);
+                        
+                        MessageBox.Show(sb.ToString(), "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show("剪贴板内容不是有效的 cURL 命令", "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+                else
+                {
+                    MessageBox.Show("剪贴板为空", "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导入失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        
+        /// <summary>
+        /// 切换专家 API Key 可见性
+        /// </summary>
+        private void ToggleExpertApiKey_Click(object sender, RoutedEventArgs e)
+        {
+            _isExpertApiKeyVisible = !_isExpertApiKeyVisible;
+            
+            if (_isExpertApiKeyVisible)
+            {
+                TxtExpertApiKey.Text = PwdExpertApiKey.Password;
+                PwdExpertApiKey.Visibility = Visibility.Collapsed;
+                TxtExpertApiKey.Visibility = Visibility.Visible;
+                BtnToggleExpertApiKey.Content = "🙈";
+            }
+            else
+            {
+                PwdExpertApiKey.Password = TxtExpertApiKey.Text;
+                TxtExpertApiKey.Visibility = Visibility.Collapsed;
+                PwdExpertApiKey.Visibility = Visibility.Visible;
+                BtnToggleExpertApiKey.Content = "👁";
+            }
+        }
+        
+        /// <summary>
+        /// 图标快速选择
+        /// </summary>
+        private void ExpertIconSelect_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn)
+            {
+                // 优先使用 Tag 属性（存储的是 emoji 字符串）
+                var icon = btn.Tag?.ToString() ?? btn.Content?.ToString();
+                if (!string.IsNullOrEmpty(icon))
+                {
+                    TxtExpertIcon.Text = icon;
+                }
+            }
+        }
+        
+        /// <summary>
+        /// 更新 curl 预览
+        /// </summary>
+        private void UpdateExpertCurlPreview()
+        {
+            try
+            {
+                if (_currentExpertConfig == null || TxtExpertCurlPreview == null) return;
+                
+                // 临时保存表单数据到配置
+                var tempConfig = new ExpertConfig
+                {
+                    Url = TxtExpertUrl?.Text ?? "",
+                    Method = (Models.ExpertHttpMethod)(CmbExpertMethod?.SelectedIndex ?? 1),
+                    ApiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password,
+                    AuthHeaderName = "Authorization",
+                    AuthPrefix = "Bearer ",
+                    BodyTemplate = TxtExpertBodyTemplate?.Text ?? "",
+                    Headers = new List<ExpertHeader>
+                    {
+                        new ExpertHeader("Content-Type", "application/json"),
+                        new ExpertHeader("Connection", "keep-alive")
+                    }
+                };
+                
+                TxtExpertCurlPreview.Text = tempConfig.ToCurlCommand();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 更新 curl 预览失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 复制 curl 命令
+        /// </summary>
+        private void CopyExpertCurl_Click(object sender, RoutedEventArgs e)
+        {
+            if (!string.IsNullOrWhiteSpace(TxtExpertCurlPreview?.Text))
+            {
+                Clipboard.SetText(TxtExpertCurlPreview.Text);
+                MessageBox.Show("curl 命令已复制到剪贴板！", "复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        
+        /// <summary>
+        /// 通知主窗口专家配置已变更
+        /// </summary>
+        private void NotifyMainWindowExpertConfigChanged()
+        {
+            try
+            {
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null)
+                {
+                    mainWindow.RefreshExpertConfigs();
+                    System.Diagnostics.Debug.WriteLine("✅ 已通知主窗口刷新专家配置");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 通知主窗口失败: {ex.Message}");
+            }
+        }
+
+        #region 📁 文件上传功能
+
+        private Services.MetasoApiService _metasoApiService;
+        private List<ExpertFileInfo> _uploadedFiles = new List<ExpertFileInfo>();
+
+        /// <summary>
+        /// 获取 Metaso API 服务实例
+        /// </summary>
+        private Services.MetasoApiService GetMetasoApiService()
+        {
+            if (_metasoApiService == null)
+            {
+                _metasoApiService = new Services.MetasoApiService();
+            }
+            
+            // 设置 API Key
+            var apiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password;
+            if (!string.IsNullOrEmpty(apiKey))
+            {
+                _metasoApiService.SetApiKey(apiKey);
+            }
+            
+            return _metasoApiService;
+        }
+
+        /// <summary>
+        /// 粘贴目录ID
+        /// </summary>
+        private void PasteDirRootId_Click(object sender, RoutedEventArgs e)
+        {
+            if (Clipboard.ContainsText())
+            {
+                TxtExpertDirRootId.Text = Clipboard.GetText().Trim();
+            }
+        }
+
+        /// <summary>
+        /// 创建新专题
+        /// </summary>
+        private async void CreateTopic_Click(object sender, RoutedEventArgs e)
+        {
+            // 验证 API Key
+            var apiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password;
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                MessageBox.Show("请先填写 API Key！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var topicName = TxtNewTopicName?.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(topicName))
+            {
+                MessageBox.Show("请输入专题名称！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            BtnCreateTopic.IsEnabled = false;
+            BtnCreateTopic.Content = "⏳ 创建中...";
+
+            try
+            {
+                var service = GetMetasoApiService();
+                var result = await service.CreateTopicAsync(topicName, $"通过 OMNINET 创建于 {DateTime.Now:yyyy-MM-dd HH:mm}");
+
+                if (result.IsSuccess && result.Data != null)
+                {
+                    // 自动填充 ID
+                    TxtExpertDirRootId.Text = result.Data.DirRootId;
+                    
+                    // 同时更新专题ID（searchTopicId）
+                    TxtExpertTopicId.Text = result.Data.Id;
+                    TxtQueryTopicId.Text = result.Data.Id;
+
+                    // 显示专题信息面板
+                    ShowTopicInfo(result.Data.Name, result.Data.Id, result.Data.DirRootId, 0);
+
+                    var sb = new StringBuilder();
+                    sb.AppendLine("✅ 专题创建成功！");
+                    sb.AppendLine();
+                    sb.AppendLine($"专题名称: {result.Data.Name}");
+                    sb.AppendLine($"专题ID (searchTopicId): {result.Data.Id}");
+                    sb.AppendLine($"目录ID (dirRootId): {result.Data.DirRootId}");
+                    sb.AppendLine();
+                    sb.AppendLine("已自动填充到相应字段：");
+                    sb.AppendLine("• 「专题/主题 ID」- 用于搜索");
+                    sb.AppendLine("• 「专题目录ID」- 用于文件上传");
+
+                    MessageBox.Show(sb.ToString(), "创建成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show($"创建失败：{result.GetErrorMessage()}\n\n错误码：{result.ErrCode}", 
+                        "创建失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"创建失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnCreateTopic.IsEnabled = true;
+                BtnCreateTopic.Content = "🆕 创建新专题";
+            }
+        }
+
+        /// <summary>
+        /// 显示专题信息面板
+        /// </summary>
+        private void ShowTopicInfo(string name, string topicId, string dirRootId, int fileCount)
+        {
+            TopicInfoPanel.Visibility = Visibility.Visible;
+            TxtTopicInfoName.Text = name ?? "-";
+            TxtTopicInfoId.Text = topicId ?? "-";
+            TxtTopicInfoDirRoot.Text = dirRootId ?? "-";
+            TxtTopicInfoFileCount.Text = fileCount >= 0 ? fileCount.ToString() : "-";
+        }
+
+        /// <summary>
+        /// 查询/验证专题 ID
+        /// </summary>
+        private async void QueryTopic_Click(object sender, RoutedEventArgs e)
+        {
+            // 验证 API Key
+            var apiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password;
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                MessageBox.Show("请先填写 API Key！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var inputId = TxtQueryTopicId?.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(inputId))
+            {
+                MessageBox.Show("请输入要验证的 ID！\n\n" +
+                    "可以输入：\n" +
+                    "• dirRootId - 用于文件上传\n" +
+                    "• searchTopicId - 用于搜索", 
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            BtnQueryTopic.IsEnabled = false;
+            BtnQueryTopic.Content = "🔍 验证中...";
+
+            try
+            {
+                var service = GetMetasoApiService();
+                
+                // 首先尝试将输入作为 dirRootId 验证（获取文件列表）
+                System.Diagnostics.Debug.WriteLine($"[QueryTopic] 尝试将 {inputId} 作为 dirRootId 验证...");
+                var dirResult = await service.ValidateDirRootIdAsync(inputId);
+                
+                if (dirResult.IsValid)
+                {
+                    // ✅ 输入的是有效的 dirRootId
+                    TxtExpertDirRootId.Text = inputId;
+                    
+                    // 显示专题信息面板
+                    ShowTopicInfo("（通过 dirRootId 验证）", "未知", inputId, dirResult.FileCount);
+                    
+                    // 加载文件列表
+                    _uploadedFiles.Clear();
+                    if (dirResult.Files != null)
+                    {
+                        foreach (var file in dirResult.Files)
+                        {
+                            _uploadedFiles.Add(new Models.ExpertFileInfo
+                            {
+                                Id = file.Id,
+                                FileName = file.FileName,
+                                Progress = file.Progress,
+                                Size = file.Size,
+                                ContentType = file.ContentType,
+                                IsFolder = file.Folder,
+                                ParentId = file.ParentId,
+                                UploadTime = file.UpdateTime ?? file.CreateTime ?? DateTime.Now
+                            });
+                        }
+                    }
+                    RefreshFileList();
+                    TxtNoFilesHint.Visibility = _uploadedFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                    MessageBox.Show($"✅ 验证成功！\n\n" +
+                        $"此 ID 是有效的 dirRootId（文件上传用）\n" +
+                        $"文件数量: {dirResult.FileCount}\n\n" +
+                        $"可以直接上传文件！",
+                        "验证成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    // 尝试作为 searchTopicId 获取专题详情
+                    System.Diagnostics.Debug.WriteLine($"[QueryTopic] dirRootId 验证失败，尝试获取专题详情...");
+                    var topicResult = await service.GetTopicInfoAsync(inputId);
+                    
+                    if (topicResult.IsSuccess && topicResult.Data != null)
+                    {
+                        TxtExpertTopicId.Text = inputId;
+                        
+                        // 检查是否成功获取到 dirRootId
+                        if (!string.IsNullOrEmpty(topicResult.Data.DirRootId))
+                        {
+                            // ✅ 成功获取到 dirRootId
+                            TxtExpertDirRootId.Text = topicResult.Data.DirRootId;
+                            ShowTopicInfo(topicResult.Data.Name, inputId, topicResult.Data.DirRootId, topicResult.Data.FileCount);
+                            
+                            // 加载文件列表
+                            await LoadTopicFilesAsync(topicResult.Data.DirRootId);
+                            
+                            MessageBox.Show(
+                                $"✅ 查询成功！\n\n" +
+                                $"专题名称: {topicResult.Data.Name}\n" +
+                                $"searchTopicId: {inputId}\n" +
+                                $"dirRootId: {topicResult.Data.DirRootId}\n" +
+                                $"文件数量: {topicResult.Data.FileCount}\n\n" +
+                                $"dirRootId 已自动填充，可以直接上传文件！",
+                                "查询成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                        }
+                        else
+                        {
+                            // 专题存在但无法获取 dirRootId
+                            ShowTopicInfo(topicResult.Data.Name ?? "专题", inputId, "❌ 无法获取", 0);
+                            
+                            MessageBox.Show(
+                                $"⚠️ 专题存在，但无法自动获取 dirRootId\n\n" +
+                                $"专题名称: {topicResult.Data.Name}\n" +
+                                $"searchTopicId: {inputId}\n\n" +
+                                $"解决方法：\n" +
+                                $"1. 【推荐】点击「创建新专题」获取完整的两个 ID\n" +
+                                $"2. 或在 Metaso 网站控制台 (F12) 查找 dirRootId",
+                                "需要 dirRootId", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
+                    }
+                    else
+                    {
+                        // 两种验证都失败
+                        TopicInfoPanel.Visibility = Visibility.Collapsed;
+                        
+                        MessageBox.Show(
+                            $"❌ 验证失败\n\n" +
+                            $"此 ID 既不是有效的 dirRootId，也不是有效的 searchTopicId。\n\n" +
+                            $"错误信息: {dirResult.GetErrorMessage()}\n\n" +
+                            $"请检查 ID 是否正确，或点击「创建新专题」创建新的专题。",
+                            "验证失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"验证失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnQueryTopic.IsEnabled = true;
+                BtnQueryTopic.Content = "🔍 查询专题";
+            }
+        }
+
+        /// <summary>
+        /// 加载专题下的文件列表
+        /// </summary>
+        private async Task LoadTopicFilesAsync(string dirRootId)
+        {
+            try
+            {
+                var service = GetMetasoApiService();
+                var result = await service.GetTopicFilesAsync(dirRootId);
+
+                _uploadedFiles.Clear();
+
+                if (result.IsSuccess && result.Data != null)
+                {
+                    foreach (var file in result.Data)
+                    {
+                        _uploadedFiles.Add(new Models.ExpertFileInfo
+                        {
+                            Id = file.Id,
+                            FileName = file.FileName,
+                            Progress = file.Progress,
+                            Size = file.Size,
+                            ContentType = file.ContentType,
+                            IsFolder = file.Folder,
+                            ParentId = file.ParentId,
+                            UploadTime = file.UpdateTime ?? file.CreateTime ?? DateTime.Now
+                        });
+                    }
+                }
+
+                ExpertFileListBox.ItemsSource = null;
+                ExpertFileListBox.ItemsSource = _uploadedFiles;
+
+                // 显示/隐藏空状态提示
+                TxtNoFilesHint.Visibility = _uploadedFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"加载文件列表失败: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 选择专家图标图片
+        /// </summary>
+        private void SelectExpertIcon_Click(object sender, RoutedEventArgs e)
+        {
+            var openFileDialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择图标图片",
+                Filter = "图片文件|*.png;*.jpg;*.jpeg;*.ico;*.bmp|PNG图片|*.png|ICO图标|*.ico|所有文件|*.*"
+            };
+
+            if (openFileDialog.ShowDialog() == true)
+            {
+                var filePath = openFileDialog.FileName;
+                TxtExpertIcon.Text = filePath;
+                UpdateExpertIconPreview(filePath);
+            }
+        }
+
+        /// <summary>
+        /// 图标输入框文本变化
+        /// </summary>
+        private void ExpertIcon_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            var text = TxtExpertIcon?.Text?.Trim();
+            if (!string.IsNullOrEmpty(text))
+            {
+                UpdateExpertIconPreview(text);
+            }
+            ExpertConfig_Changed(sender, e);
+        }
+
+        /// <summary>
+        /// 更新图标预览
+        /// </summary>
+        private void UpdateExpertIconPreview(string iconValue)
+        {
+            if (string.IsNullOrEmpty(iconValue))
+            {
+                TxtExpertIconPreview.Visibility = Visibility.Visible;
+                TxtExpertIconPreview.Text = "🧠";
+                ImgExpertIcon.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            // 检查是否是文件路径
+            if (System.IO.File.Exists(iconValue))
+            {
+                try
+                {
+                    var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                    bitmap.BeginInit();
+                    bitmap.UriSource = new Uri(iconValue);
+                    bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bitmap.EndInit();
+
+                    ImgExpertIcon.Source = bitmap;
+                    ImgExpertIcon.Visibility = Visibility.Visible;
+                    TxtExpertIconPreview.Visibility = Visibility.Collapsed;
+                    return;
+                }
+                catch
+                {
+                    // 加载失败，当作文本处理
+                }
+            }
+
+            // 作为 emoji 或文本显示
+            TxtExpertIconPreview.Visibility = Visibility.Visible;
+            TxtExpertIconPreview.Text = iconValue.Length > 2 ? iconValue.Substring(0, 2) : iconValue;
+            ImgExpertIcon.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// 复制文件ID
+        /// </summary>
+        private void CopyFileId_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string fileId)
+            {
+                Clipboard.SetText(fileId);
+                TxtUploadStatus.Text = $"✅ 已复制文件ID: {fileId.Substring(0, Math.Min(10, fileId.Length))}...";
+            }
+        }
+
+        /// <summary>
+        /// 上传文件到专家专题
+        /// </summary>
+        private async void UploadExpertFile_Click(object sender, RoutedEventArgs e)
+        {
+            // 验证必要参数
+            var apiKey = _isExpertApiKeyVisible ? TxtExpertApiKey?.Text : PwdExpertApiKey?.Password;
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                MessageBox.Show("请先填写 API Key！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var dirRootId = TxtExpertDirRootId?.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(dirRootId))
+            {
+                MessageBox.Show("请先填写专题目录ID (dirRootId)！\n\n" +
+                    "获取方法：\n" +
+                    "1. 调用创建专题接口获取\n" +
+                    "2. 或从 Metaso 网站控制台获取", 
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 打开文件选择对话框
+            var openFileDialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择要上传的文件",
+                Filter = "文档文件|*.pdf;*.doc;*.docx;*.ppt;*.pptx;*.xls;*.xlsx;*.txt;*.md|" +
+                         "PDF文件|*.pdf|" +
+                         "Word文档|*.doc;*.docx|" +
+                         "所有文件|*.*",
+                Multiselect = true
+            };
+
+            if (openFileDialog.ShowDialog() != true || openFileDialog.FileNames.Length == 0)
+            {
+                return;
+            }
+
+            // 禁用按钮，显示进度
+            BtnUploadFile.IsEnabled = false;
+            BtnUploadFile.Content = "📤 上传中...";
+            UploadProgressPanel.Visibility = Visibility.Visible;
+            UploadProgressBar.Value = 0;
+            UploadProgressText.Text = "";
+            TxtUploadStatus.Text = "";
+
+            var service = GetMetasoApiService();
+            var totalFiles = openFileDialog.FileNames.Length;
+            var completedFiles = 0;
+            var successCount = 0;
+            var failedCount = 0;
+
+            try
+            {
+                foreach (var filePath in openFileDialog.FileNames)
+                {
+                    var fileName = System.IO.Path.GetFileName(filePath);
+                    TxtUploadStatus.Text = $"正在上传: {fileName}";
+                    UploadProgressText.Text = $"文件 {completedFiles + 1}/{totalFiles}";
+
+                    try
+                    {
+                        // 上传文件
+                        var result = await service.UploadFileAsync(
+                            dirRootId, 
+                            filePath,
+                            (bytesRead, totalBytes) =>
+                            {
+                                Dispatcher.Invoke(() =>
+                                {
+                                    var percent = totalBytes > 0 ? (int)(bytesRead * 100 / totalBytes) : 0;
+                                    UploadProgressBar.Value = percent;
+                                    UploadProgressText.Text = $"{fileName}: {percent}%";
+                                });
+                            });
+
+                        if (result.IsSuccess && result.Data?.Count > 0)
+                        {
+                            var fileData = result.Data[0];
+                            
+                            // 添加到已上传列表
+                            var fileInfo = new Models.ExpertFileInfo
+                            {
+                                Id = fileData.Id,
+                                FileName = fileData.FileName,
+                                Progress = fileData.Progress,
+                                Size = fileData.Size,
+                                ContentType = fileData.ContentType,
+                                IsFolder = fileData.Folder,
+                                ParentId = fileData.ParentId,
+                                UploadTime = DateTime.Now
+                            };
+                            _uploadedFiles.Add(fileInfo);
+                            
+                            // 刷新文件列表显示
+                            RefreshFileList();
+                            
+                            successCount++;
+                            System.Diagnostics.Debug.WriteLine($"✅ 文件上传成功: {fileName}, ID={fileData.Id}");
+
+                            // 开始轮询文件处理进度
+                            _ = PollFileProgressAsync(fileInfo);
+                        }
+                        else
+                        {
+                            failedCount++;
+                            var errorMsg = result.GetErrorMessage();
+                            System.Diagnostics.Debug.WriteLine($"❌ 文件上传失败: {fileName}, {errorMsg}");
+                            
+                            // 特殊错误提示
+                            if (result.ErrCode == 404 || errorMsg.Contains("权限"))
+                            {
+                                MessageBox.Show(
+                                    $"文件「{fileName}」上传失败：{errorMsg}\n\n" +
+                                    "⚠️ 可能原因：\n" +
+                                    "1. 「专题目录ID (dirRootId)」填写错误\n" +
+                                    "2. 您可能填写的是 searchTopicId 而不是 dirRootId\n\n" +
+                                    "💡 解决方法：\n" +
+                                    "点击「创建新专题」按钮，系统会自动获取正确的 dirRootId",
+                                    "上传权限错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        failedCount++;
+                        System.Diagnostics.Debug.WriteLine($"❌ 文件上传异常: {fileName}, {ex.Message}");
+                    }
+
+                    completedFiles++;
+                }
+
+                // 刷新文件列表
+                RefreshFileList();
+
+                // 显示结果
+                var resultMsg = $"上传完成！\n\n成功: {successCount} 个\n失败: {failedCount} 个";
+                MessageBox.Show(resultMsg, "上传结果", MessageBoxButton.OK, 
+                    failedCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"上传失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                // 恢复按钮状态
+                BtnUploadFile.IsEnabled = true;
+                BtnUploadFile.Content = "📤 上传文件";
+                UploadProgressPanel.Visibility = Visibility.Collapsed;
+                UploadProgressText.Text = "";
+                TxtUploadStatus.Text = successCount > 0 ? $"✅ 已上传 {successCount} 个文件" : "";
+                
+                // 刷新文件列表
+                RefreshFileList();
+                TxtNoFilesHint.Visibility = _uploadedFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>
+        /// 轮询文件处理进度
+        /// </summary>
+        private async Task PollFileProgressAsync(ExpertFileInfo fileInfo)
+        {
+            var service = GetMetasoApiService();
+            var maxAttempts = 60; // 最多轮询60次（约5分钟）
+            var attempt = 0;
+
+            while (attempt < maxAttempts && fileInfo.Progress < 100)
+            {
+                await Task.Delay(5000); // 每5秒检查一次
+                attempt++;
+
+                try
+                {
+                    var result = await service.GetFileProgressAsync(fileInfo.Id);
+                    if (result.IsSuccess)
+                    {
+                        fileInfo.Progress = result.Progress;
+                        
+                        // 更新UI
+                        Dispatcher.Invoke(() =>
+                        {
+                            RefreshFileList();
+                        });
+
+                        if (result.IsComplete)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"✅ 文件处理完成: {fileInfo.FileName}");
+                            break;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 获取文件进度失败: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 刷新文件列表
+        /// </summary>
+        private void RefreshFileList()
+        {
+            ExpertFileListBox.ItemsSource = null;
+            ExpertFileListBox.ItemsSource = _uploadedFiles;
+        }
+
+        /// <summary>
+        /// 删除专家文件
+        /// </summary>
+        private async void DeleteExpertFile_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string fileId)
+            {
+                var fileInfo = _uploadedFiles.FirstOrDefault(f => f.Id == fileId);
+                if (fileInfo == null) return;
+
+                var result = MessageBox.Show(
+                    $"确定要删除文件 \"{fileInfo.FileName}\" 吗？",
+                    "确认删除",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (result != MessageBoxResult.Yes) return;
+
+                try
+                {
+                    var service = GetMetasoApiService();
+                    var deleteResult = await service.DeleteFilesAsync(fileId);
+
+                    if (deleteResult.IsSuccess)
+                    {
+                        _uploadedFiles.Remove(fileInfo);
+                        RefreshFileList();
+                        MessageBox.Show("文件已删除！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show($"删除失败：{deleteResult.GetErrorMessage()}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"删除失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        #endregion
 
         #endregion
     }

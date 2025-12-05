@@ -746,71 +746,211 @@
             /* 继承 .toolbar-action-btn */
         }
         
-        /* ⭐⭐⭐ 财税小助手按钮专用样式 ⭐⭐⭐ */
-        .tax-assistant-btn {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%);
-            border-color: rgba(16, 185, 129, 0.3);
+        /* ⭐⭐⭐ 专家模式选择器样式 ⭐⭐⭐ */
+        .expert-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px 4px 10px;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(109, 40, 217, 0.1) 100%);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 24px;
+            transition: all 0.2s ease;
         }
         
-        .tax-assistant-btn:hover {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.2) 100%);
-            border-color: rgba(16, 185, 129, 0.5);
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+        .expert-chip:hover {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(109, 40, 217, 0.2) 100%);
+            border-color: rgba(139, 92, 246, 0.5);
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.15);
         }
         
-        .tax-assistant-btn.active {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-            color: white;
+        .expert-chip.active {
+            background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
             border-color: transparent;
-            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
-            animation: tax-pulse 2s ease-in-out infinite;
+            box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4);
+            animation: expert-pulse 2s ease-in-out infinite;
         }
         
-        .tax-assistant-btn.active .action-icon {
-            stroke: white;
+        .expert-chip.active .chip-icon,
+        .expert-chip.active #expertSelect {
+            color: white;
         }
         
-        .tax-assistant-btn:hover .action-icon {
-            transform: scale(1.1);
+        .expert-chip .chip-icon {
+            font-size: 14px;
+            flex-shrink: 0;
         }
         
-        @keyframes tax-pulse {
-            0%, 100% { box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4); }
-            50% { box-shadow: 0 4px 24px rgba(16, 185, 129, 0.6); }
+        /* 自定义专家下拉框样式 */
+        .expert-dropdown {
+            position: relative;
+            cursor: pointer;
         }
         
-        /* ⭐⭐ 财税小助手模式指示条 ⭐⭐ */
-        .tax-mode-indicator {
+        .expert-selected {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+        
+        .expert-chip.active .expert-selected {
+            color: white;
+        }
+        
+        .expert-icon {
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        
+        .expert-icon img {
+            width: 18px;
+            height: 18px;
+            object-fit: contain;
+            border-radius: 3px;
+        }
+        
+        .expert-arrow {
+            font-size: 8px;
+            margin-left: 2px;
+            opacity: 0.6;
+        }
+        
+        .expert-options {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            min-width: 160px;
+            max-height: 300px;
+            overflow-y: auto;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            margin-top: 4px;
+        }
+        
+        .expert-options.show {
+            display: block;
+        }
+        
+        .expert-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        
+        .expert-option:hover {
+            background: var(--bg-tertiary);
+        }
+        
+        .expert-option.selected {
+            background: var(--accent-color);
+            color: white;
+        }
+        
+        .expert-option-icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        
+        .expert-option-icon img {
+            width: 20px;
+            height: 20px;
+            object-fit: contain;
+            border-radius: 3px;
+        }
+        
+        .expert-option-name {
+            font-size: 13px;
+        }
+
+        #expertSelect {
+            padding: 5px 24px 5px 4px;
+            font-size: 12px;
+            font-weight: 500;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            cursor: pointer;
+            min-width: 100px;
+            max-width: 160px;
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238B5CF6' d='M3 4.5L6 8l3-3.5H3z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+        }
+        
+        .expert-chip.active #expertSelect {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='white' d='M3 4.5L6 8l3-3.5H3z'/%3E%3C/svg%3E");
+        }
+        
+        #expertSelect:focus {
+            outline: none;
+        }
+        
+        #expertSelect option {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            padding: 8px;
+        }
+        
+        @keyframes expert-pulse {
+            0%, 100% { box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4); }
+            50% { box-shadow: 0 4px 24px rgba(139, 92, 246, 0.6); }
+        }
+        
+        /* ⭐⭐ 专家模式指示条 ⭐⭐ */
+        .expert-mode-indicator {
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
             padding: 6px 16px;
-            background: linear-gradient(90deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.15) 100%);
-            border-bottom: 1px solid rgba(16, 185, 129, 0.3);
+            background: linear-gradient(90deg, rgba(139, 92, 246, 0.15) 0%, rgba(109, 40, 217, 0.15) 100%);
+            border-bottom: 1px solid rgba(139, 92, 246, 0.3);
             font-size: 12px;
-            color: #10b981;
+            color: #8B5CF6;
             animation: indicator-slide-in 0.3s ease-out;
         }
         
-        .tax-mode-indicator.hidden {
+        .expert-mode-indicator.hidden {
             display: none;
         }
         
-        .tax-mode-indicator .indicator-icon {
+        .expert-mode-indicator .indicator-icon {
             font-size: 14px;
         }
         
-        .tax-mode-indicator .indicator-text {
+        .expert-mode-indicator .indicator-text {
             font-weight: 600;
         }
         
-        .tax-mode-indicator .indicator-hint {
-            color: rgba(16, 185, 129, 0.7);
+        .expert-mode-indicator .indicator-hint {
+            color: rgba(139, 92, 246, 0.7);
             font-size: 11px;
             margin-left: 8px;
             padding-left: 8px;
-            border-left: 1px solid rgba(16, 185, 129, 0.3);
+            border-left: 1px solid rgba(139, 92, 246, 0.3);
         }
         
         @keyframes indicator-slide-in {
@@ -2278,11 +2418,11 @@
             </div>
         </div>
         
-        <!-- ⭐ 财税小助手模式指示条 -->
-        <div id="taxModeIndicator" class="tax-mode-indicator hidden">
-            <span class="indicator-icon">🔍</span>
-            <span class="indicator-text">财税小助手模式已启用</span>
-            <span class="indicator-hint">消息将发送至财税知识库搜索</span>
+        <!-- ⭐ 专家模式指示条 -->
+        <div id="expertModeIndicator" class="expert-mode-indicator hidden">
+            <span class="indicator-icon" id="expertIndicatorIcon">🧠</span>
+            <span class="indicator-text" id="expertIndicatorText">专家模式已启用</span>
+            <span class="indicator-hint" id="expertIndicatorHint">消息将发送至专家知识库搜索</span>
         </div>
         
         <!-- 工具栏 -->
@@ -2305,15 +2445,22 @@
                 </div>
             </div>
             
-            <!-- ⭐⭐⭐ 工具栏右侧：财税助手、定位、模型选择（现代化紧凑设计） -->
+            <!-- ⭐⭐⭐ 工具栏右侧：专家模式、定位、模型选择（现代化紧凑设计） -->
             <div class="toolbar-right">
-                <!-- 财税小助手按钮 -->
-                <button id="taxAssistantBtn" class="toolbar-action-btn tax-assistant-btn" title="财税小助手搜索模式（点击切换）">
-                    <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                    <span>财税助手</span>
-                </button>
+                <!-- 专家模式选择器 -->
+                <div id="expertChip" class="expert-chip" title="专家模式选择">
+                    <!-- 自定义下拉框，支持图片图标 -->
+                    <div id="expertDropdown" class="expert-dropdown">
+                        <div id="expertSelected" class="expert-selected">
+                            <span id="expertSelectedIcon" class="expert-icon">🔴</span>
+                            <span id="expertSelectedText">关闭</span>
+                            <span class="expert-arrow">▼</span>
+                        </div>
+                        <div id="expertOptions" class="expert-options">
+                            <!-- 选项由 JavaScript 动态生成 -->
+                        </div>
+                    </div>
+                </div>
                 
                 <!-- 定位按钮（原目录） -->
                 <button id="tocBtn" class="toolbar-action-btn" title="消息定位导航">
@@ -4331,8 +4478,13 @@
             inputEl.scrollTop = inputEl.scrollHeight;
         });
         
-        // ============ ⭐⭐⭐ 财税助手、定位、模型选择功能 ============
-        const taxAssistantBtn = document.getElementById('taxAssistantBtn');
+        // ============ ⭐⭐⭐ 专家模式、定位、模型选择功能 ============
+        const expertChip = document.getElementById('expertChip');
+        // expertSelect 已替换为自定义下拉框 expertDropdown
+        const expertModeIndicator = document.getElementById('expertModeIndicator');
+        const expertIndicatorIcon = document.getElementById('expertIndicatorIcon');
+        const expertIndicatorText = document.getElementById('expertIndicatorText');
+        const expertIndicatorHint = document.getElementById('expertIndicatorHint');
         const tocBtn = document.getElementById('tocBtn');
         const tocPanel = document.getElementById('tocPanel');
         const tocOverlay = document.getElementById('tocOverlay');
@@ -4353,21 +4505,17 @@
         let modelConfigs = [];
         let currentModelId = null;
         
-        // ⭐⭐⭐ 财税小助手模式状态（已内置配置） ⭐⭐⭐
-        window.isTaxAssistantMode = false;
-        let isTaxAssistantMode = false; // 本地引用
+        // ⭐⭐⭐ 专家模式状态 ⭐⭐⭐
+        window.isExpertMode = false;
+        window.currentExpertId = null;
+        window.currentExpertConfig = null;
+        let isExpertMode = false; // 本地引用
         
-        // 财税小助手API配置（已内置，根据官方文档配置）
-        window.TAX_ASSISTANT_CONFIG = {
-            url: 'https://metaso.cn/api/open/search/v2',
-            apiKey: 'mk-7B6D47260FC9A92F7302294E6A67E813',  // API密钥
-            topicId: '8583111741579341824',                  // 专题ID
-            stream: true,                                    // ⭐ 启用流式输出（实时显示）
-            lang: 'zh'                                       // 输出语言：zh中文/en英文
-        };
+        // 专家配置列表（由C#传入）
+        window.expertConfigs = [];
         
-        // 财税小助手API错误码对照表（根据官方文档）
-        const TAX_API_ERROR_CODES = {
+        // 专家API错误码对照表（Metaso API 标准）
+        const EXPERT_API_ERROR_CODES = {
             0: '成功',
             1: '文件已存在',
             400: '参数错误，请检查输入',
@@ -4380,167 +4528,435 @@
         };
         
         // 获取错误码对应的说明
-        function getTaxApiErrorMessage(errCode) {
-            return TAX_API_ERROR_CODES[errCode] || TAX_API_ERROR_CODES[String(errCode)] || `未知错误 (错误码: ${errCode})`;
+        function getExpertApiErrorMessage(errCode) {
+            return EXPERT_API_ERROR_CODES[errCode] || EXPERT_API_ERROR_CODES[String(errCode)] || `未知错误 (错误码: ${errCode})`;
         }
         
-        // 财税小助手模式切换
-        const taxModeIndicator = document.getElementById('taxModeIndicator');
+        // ⭐⭐⭐ 自定义专家下拉框 ⭐⭐⭐
+        const expertDropdown = document.getElementById('expertDropdown');
+        const expertSelected = document.getElementById('expertSelected');
+        const expertSelectedIcon = document.getElementById('expertSelectedIcon');
+        const expertSelectedText = document.getElementById('expertSelectedText');
+        const expertOptions = document.getElementById('expertOptions');
+        let currentExpertValue = '';
         
-        taxAssistantBtn.addEventListener('click', () => {
-            isTaxAssistantMode = !isTaxAssistantMode;
-            window.isTaxAssistantMode = isTaxAssistantMode; // 同步到window
+        // 渲染图标（支持 emoji 和图片路径）
+        function renderExpertIcon(icon, container) {
+            container.innerHTML = '';
+            if (!icon) {
+                container.textContent = '🧠';
+                return;
+            }
+            // 检查是否为文件路径
+            if (icon.includes('\\') || icon.includes('/') || icon.startsWith('http')) {
+                const img = document.createElement('img');
+                img.src = icon;
+                img.alt = '';
+                img.onerror = function() { container.textContent = '🧠'; };
+                container.appendChild(img);
+            } else {
+                container.textContent = icon;
+            }
+        }
+        
+        // 更新选中显示
+        function updateExpertSelectedDisplay(value, icon, name) {
+            currentExpertValue = value;
+            renderExpertIcon(icon, expertSelectedIcon);
+            expertSelectedText.textContent = name;
             
-            if (isTaxAssistantMode) {
-                taxAssistantBtn.classList.add('active');
-                inputEl.classList.add('tax-mode');
-                inputEl.setAttribute('placeholder', '🔍 财税助手模式 - 输入财税相关问题...');
+            // 更新激活状态
+            if (value) {
+                expertChip.classList.add('active');
+            } else {
+                expertChip.classList.remove('active');
+            }
+        }
+        
+        // 切换下拉框显示
+        expertSelected.addEventListener('click', (e) => {
+            e.stopPropagation();
+            expertOptions.classList.toggle('show');
+        });
+        
+        // 点击其他地方关闭下拉框
+        document.addEventListener('click', () => {
+            expertOptions.classList.remove('show');
+        });
+        
+        // ⭐⭐⭐ 更新专家选择器选项 ⭐⭐⭐
+        window.updateExpertOptions = function(configs) {
+            window.expertConfigs = configs || [];
+            
+            // 清空选项
+            expertOptions.innerHTML = '';
+            
+            // 添加"关闭"选项
+            const offOption = createExpertOption('', '🔴', '关闭');
+            expertOptions.appendChild(offOption);
+            
+            // 添加用户自定义专家配置
+            if (configs && configs.length > 0) {
+                configs.forEach(config => {
+                    if (config.isEnabled) {
+                        const option = createExpertOption(config.id, config.icon || '🧠', config.name);
+                        expertOptions.appendChild(option);
+                    }
+                });
+            }
+            
+            // 标记当前选中项
+            updateSelectedOption();
+            
+            console.log(`✅ 更新专家选项，共 ${configs?.length || 0} 个配置`);
+        };
+        
+        // 创建选项元素
+        function createExpertOption(value, icon, name) {
+            const option = document.createElement('div');
+            option.className = 'expert-option';
+            option.dataset.value = value;
+            option.dataset.icon = icon;
+            option.dataset.name = name;
+            
+            const iconEl = document.createElement('span');
+            iconEl.className = 'expert-option-icon';
+            renderExpertIcon(icon, iconEl);
+            
+            const nameEl = document.createElement('span');
+            nameEl.className = 'expert-option-name';
+            nameEl.textContent = name;
+            
+            option.appendChild(iconEl);
+            option.appendChild(nameEl);
+            
+            option.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectExpertOption(value, icon, name);
+                expertOptions.classList.remove('show');
+            });
+            
+            return option;
+        }
+        
+        // 选择专家
+        function selectExpertOption(value, icon, name) {
+            updateExpertSelectedDisplay(value, icon, name);
+            updateSelectedOption();
+            
+            // 触发专家切换逻辑
+            handleExpertChange(value);
+        }
+        
+        // 更新选中状态
+        function updateSelectedOption() {
+            expertOptions.querySelectorAll('.expert-option').forEach(opt => {
+                opt.classList.toggle('selected', opt.dataset.value === currentExpertValue);
+            });
+        }
+        
+        // 处理专家切换
+        function handleExpertChange(selectedValue) {
+            if (selectedValue) {
+                // 启用专家模式
+                isExpertMode = true;
+                window.isExpertMode = true;
+                window.currentExpertId = selectedValue;
+                window.currentExpertConfig = getCurrentExpertConfig(selectedValue);
+                
+                // 更新输入框和模型选择器状态
+                inputEl.classList.add('expert-mode');
                 modelSelect.disabled = true;
                 modelSelect.style.opacity = '0.5';
-                taxModeIndicator.classList.remove('hidden'); // 显示指示条
-                console.log('✅ 已切换到财税小助手模式');
                 
-                // 通知C#（可选）
-            if (window.chrome && window.chrome.webview) {
-                window.chrome.webview.postMessage({
-                        type: 'taxAssistantModeChanged',
-                        enabled: true
+                const config = window.currentExpertConfig;
+                
+                // 处理图标显示
+                if (config?.icon && (config.icon.includes('\\') || config.icon.includes('/') || config.icon.startsWith('http'))) {
+                    expertIndicatorIcon.innerHTML = `<img src="${config.icon}" style="width:20px;height:20px;object-fit:contain;" onerror="this.parentNode.textContent='🧠'">`;
+                } else {
+                    expertIndicatorIcon.textContent = config?.icon || '🧠';
+                }
+                
+                expertIndicatorText.textContent = `${config?.name || selectedValue}已启用`;
+                expertIndicatorHint.textContent = config?.description || '消息将发送至专家知识库搜索';
+                inputEl.setAttribute('placeholder', `${config?.icon || '🧠'} ${config?.name || '专家模式'} - 输入问题...`);
+                
+                expertModeIndicator.classList.remove('hidden');
+                
+                console.log(`✅ 切换到专家模式: ${config?.name || selectedValue}`);
+                
+                // 通知C#
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage({
+                        type: 'expertModeChanged',
+                        enabled: true,
+                        expertId: selectedValue,
+                        expertConfig: config
                     });
                 }
             } else {
-                taxAssistantBtn.classList.remove('active');
-                inputEl.classList.remove('tax-mode');
+                // 关闭专家模式
+                isExpertMode = false;
+                window.isExpertMode = false;
+                window.currentExpertId = null;
+                window.currentExpertConfig = null;
+                
+                inputEl.classList.remove('expert-mode');
                 inputEl.setAttribute('placeholder', '输入消息... (Ctrl+Enter 发送, Enter 换行)');
                 modelSelect.disabled = false;
                 modelSelect.style.opacity = '1';
-                taxModeIndicator.classList.add('hidden'); // 隐藏指示条
-                console.log('✅ 已退出财税小助手模式');
+                expertModeIndicator.classList.add('hidden');
                 
-                // 通知C#（可选）
+                console.log('❌ 关闭专家模式');
+                
+                // 通知C#
                 if (window.chrome && window.chrome.webview) {
                     window.chrome.webview.postMessage({
-                        type: 'taxAssistantModeChanged',
-                        enabled: false
+                        type: 'expertModeChanged',
+                        enabled: false,
+                        expertId: null
                     });
                 }
             }
+        }
+        
+        // ⭐⭐⭐ 获取当前专家配置 ⭐⭐⭐
+        function getCurrentExpertConfig(expertId) {
+            return window.expertConfigs?.find(c => c.id === expertId);
+        }
+        
+        // 专家模式切换逻辑已移至 handleExpertChange 函数
+        // 由自定义下拉框触发
+        
+        // 兼容性：isTaxAssistantMode 现在表示任意专家模式是否启用
+        Object.defineProperty(window, 'isTaxAssistantMode', {
+            get: function() {
+                return !!window.currentExpertId;
+            }
         });
         
-        // ⭐⭐⭐ 财税小助手API调用函数（通过C#代理避免CORS问题） ⭐⭐⭐
+        // ⭐⭐⭐ 专家模式API调用函数（通过C#代理避免CORS问题） ⭐⭐⭐
         // 存储待处理的请求回调
-        window._taxAssistantCallbacks = {};
+        window._expertCallbacks = {};
         
-        async function callTaxAssistantAPI(question) {
-            const config = window.TAX_ASSISTANT_CONFIG;
+        async function callExpertAPI(question, expertConfig) {
+            const config = expertConfig || window.currentExpertConfig;
+            if (!config) {
+                console.error('❌ 未配置专家，请先选择专家模式');
+                throw new Error('未配置专家');
+            }
+            const expertId = config.id || 'custom';
             const apiKey = config.apiKey;
             const topicId = config.topicId;
-            const useStream = config.stream === true;
+            const useStream = config.stream === true || config.enableStreaming === true;
             
             console.log('════════════════════════════════════════');
-            console.log('📤 财税小助手API请求开始（通过C#代理）');
+            console.log('📤 专家模式API请求开始（通过C#代理）');
+            console.log('   专家:', config.name || expertId);
             console.log('   问题:', question);
-            console.log('   TopicID:', topicId);
             console.log('   流式模式:', useStream);
             console.log('════════════════════════════════════════');
             
             return new Promise((resolve, reject) => {
                 // 生成唯一请求ID
-                const requestId = 'tax_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                const requestId = 'expert_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
                 
                 // 存储回调
-                window._taxAssistantCallbacks[requestId] = { resolve, reject, startTime: Date.now() };
+                window._expertCallbacks[requestId] = { resolve, reject, startTime: Date.now(), expertConfig: config };
                 
                 // 设置超时（流式模式需要更长时间）
                 const timeoutMs = useStream ? 180000 : 60000; // 流式3分钟，非流式1分钟
                 const timeoutId = setTimeout(() => {
-                    if (window._taxAssistantCallbacks[requestId]) {
+                    if (window._expertCallbacks[requestId]) {
                         console.error('⏰ 请求超时:', requestId);
-                        delete window._taxAssistantCallbacks[requestId];
+                        delete window._expertCallbacks[requestId];
                         reject(new Error(`请求超时（${timeoutMs/1000}秒）`));
                     }
                 }, timeoutMs);
                 
                 // 存储超时ID以便取消
-                window._taxAssistantCallbacks[requestId].timeoutId = timeoutId;
+                window._expertCallbacks[requestId].timeoutId = timeoutId;
                 
                 // 通过postMessage发送给C#
                 if (window.chrome && window.chrome.webview) {
                     console.log('📤 发送请求到C#代理, RequestId:', requestId, '流式:', useStream);
                     window.chrome.webview.postMessage({
-                        type: 'taxAssistantRequest',
+                        type: 'expertRequest',
                         requestId: requestId,
                         question: question,
+                        expertId: expertId,
+                        expertConfig: config,
                         apiKey: apiKey,
                         topicId: topicId,
                         stream: useStream
                     });
                 } else {
                     clearTimeout(timeoutId);
-                    delete window._taxAssistantCallbacks[requestId];
+                    delete window._expertCallbacks[requestId];
                     reject(new Error('WebView2环境不可用'));
                 }
             });
         }
         
-        // ⭐⭐⭐ 处理C#返回的财税小助手响应（非流式） ⭐⭐⭐
-        window.handleTaxAssistantResponse = function(response) {
-            console.log('════════════════════════════════════════');
-            console.log('📥 收到C#代理响应（非流式）');
-            console.log('   RequestId:', response.requestId);
-            console.log('   成功:', response.success);
-            console.log('════════════════════════════════════════');
+        // 兼容性函数已移除，所有专家通过自定义配置
+        
+        // ⭐⭐⭐ 处理C#返回的专家模式响应（非流式） ⭐⭐⭐
+        // 支持两种调用方式：
+        // 1. handleExpertResponse(response) - 旧格式，response是对象
+        // 2. handleExpertResponse(requestId, content, expertName) - 新格式，自定义专家
+        window.handleExpertResponse = function(requestIdOrResponse, content, expertName) {
+            let requestId, responseContent, expName;
             
-            const callback = window._taxAssistantCallbacks[response.requestId];
-            if (!callback) {
-                console.warn('⚠️ 未找到对应的回调, RequestId:', response.requestId);
-                return;
-            }
-            
-            delete window._taxAssistantCallbacks[response.requestId];
-            
-            if (response.success) {
-                // 解析并显示响应
-                try {
-                    handleTaxNormalResponseData(response.data);
-                    callback.resolve(response.data);
-                } catch (err) {
-                    callback.reject(err);
+            // 判断调用格式
+            if (typeof requestIdOrResponse === 'object') {
+                // 旧格式：response对象
+                const response = requestIdOrResponse;
+                requestId = response.requestId;
+                
+                console.log('════════════════════════════════════════');
+                console.log('📥 收到C#代理响应（非流式-旧格式）');
+                console.log('   RequestId:', requestId);
+                console.log('   成功:', response.success);
+                console.log('════════════════════════════════════════');
+                
+                const callback = window._expertCallbacks[requestId];
+                if (!callback) {
+                    console.warn('⚠️ 未找到对应的回调, RequestId:', requestId);
+                    return;
+                }
+                
+                if (callback.timeoutId) clearTimeout(callback.timeoutId);
+                delete window._expertCallbacks[requestId];
+                
+                if (response.success) {
+                    try {
+                        handleExpertNormalResponseData(response.data, callback.expertConfig);
+                        callback.resolve(response.data);
+                    } catch (err) {
+                        callback.reject(err);
+                    }
+                } else {
+                    callback.reject(new Error(response.error || `HTTP ${response.statusCode}`));
                 }
             } else {
-                callback.reject(new Error(response.error || `HTTP ${response.statusCode}`));
+                // 新格式：requestId, content, expertName
+                requestId = requestIdOrResponse;
+                responseContent = content;
+                expName = expertName || '专家模式';
+                
+                console.log('════════════════════════════════════════');
+                console.log('📥 收到C#代理响应（非流式-新格式）');
+                console.log('   RequestId:', requestId);
+                console.log('   专家:', expName);
+                console.log('   内容长度:', responseContent?.length || 0);
+                console.log('════════════════════════════════════════');
+                
+                const callback = window._expertCallbacks[requestId];
+                if (callback && callback.timeoutId) clearTimeout(callback.timeoutId);
+                if (callback) delete window._expertCallbacks[requestId];
+                
+                // 显示消息
+                window.chatApi.appendMessage('assistant', responseContent, null, null, null, expName);
+                
+                // 保存到后端
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage({
+                        type: 'saveExpertMessage',
+                        role: 'assistant',
+                        content: responseContent,
+                        modelName: expName
+                    });
+                }
+                
+                if (callback) callback.resolve(responseContent);
             }
         };
         
+        // ⭐⭐⭐ 处理专家模式错误 ⭐⭐⭐
+        window.handleExpertError = function(requestId, errorMessage) {
+            console.error('════════════════════════════════════════');
+            console.error('❌ 专家模式API错误');
+            console.error('   RequestId:', requestId);
+            console.error('   错误:', errorMessage);
+            console.error('════════════════════════════════════════');
+            
+            const callback = window._expertCallbacks[requestId];
+            if (callback && callback.timeoutId) clearTimeout(callback.timeoutId);
+            if (callback) delete window._expertCallbacks[requestId];
+            
+            const expertName = callback?.expertConfig?.name || '专家模式';
+            
+            // 恢复发送按钮
+            const sendBtn = document.getElementById('sendBtn');
+            if (sendBtn) {
+                sendBtn.classList.remove('loading');
+                sendBtn.textContent = '发送';
+            }
+            window.isAIResponding = false;
+            
+            // 显示错误消息
+            window.chatApi.appendMessage('assistant', `⚠️ **请求失败**\n\n${errorMessage}`, null, null, null, expertName);
+            
+            if (callback) callback.reject(new Error(errorMessage));
+        };
+        
+        // 兼容性别名
+        window.handleTaxAssistantResponse = window.handleExpertResponse;
+        
         // ⭐⭐⭐ 流式响应处理：存储临时数据 ⭐⭐⭐
-        window._taxStreamData = {};
+        window._expertStreamData = {};
+        window._taxStreamData = window._expertStreamData; // 兼容性别名
         
         // 流式输出开始
-        window.handleTaxAssistantStreamStart = function(requestId) {
+        // 支持两种调用方式：
+        // 1. handleExpertStreamStart(requestId, expertConfig) - expertConfig是对象
+        // 2. handleExpertStreamStart(requestId, expertName) - expertName是字符串
+        window.handleExpertStreamStart = function(requestId, expertConfigOrName) {
+            const callback = window._expertCallbacks[requestId];
+            
+            // 判断第二个参数类型
+            let expertName, expertConfig;
+            if (typeof expertConfigOrName === 'string') {
+                expertName = expertConfigOrName;
+                expertConfig = callback?.expertConfig;
+            } else {
+                expertConfig = expertConfigOrName;
+                expertName = expertConfig?.name;
+            }
+            
+            expertName = expertName || callback?.expertConfig?.name || '专家模式';
+            
             console.log('════════════════════════════════════════');
-            console.log('🚀 财税小助手流式输出开始');
+            console.log('🚀 专家模式流式输出开始');
             console.log('   RequestId:', requestId);
+            console.log('   专家:', expertName);
             console.log('════════════════════════════════════════');
             
-            window._taxStreamData[requestId] = {
+            window._expertStreamData[requestId] = {
                 content: '',
                 references: [],
-                chunkCount: 0
+                chunkCount: 0,
+                expertConfig: expertConfig || callback?.expertConfig,
+                expertName: expertName
             };
             
             // 清除超时定时器（因为已经开始接收数据了）
-            const callback = window._taxAssistantCallbacks[requestId];
             if (callback && callback.timeoutId) {
                 clearTimeout(callback.timeoutId);
                 console.log('⏰ 已清除超时定时器');
             }
             
-            // 开始流式输出到界面（role='assistant', messageId=null, modelName='财税小助手'）
-            window.chatApi.startStreaming('assistant', null, '财税小助手');
+            // 开始流式输出到界面
+            window.chatApi.startStreaming('assistant', null, expertName);
         };
         
+        // 兼容性别名
+        window.handleTaxAssistantStreamStart = window.handleExpertStreamStart;
+        
         // 流式输出文本块
-        window.handleTaxAssistantStreamChunk = function(requestId, chunk) {
-            const data = window._taxStreamData[requestId];
+        window.handleExpertStreamChunk = function(requestId, chunk) {
+            const data = window._expertStreamData[requestId];
             if (data) {
                 data.content += chunk;
                 data.chunkCount++;
@@ -4557,22 +4973,28 @@
             }
         };
         
+        // 兼容性别名
+        window.handleTaxAssistantStreamChunk = window.handleExpertStreamChunk;
+        
         // 流式输出参考来源
-        window.handleTaxAssistantReferences = function(requestId, refs) {
+        window.handleExpertReferences = function(requestId, refs) {
             console.log('📚 收到参考来源:', refs?.length || 0, '条');
-            const data = window._taxStreamData[requestId];
+            const data = window._expertStreamData[requestId];
             if (data) {
                 data.references = refs || [];
             }
         };
         
+        // 兼容性别名
+        window.handleTaxAssistantReferences = window.handleExpertReferences;
+        
         // 流式输出结束
-        window.handleTaxAssistantStreamEnd = function(requestId) {
+        window.handleExpertStreamEnd = function(requestId) {
             console.log('════════════════════════════════════════');
-            console.log('✅ 财税小助手流式输出结束');
+            console.log('✅ 专家模式流式输出结束');
             console.log('   RequestId:', requestId);
             
-            const data = window._taxStreamData[requestId];
+            const data = window._expertStreamData[requestId];
             let finalContent = '';
             
             if (data) {
@@ -4584,7 +5006,7 @@
                 
                 // 添加格式化的参考来源
                 if (data.references && data.references.length > 0) {
-                    const refText = formatTaxReferences(data.references);
+                    const refText = formatExpertReferences(data.references);
                     window.chatApi.appendStreamChunk(refText);
                     finalContent += refText;
                 }
@@ -4593,18 +5015,23 @@
                 window.chatApi.endStreaming();
                 
                 // ⭐⭐⭐ 保存AI回复到C#后端 ⭐⭐⭐
+                const expertConfig = data.expertConfig;
+                const expertName = data.expertName || expertConfig?.name || '专家模式';
+                
                 if (window.chrome && window.chrome.webview && finalContent) {
-                    console.log('💾 保存财税小助手回复到后端...');
+                    console.log(`💾 保存${expertName}回复到后端...`);
                     window.chrome.webview.postMessage({
-                        type: 'saveTaxAssistantMessage',
+                        type: 'saveExpertMessage',
                         role: 'assistant',
                         content: finalContent,
-                        modelName: '财税小助手'
+                        modelName: expertName,
+                        expertId: expertConfig?.id,
+                        expertConfig: expertConfig
                     });
                 }
                 
                 // 清理数据
-                delete window._taxStreamData[requestId];
+                delete window._expertStreamData[requestId];
             } else {
                 console.warn('⚠️ 流式结束但无对应数据');
                 // 仍然需要结束流式输出
@@ -4614,18 +5041,21 @@
             console.log('════════════════════════════════════════');
             
             // 调用回调
-            const callback = window._taxAssistantCallbacks[requestId];
+            const callback = window._expertCallbacks[requestId];
             if (callback) {
                 if (callback.timeoutId) {
                     clearTimeout(callback.timeoutId);
                 }
-                delete window._taxAssistantCallbacks[requestId];
+                delete window._expertCallbacks[requestId];
                 callback.resolve(finalContent || '');
             }
         };
         
+        // 兼容性别名
+        window.handleTaxAssistantStreamEnd = window.handleExpertStreamEnd;
+        
         // ⭐⭐⭐ 格式化参考来源（美化版） ⭐⭐⭐
-        function formatTaxReferences(refs) {
+        function formatExpertReferences(refs) {
             if (!refs || refs.length === 0) return '';
             
             let text = '\n\n---\n\n';
@@ -4645,6 +5075,9 @@
             
             return text;
         }
+        
+        // 兼容性别名
+        const formatTaxReferences = formatExpertReferences;
         
         // 处理流式响应（SSE格式）
         async function handleTaxStreamResponse(response) {
@@ -5575,11 +6008,15 @@
             sendBtn.disabled = false;
             isAIResponding = true;
             
-            // ⭐⭐⭐ 财税小助手模式：直接调用API ⭐⭐⭐
-            if (isTaxAssistantMode) {
+            // ⭐⭐⭐ 专家模式：调用专家API ⭐⭐⭐
+            if (window.isExpertMode && window.currentExpertConfig) {
+                const expertConfig = window.currentExpertConfig;
+                const expertName = expertConfig.name || '专家模式';
+                
                 console.log('════════════════════════════════════════');
-                console.log('🔍 财税小助手模式已激活，准备发送请求...');
+                console.log(`🧠 ${expertName}已激活，准备发送请求...`);
                 console.log('   问题内容:', text);
+                console.log('   专家配置:', expertConfig);
                 console.log('════════════════════════════════════════');
                 
                 // 先显示用户消息
@@ -5589,10 +6026,12 @@
                 if (window.chrome && window.chrome.webview) {
                     console.log('💾 保存用户消息到后端...');
                     window.chrome.webview.postMessage({
-                        type: 'saveTaxAssistantMessage',
+                        type: 'saveExpertMessage',
                         role: 'user',
                         content: text,
-                        modelName: null
+                        modelName: null,
+                        expertId: expertConfig.id,
+                        expertConfig: expertConfig
                     });
                 }
                 
@@ -5603,26 +6042,26 @@
                 clearQuote();
                 setTimeout(() => adjustInputPanelHeight(), 50);
                 
-                // 调用财税小助手API
-                console.log('📤 开始调用 callTaxAssistantAPI...');
-                callTaxAssistantAPI(text)
+                // 调用专家API
+                console.log(`📤 开始调用 callExpertAPI (${expertName})...`);
+                callExpertAPI(text, expertConfig)
                     .then(() => {
-                        console.log('✅ 财税小助手回复完成');
+                        console.log(`✅ ${expertName}回复完成`);
                     })
                     .catch(err => {
-                        console.error('❌ 财税小助手API调用失败:', err);
+                        console.error(`❌ ${expertName}API调用失败:`, err);
                         let errorHint = '';
                         let errorType = '未知错误';
                         
                         if (err.message.includes('Failed to fetch') || err.message.includes('CORS') || err.message.includes('网络请求失败')) {
                             errorType = '网络/CORS错误';
                             errorHint = '\n\n💡 **可能的原因**：\n1. 网络连接问题\n2. 跨域请求被浏览器阻止\n3. API服务器暂时不可用\n\n**建议**：请检查网络连接，或稍后重试。';
-                        } else if (err.message.includes('认证失败')) {
+                        } else if (err.message.includes('认证失败') || err.message.includes('401')) {
                             errorType = '认证错误';
                             errorHint = '\n\n💡 **提示**：请检查API Key是否正确配置。';
                         } else if (err.message.includes('次数已耗尽')) {
                             errorType = '额度用尽';
-                            errorHint = '\n\n💡 **提示**：API搜索次数已用完，请前往metaso.cn充值。';
+                            errorHint = '\n\n💡 **提示**：API次数已用完，请充值或更换账号。';
                         } else if (err.message.includes('敏感领域')) {
                             errorType = '内容限制';
                             errorHint = '\n\n💡 **提示**：请修改问题内容后重试。';
@@ -5631,9 +6070,9 @@
                             errorHint = '\n\n💡 **提示**：请联系平台客服了解详情。';
                         }
                         
-                        const debugInfo = `\n\n---\n**调试信息**\n- 错误类型: ${errorType}\n- 错误详情: ${err.message}\n- API地址: ${window.TAX_ASSISTANT_CONFIG.url}\n- TopicID: ${window.TAX_ASSISTANT_CONFIG.topicId}`;
+                        const debugInfo = `\n\n---\n**调试信息**\n- 错误类型: ${errorType}\n- 错误详情: ${err.message}\n- API地址: ${expertConfig.url || expertConfig.Url || '未配置'}\n- 专家ID: ${expertConfig.id}`;
                         
-                        window.chatApi.appendMessage('assistant', `⚠️ **请求失败**\n\n${err.message}${errorHint}${debugInfo}`, null, null, null, '财税小助手');
+                        window.chatApi.appendMessage('assistant', `⚠️ **请求失败**\n\n${err.message}${errorHint}${debugInfo}`, null, null, null, expertName);
                     })
                     .finally(() => {
                         // 恢复发送按钮状态
