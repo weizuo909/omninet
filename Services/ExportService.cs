@@ -133,6 +133,61 @@ namespace OMNINET.Services
         }
 
         /// <summary>
+        /// 预处理内容：将折叠+表格格式的参考来源转换为简单列表格式（避免Markdig解析失败）
+        /// </summary>
+        private string PreprocessContentForExport(string content)
+        {
+            if (string.IsNullOrEmpty(content)) return content;
+            
+            // 查找并替换参考来源的折叠+表格格式
+            // 格式：<!--REF_START-->...<details>...表格...</details>...<!--REF_END-->
+            var refStartTag = "<!--REF_START-->";
+            var refEndTag = "<!--REF_END-->";
+            
+            int startIdx = content.IndexOf(refStartTag);
+            if (startIdx == -1) return content;
+            
+            int endIdx = content.IndexOf(refEndTag, startIdx);
+            if (endIdx == -1) return content;
+            
+            // 提取参考来源部分
+            string refSection = content.Substring(startIdx, endIdx - startIdx + refEndTag.Length);
+            
+            // 解析表格内容并转换为简单列表
+            var sb = new StringBuilder();
+            sb.AppendLine("\n**📚 参考来源**\n");
+            
+            // 提取表格行（跳过表头）
+            var lines = refSection.Split('\n');
+            int rowNum = 0;
+            foreach (var line in lines)
+            {
+                var trimmedLine = line.Trim();
+                // 跳过非表格行
+                if (!trimmedLine.StartsWith("|") || trimmedLine.StartsWith("|:") || trimmedLine.StartsWith("| 序号"))
+                    continue;
+                
+                // 解析表格行: | 序号 | 文档名称 | 引用页码 | 类型 |
+                var cells = trimmedLine.Split('|')
+                    .Where(c => !string.IsNullOrWhiteSpace(c))
+                    .Select(c => c.Trim())
+                    .ToArray();
+                
+                if (cells.Length >= 4)
+                {
+                    rowNum++;
+                    var docName = cells[1];
+                    var pages = cells[2];
+                    var docType = cells[3] != "-" ? $" `{cells[3]}`" : "";
+                    sb.AppendLine($"{rowNum}. **{docName}** | {pages}{docType}");
+                }
+            }
+            
+            // 替换原内容
+            return content.Substring(0, startIdx) + sb.ToString() + content.Substring(endIdx + refEndTag.Length);
+        }
+        
+        /// <summary>
         /// 导出对话到指定格式
         /// </summary>
         public void Export(List<Conversation> conversations, ExportOptions options)
@@ -144,6 +199,15 @@ namespace OMNINET.Services
 
             // 过滤对话消息
             var filteredConversations = FilterConversations(conversations, options);
+            
+            // 预处理：将折叠+表格格式转换为简单格式（避免Markdig解析失败）
+            foreach (var conv in filteredConversations)
+            {
+                foreach (var msg in conv.Messages)
+                {
+                    msg.Content = PreprocessContentForExport(msg.Content);
+                }
+            }
             
             // 【设置模块】根据用户设置转换标点符号
             if (_appData?.ExportSettings != null)
@@ -412,7 +476,15 @@ namespace OMNINET.Services
                     string contentHtml;
                     if (options.RenderMarkdown && !string.IsNullOrEmpty(message.Content))
                     {
-                        contentHtml = Markdown.ToHtml(message.Content, _markdownPipeline);
+                        try
+                        {
+                            contentHtml = Markdown.ToHtml(message.Content, _markdownPipeline);
+                        }
+                        catch (ArgumentException)
+                        {
+                            // Markdig 解析失败（如嵌套过深），回退到纯文本
+                            contentHtml = $"<p>{HtmlEncode(message.Content)}</p>";
+                        }
                     }
                     else
                     {

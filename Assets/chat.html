@@ -2185,14 +2185,30 @@
         .msg-content h6 { font-size: 0.9em; color: var(--md-text-color) !important; font-weight: 600; }
         
         .msg-content p {
-            margin: 8px 0;
-            line-height: 1.6;
+            margin: 10px 0;
+            line-height: 1.75;
             color: var(--md-text-color);
         }
         
         /* 确保最后一个段落有足够的底部间距 */
         .msg-content p:last-child {
             margin-bottom: 12px;
+        }
+        
+        /* ⭐ 专家模式 AI 回复专属样式 */
+        .msg.assistant.expert-reply .msg-content {
+            position: relative;
+        }
+        
+        /* 专家模式首段：简洁的引导线 */
+        .msg.assistant.expert-reply .msg-content > p:first-child,
+        .msg.assistant.expert-reply .msg-content > div:first-child > p:first-child {
+            position: relative;
+            padding-left: 16px;
+            border-left: 2px solid var(--accent-color);
+            color: var(--text-secondary);
+            font-size: 0.95em;
+            opacity: 0.9;
         }
         
         .msg-content ul, .msg-content ol {
@@ -2824,6 +2840,98 @@
         }
         
         /**
+         * 🧠 智能格式化纯文本为 Markdown（专家模式优化）
+         * 识别段落结构、标题、列表等，增强可读性
+         */
+        function smartFormatPlainText(text) {
+            if (!text) return text;
+            
+            // 如果已经有明显的 Markdown 格式（标题、列表等），直接返回
+            if (/^#{1,6}\s|^\*\s|^-\s|^\d+\.\s|^\|.*\|$/m.test(text)) {
+                return text;
+            }
+            
+            let lines = text.split('\n');
+            let result = [];
+            let inParagraph = false;
+            
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i].trim();
+                
+                if (!line) {
+                    // 空行
+                    if (inParagraph) {
+                        result.push('');
+                        inParagraph = false;
+                    }
+                    continue;
+                }
+                
+                // 识别中文数字标题：一、二、三、...十、
+                if (/^[一二三四五六七八九十]+、/.test(line)) {
+                    if (inParagraph) result.push('');
+                    result.push(`### ${line}`);
+                    inParagraph = false;
+                    continue;
+                }
+                
+                // 识别带括号的序号：（一）（二）或 (1) (2)
+                if (/^[（\(][一二三四五六七八九十\d]+[）\)]/.test(line)) {
+                    if (inParagraph) result.push('');
+                    result.push(`#### ${line}`);
+                    inParagraph = false;
+                    continue;
+                }
+                
+                // 识别阿拉伯数字序号开头：1. 2. 3.（但不是已有的列表格式）
+                if (/^\d+[、\.．]\s*\S/.test(line) && !/^\d+\.\s/.test(line)) {
+                    // 转换为标准 Markdown 列表或标题
+                    const content = line.replace(/^\d+[、\.．]\s*/, '');
+                    // 如果内容较短（像标题），转为标题；否则转为列表
+                    if (content.length < 30 && !content.includes('。')) {
+                        if (inParagraph) result.push('');
+                        result.push(`#### ${line}`);
+                        inParagraph = false;
+                    } else {
+                        result.push(`- ${content}`);
+                        inParagraph = false;
+                    }
+                    continue;
+                }
+                
+                // 识别关键词开头的段落，作为小标题
+                const keywordPatterns = [
+                    /^(定义|概念|概述|背景|目的|意义|作用|特点|优势|劣势|原则|条件|范围|对象|方式|方法|步骤|流程|注意事项|总结|结论|建议|参考)[：:]/,
+                    /^(扣除范围|扣除标准|特殊情形|适用条件|计算方法|申报流程|优惠政策|风险提示)[：:]/
+                ];
+                
+                let isKeywordTitle = false;
+                for (const pattern of keywordPatterns) {
+                    if (pattern.test(line)) {
+                        if (inParagraph) result.push('');
+                        // 分离关键词和内容
+                        const match = line.match(/^([^：:]+)[：:]\s*(.*)/);
+                        if (match) {
+                            result.push(`**${match[1]}**：${match[2]}`);
+                        } else {
+                            result.push(`**${line}**`);
+                        }
+                        inParagraph = true;
+                        isKeywordTitle = true;
+                        break;
+                    }
+                }
+                if (isKeywordTitle) continue;
+                
+                // 普通段落
+                result.push(line);
+                inParagraph = true;
+            }
+            
+            return result.join('\n');
+        }
+        
+        /**
          * 🛡️ 超级健壮的 Markdown 解析器 - 支持巨大数据量
          * @param {string} markdown - 要解析的 Markdown 文本
          * @param {boolean} isStreaming - 是否是流式输出中（不完整的内容）
@@ -2839,8 +2947,14 @@
                 console.log(`📊 处理大数据: ${(dataSize / 1024).toFixed(2)} KB`);
             }
             
+            // ⭐ 清理引用标记 [[数字]] - 这些是专家模式返回的引用标识，显示没必要
+            let cleanedMarkdown = markdown.replace(/\[\[\d+\]\]/g, '');
+            
+            // ⭐ 智能格式化纯文本（专家模式内容优化）
+            cleanedMarkdown = smartFormatPlainText(cleanedMarkdown);
+            
             // ⭐ 自动将纯文本URL转换为链接（在保护数学公式之前）
-            let processedMarkdown = autoLinkUrls(markdown);
+            let processedMarkdown = autoLinkUrls(cleanedMarkdown);
             
             // 🔢 在解析前保护数学公式
             const { text: protectedMarkdown, formulas } = protectMathFormulas(processedMarkdown);
@@ -3433,7 +3547,9 @@
          */
         appendMessage(role, markdownText, attachments = null, quote = null, messageId = null, modelName = null) {
             const msgDiv = document.createElement('div');
-            msgDiv.className = `msg ${role}`;
+            // ⭐ 专家模式 AI 回复添加 expert-reply 类
+            const isExpertReply = role === 'assistant' && window.isExpertMode;
+            msgDiv.className = `msg ${role}${isExpertReply ? ' expert-reply' : ''}`;
             
             // ⭐⭐⭐ 设置消息ID，用于目录定位
             if (messageId) {
@@ -3795,7 +3911,9 @@
              */
             startStreaming(role, messageId = null, modelName = null) {
                 const msgDiv = document.createElement('div');
-                msgDiv.className = `msg ${role}`;
+                // ⭐ 专家模式 AI 回复添加 expert-reply 类
+                const isExpertReply = role === 'assistant' && window.isExpertMode;
+                msgDiv.className = `msg ${role}${isExpertReply ? ' expert-reply' : ''}`;
                 
                 // ⭐ 设置消息ID，用于目录定位
                 if (messageId) {
@@ -5379,24 +5497,73 @@
         // 兼容性别名
         window.handleTaxAssistantStreamEnd = window.handleExpertStreamEnd;
         
-        // ⭐⭐⭐ 格式化参考来源（美化版） ⭐⭐⭐
+        // ⭐⭐⭐ 格式化参考来源（合并相同文档，折叠+表格展示） ⭐⭐⭐
         function formatExpertReferences(refs) {
             if (!refs || refs.length === 0) return '';
             
-            let text = '\n\n---\n\n';
-            text += '### 📚 参考来源\n\n';
-            
-            refs.forEach((ref, idx) => {
+            // 按文档标题分组，合并页码
+            const grouped = {};
+            refs.forEach(ref => {
                 const title = ref.title || '未知文档';
-                const page = ref.page ? `第 ${ref.page} 页` : '';
-                const totalPage = ref.total_page ? ` / 共 ${ref.total_page} 页` : '';
-                const type = ref.article_type || '';
+                const key = title; // 用标题作为分组键
                 
-                text += `**${idx + 1}.** ${title}`;
-                if (page) text += ` _(${page}${totalPage})_`;
-                if (type) text += ` \`${type}\``;
-                text += '\n';
+                if (!grouped[key]) {
+                    grouped[key] = {
+                        title: title,
+                        pages: [],
+                        totalPage: ref.total_page || null,
+                        type: ref.article_type || ''
+                    };
+                }
+                
+                if (ref.page && !grouped[key].pages.includes(ref.page)) {
+                    grouped[key].pages.push(ref.page);
+                }
+                
+                // 更新总页数（取最大值）
+                if (ref.total_page && (!grouped[key].totalPage || ref.total_page > grouped[key].totalPage)) {
+                    grouped[key].totalPage = ref.total_page;
+                }
             });
+            
+            // 转为数组并排序页码
+            const documents = Object.values(grouped);
+            documents.forEach(doc => {
+                doc.pages.sort((a, b) => a - b);
+            });
+            
+            // 生成折叠+表格格式（网页显示用）
+            // 使用特殊标记 <!--REF_START--> 和 <!--REF_END--> 方便导出时识别和转换
+            let text = '\n\n---\n\n';
+            text += '<!--REF_START-->\n';
+            text += '<details open><summary><strong>📚 参考来源</strong>（' + documents.length + ' 份文档，' + refs.length + ' 处引用）</summary>\n\n';
+            text += '| 序号 | 文档名称 | 引用页码 | 类型 |\n';
+            text += '|:---:|:---|:---|:---:|\n';
+            
+            documents.forEach((doc, idx) => {
+                // 格式化页码：如果超过5个，显示范围
+                let pageStr = '';
+                if (doc.pages.length === 0) {
+                    pageStr = '-';
+                } else if (doc.pages.length <= 5) {
+                    pageStr = doc.pages.join(', ');
+                } else {
+                    // 超过5个页码，显示前3个 + ... + 后2个
+                    const first3 = doc.pages.slice(0, 3).join(', ');
+                    const last2 = doc.pages.slice(-2).join(', ');
+                    pageStr = `${first3}, ..., ${last2} (共${doc.pages.length}页)`;
+                }
+                
+                if (doc.totalPage) {
+                    pageStr += ` / ${doc.totalPage}页`;
+                }
+                
+                const type = doc.type || '-';
+                text += `| ${idx + 1} | ${doc.title} | ${pageStr} | ${type} |\n`;
+            });
+            
+            text += '\n</details>\n';
+            text += '<!--REF_END-->\n';
             
             return text;
         }

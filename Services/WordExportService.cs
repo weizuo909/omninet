@@ -174,8 +174,16 @@ namespace OMNINET.Services
                     html.AppendLine($"        <div class='message-content'>");
                     if (options.RenderMarkdown && !string.IsNullOrEmpty(message.Content))
                     {
-                        var renderedHtml = Markdown.ToHtml(message.Content, _markdownPipeline);
-                        html.AppendLine($"            {renderedHtml}");
+                        try
+                        {
+                            var renderedHtml = Markdown.ToHtml(message.Content, _markdownPipeline);
+                            html.AppendLine($"            {renderedHtml}");
+                        }
+                        catch (ArgumentException)
+                        {
+                            // Markdig 解析失败（如嵌套过深），回退到纯文本
+                            html.AppendLine($"            <p>{HtmlEncode(message.Content).Replace("\n", "<br/>")}</p>");
+                        }
                     }
                     else
                     {
