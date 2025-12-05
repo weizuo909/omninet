@@ -3007,7 +3007,7 @@
                                                       Margin="0,0,0,16">
                                                 <Run Text="一键导出/导入"/>
                                                 <Run Text="所有数据" FontWeight="SemiBold"/>
-                                                <Run Text="，包括：API配置、全局配置、快捷短语、聊天记录、托盘设置、界面布局、模型库配置、图片附件。自动打包为ZIP文件。"/>
+                                                <Run Text="，包括：智能体配置、全局配置、快捷短语、聊天记录、托盘设置、界面布局、模型库、图片附件、专家模式、Metaso专题库、主题设置、导出设置、用户头像等14项数据。自动打包为ZIP文件。"/>
                                             </TextBlock>
                                             
                                             <!-- 操作按钮 -->
@@ -3810,6 +3810,333 @@
                                                            FontSize="12"/>
                                                 </UniformGrid>
                                             </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    
+                                    <!-- 🧠 专家模式配置模块 -->
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="10"
+                                           Padding="18"
+                                           Margin="0,0,8,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="🧠" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="专家模式" 
+                                                                  FontSize="15" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="Expert Mode" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,1,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="TxtExpertConfigCount"
+                                                              Text="0"
+                                                              FontSize="24"
+                                                              Foreground="#E91E63"
+                                                              FontWeight="Bold"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock Text=" 个配置" 
+                                                              FontSize="13"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="专家模式API配置，包含自定义API端点、请求格式等设置" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
+                                            
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="3">
+                                                <Button Content="📤 导出"
+                                                       Click="ExportExpertConfigs_Click"
+                                                       ToolTip="导出专家模式配置到JSON文件"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="0,0,6,0"/>
+                                                <Button Content="📥 导入"
+                                                       Click="ImportExpertConfigs_Click"
+                                                       ToolTip="从JSON文件导入专家模式配置"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,6,0"/>
+                                                <Button Content="🗑️ 清理"
+                                                       Click="CleanExpertConfigs_Click"
+                                                       ToolTip="删除所有专家模式配置"
+                                                       Style="{StaticResource DangerButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
+                                    
+                                    <!-- 📚 Metaso专题库模块 -->
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="10"
+                                           Padding="18"
+                                           Margin="8,0,0,16">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="📚" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="Metaso专题库" 
+                                                                  FontSize="15" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="Metaso Topics" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,1,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="TxtMetasoTopicCount"
+                                                              Text="0"
+                                                              FontSize="24"
+                                                              Foreground="#00BCD4"
+                                                              FontWeight="Bold"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock Text=" 个专题" 
+                                                              FontSize="13"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="Metaso专题知识库配置，包含专题ID、名称、描述等信息" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
+                                            
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="3">
+                                                <Button Content="📤 导出"
+                                                       Click="ExportMetasoTopics_Click"
+                                                       ToolTip="导出Metaso专题库到JSON文件"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="0,0,6,0"/>
+                                                <Button Content="📥 导入"
+                                                       Click="ImportMetasoTopics_Click"
+                                                       ToolTip="从JSON文件导入Metaso专题库"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,6,0"/>
+                                                <Button Content="🗑️ 清理"
+                                                       Click="CleanMetasoTopics_Click"
+                                                       ToolTip="删除所有Metaso专题"
+                                                       Style="{StaticResource DangerButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
+                                    
+                                    <!-- 👤 用户头像模块 -->
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="10"
+                                           Padding="18"
+                                           Margin="0,0,8,0">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="👤" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="用户头像" 
+                                                                  FontSize="15" 
+                                                                  FontWeight="Bold"
+                                                                  Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="User Avatars" 
+                                                                  FontSize="11" 
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Opacity="0.7"
+                                                                  Margin="0,1,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="TxtAvatarCount"
+                                                              Text="0"
+                                                              FontSize="24"
+                                                              Foreground="#795548"
+                                                              FontWeight="Bold"
+                                                              VerticalAlignment="Center"/>
+                                                    <TextBlock Text=" 个头像" 
+                                                              FontSize="13"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              VerticalAlignment="Center"
+                                                              Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="用户头像图片文件，支持批量导出导入" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
+                                            
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="3">
+                                                <Button Content="📤 导出"
+                                                       Click="ExportAvatars_Click"
+                                                       ToolTip="导出用户头像到ZIP文件"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="0,0,6,0"/>
+                                                <Button Content="📥 导入"
+                                                       Click="ImportAvatars_Click"
+                                                       ToolTip="从ZIP文件导入用户头像"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,6,0"/>
+                                                <Button Content="📂 打开"
+                                                       Click="OpenAvatarsFolder_Click"
+                                                       ToolTip="打开头像文件夹"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
+                                    
+                                    <!-- 🎨 主题导出模块 -->
+                                    <Border Background="{DynamicResource ContentBackgroundBrush}"
+                                           BorderBrush="{DynamicResource BorderBrush}"
+                                           BorderThickness="1"
+                                           CornerRadius="10"
+                                           Padding="18"
+                                           Margin="8,0,0,0">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="{DynamicResource ShadowColor}" Direction="315" ShadowDepth="2" Opacity="0.15" BlurRadius="8"/>
+                                        </Border.Effect>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+                                                <TextBlock Text="🎨" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="主题与导出设置" 
+                                                              FontSize="15" 
+                                                              FontWeight="Bold"
+                                                              Foreground="{DynamicResource TextBrush}"/>
+                                                    <TextBlock Text="Theme &amp; Export Settings" 
+                                                              FontSize="11" 
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                                              Opacity="0.7"
+                                                              Margin="0,1,0,0"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            
+                                            <TextBlock Grid.Row="1" 
+                                                      Text="主题设置（字体、背景、颜色）和导出设置（模板、格式选项）" 
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      TextWrapping="Wrap"
+                                                      LineHeight="16"
+                                                      Margin="0,0,0,14"/>
+                                            
+                                            <UniformGrid Grid.Row="2" Rows="1" Columns="3">
+                                                <Button Content="📤 导出"
+                                                       Click="ExportThemeAndExportSettings_Click"
+                                                       ToolTip="导出主题和导出设置到JSON文件"
+                                                       Style="{StaticResource SecondaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="0,0,6,0"/>
+                                                <Button Content="📥 导入"
+                                                       Click="ImportThemeAndExportSettings_Click"
+                                                       ToolTip="从JSON文件导入主题和导出设置"
+                                                       Style="{StaticResource PrimaryButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,6,0"/>
+                                                <Button Content="🔄 重置"
+                                                       Click="ResetThemeAndExportSettings_Click"
+                                                       ToolTip="重置为默认设置"
+                                                       Style="{StaticResource DangerButtonStyle}"
+                                                       Height="42"
+                                                       FontSize="13"
+                                                       Margin="6,0,0,0"/>
+                                            </UniformGrid>
                                         </Grid>
                                     </Border>
                                     

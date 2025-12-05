@@ -3584,6 +3584,31 @@ namespace OMNINET.Views
                 TxtActivationStatus.Foreground = new SolidColorBrush(isActivated ? 
                     (Color)ColorConverter.ConvertFromString("#4CAF50") :
                     (Color)ColorConverter.ConvertFromString("#F44336"));
+                
+                // ⭐ 专家模式配置数量
+                TxtExpertConfigCount.Text = _appData.ExpertConfigs?.Count.ToString() ?? "0";
+                
+                // ⭐ Metaso专题库数量
+                TxtMetasoTopicCount.Text = _appData.MetasoTopics?.Count.ToString() ?? "0";
+                
+                // ⭐ 用户头像数量
+                try
+                {
+                    var avatarsFolder = Path.Combine(Services.DataService.GetDataFolderPath(), "Avatars");
+                    if (Directory.Exists(avatarsFolder))
+                    {
+                        var avatarFiles = Directory.GetFiles(avatarsFolder, "*.*", SearchOption.AllDirectories);
+                        TxtAvatarCount.Text = avatarFiles.Length.ToString();
+                    }
+                    else
+                    {
+                        TxtAvatarCount.Text = "0";
+                    }
+                }
+                catch
+                {
+                    TxtAvatarCount.Text = "0";
+                }
             }
             catch (Exception ex)
             {
@@ -3856,15 +3881,84 @@ namespace OMNINET.Views
                             }
                         }
 
-                        // 9. 创建说明文件
+                        // 9. ⭐ 导出专家模式配置
+                        if (_appData.ExpertConfigs != null && _appData.ExpertConfigs.Count > 0)
+                        {
+                            var expertJson = JsonConvert.SerializeObject(_appData.ExpertConfigs, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "expert_configs.json"), expertJson);
+                            exportSummary.AppendLine($"✓ 专家模式：{_appData.ExpertConfigs.Count} 个配置");
+                            exportedCount++;
+                        }
+
+                        // 10. ⭐ 导出Metaso专题库
+                        if (_appData.MetasoTopics != null && _appData.MetasoTopics.Count > 0)
+                        {
+                            var metasoJson = JsonConvert.SerializeObject(_appData.MetasoTopics, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "metaso_topics.json"), metasoJson);
+                            exportSummary.AppendLine($"✓ Metaso专题库：{_appData.MetasoTopics.Count} 个专题");
+                            exportedCount++;
+                        }
+
+                        // 11. ⭐ 导出主题设置
+                        if (_appData.ThemeSettings != null)
+                        {
+                            var themeJson = JsonConvert.SerializeObject(_appData.ThemeSettings, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "theme_settings.json"), themeJson);
+                            exportSummary.AppendLine($"✓ 主题设置：字体、背景、颜色等");
+                            exportedCount++;
+                        }
+
+                        // 12. ⭐ 导出导出设置
+                        if (_appData.ExportSettings != null)
+                        {
+                            var exportSettingsJson = JsonConvert.SerializeObject(_appData.ExportSettings, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "export_settings.json"), exportSettingsJson);
+                            exportSummary.AppendLine($"✓ 导出设置：模板路径、格式选项等");
+                            exportedCount++;
+                        }
+
+                        // 13. ⭐ 导出模型分类排序
+                        if (_appData.ModelCategorySortOrder != null && _appData.ModelCategorySortOrder.Count > 0)
+                        {
+                            var categorySortJson = JsonConvert.SerializeObject(_appData.ModelCategorySortOrder, Formatting.Indented);
+                            File.WriteAllText(Path.Combine(tempDir, "model_category_sort.json"), categorySortJson);
+                            exportSummary.AppendLine($"✓ 模型分类排序：{_appData.ModelCategorySortOrder.Count} 个分类");
+                            exportedCount++;
+                        }
+
+                        // 14. ⭐ 导出用户头像
+                        var avatarsFolder = Path.Combine(Services.DataService.GetDataFolderPath(), "Avatars");
+                        if (Directory.Exists(avatarsFolder))
+                        {
+                            var avatarFiles = Directory.GetFiles(avatarsFolder, "*.*", SearchOption.AllDirectories);
+                            if (avatarFiles.Length > 0)
+                            {
+                                var avatarsDir = Path.Combine(tempDir, "Avatars");
+                                Directory.CreateDirectory(avatarsDir);
+                                
+                                long totalAvatarSize = 0;
+                                foreach (var file in avatarFiles)
+                                {
+                                    var fileName = Path.GetFileName(file);
+                                    var destFile = Path.Combine(avatarsDir, fileName);
+                                    File.Copy(file, destFile, true);
+                                    totalAvatarSize += new FileInfo(file).Length;
+                                }
+                                
+                                var avatarSizeKB = totalAvatarSize / 1024.0;
+                                exportSummary.AppendLine($"✓ 用户头像：{avatarFiles.Length} 个文件 ({avatarSizeKB:F2} KB)");
+                                exportedCount++;
+                            }
+                        }
+
+                        // 15. 创建说明文件
                         var readmeContent = "AIPT 完整数据备份\n" +
                             "====================\n\n" +
                             $"备份时间：{DateTime.Now:yyyy年MM月dd日 HH:mm:ss}\n\n" +
                             "📦 备份内容：\n" +
                             "━━━━━━━━━━━━━━━━━━━━\n" +
-                            "1. api_configs.json - API配置信息\n" +
-                            "   包含所有API密钥、模型设置、自定义排序\n" +
-                            "   ⭐ 排序信息（SortOrder）会被保存和恢复\n\n" +
+                            "1. api_configs.json - 智能体配置信息\n" +
+                            "   包含所有API密钥、模型设置、自定义排序\n\n" +
                             "2. user_profile.json - 全局配置\n" +
                             "   包含系统提示词、用户信息\n\n" +
                             "3. quick_phrases.json - 快捷短语\n" +
@@ -3872,13 +3966,25 @@ namespace OMNINET.Views
                             "4. conversations.json - 聊天记录\n" +
                             "   包含所有对话历史和分组\n\n" +
                             "5. tray_settings.json - 托盘设置\n" +
-                            "   包含快捷键、主题、激活密钥\n\n" +
+                            "   包含快捷键、主题模式、激活密钥\n\n" +
                             "6. ui_layout.json - 界面布局\n" +
-                            "   包含窗口大小、位置、侧边栏宽度、分割线位置\n\n" +
-                            "7. models.json - 模型库配置 ⭐新增\n" +
+                            "   包含窗口大小、位置、侧边栏宽度\n\n" +
+                            "7. models.json - 模型库配置\n" +
                             "   包含所有模型信息、分类、价格、排序\n\n" +
                             "8. Attachments/ - 图片附件文件夹\n" +
                             "   包含所有聊天中上传的图片\n\n" +
+                            "9. expert_configs.json - 专家模式配置 ⭐新增\n" +
+                            "   包含所有专家模式API配置\n\n" +
+                            "10. metaso_topics.json - Metaso专题库 ⭐新增\n" +
+                            "    包含所有Metaso专题信息\n\n" +
+                            "11. theme_settings.json - 主题设置 ⭐新增\n" +
+                            "    包含字体、背景、颜色、透明度等\n\n" +
+                            "12. export_settings.json - 导出设置 ⭐新增\n" +
+                            "    包含导出模板、格式选项等\n\n" +
+                            "13. model_category_sort.json - 模型分类排序 ⭐新增\n" +
+                            "    包含模型分类的自定义顺序\n\n" +
+                            "14. Avatars/ - 用户头像文件夹 ⭐新增\n" +
+                            "    包含所有用户头像图片\n\n" +
                             "📥 导入方法：\n" +
                             "━━━━━━━━━━━━━━━━━━━━\n" +
                             "1. 打开 AIPT 应用程序\n" +
@@ -3892,15 +3998,15 @@ namespace OMNINET.Views
                             "• 导入会完全覆盖当前所有数据\n" +
                             "• 强烈建议导入前先导出当前数据作为备份\n" +
                             "• 导入后会自动实时刷新，无需重启应用\n" +
-                            "• API配置的排序会被完整恢复\n" +
-                            "• 图片附件会自动恢复到正确位置\n" +
+                            "• 所有配置的排序会被完整恢复\n" +
+                            "• 图片和头像会自动恢复到正确位置\n" +
                             "• 激活密钥会被恢复（如果原备份已激活）\n\n" +
                             "📝 技术说明：\n" +
                             "━━━━━━━━━━━━━━━━━━━━\n" +
                             "- 文件格式：ZIP压缩包\n" +
                             "- 数据格式：JSON + 二进制文件\n" +
-                            "- 兼容版本：AIPT v3.5+\n" +
-                            "- 备份类型：完整备份（包含所有数据和排序信息）\n";
+                            "- 兼容版本：AIPT v3.9+\n" +
+                            "- 备份类型：完整备份（包含所有数据）\n";
                         File.WriteAllText(Path.Combine(tempDir, "README.txt"), readmeContent, Encoding.UTF8);
 
                         // 创建ZIP压缩包
@@ -3951,14 +4057,20 @@ namespace OMNINET.Views
                 var result = MessageBox.Show(
                     "⚠️ 警告：导入数据会完全覆盖当前所有配置和记录！\n\n" +
                     "包括：\n" +
-                    "• API配置和密钥（含自定义排序）\n" +
+                    "• 智能体配置和密钥（含自定义排序）\n" +
                     "• 全局配置（系统提示词、用户信息）\n" +
                     "• 快捷短语和分类\n" +
                     "• 聊天记录和分组\n" +
                     "• 托盘设置（快捷键、主题、激活密钥）\n" +
-                    "• 界面布局（窗口大小位置、侧边栏宽度、分割线位置）\n" +
-                    "• 模型库配置（所有模型、分类、价格、排序）⭐新增\n" +
-                    "• 图片附件\n\n" +
+                    "• 界面布局（窗口大小位置、侧边栏宽度）\n" +
+                    "• 模型库配置（所有模型、分类、价格、排序）\n" +
+                    "• 图片附件\n" +
+                    "• 专家模式配置 ⭐\n" +
+                    "• Metaso专题库 ⭐\n" +
+                    "• 主题设置（字体、背景、颜色等）⭐\n" +
+                    "• 导出设置（模板、格式选项等）⭐\n" +
+                    "• 模型分类排序 ⭐\n" +
+                    "• 用户头像 ⭐\n\n" +
                     "⚠️ 强烈建议在导入前先导出当前数据作为备份！\n\n" +
                     "确定要继续吗？",
                     "确认导入 - 将覆盖所有数据",
@@ -4195,6 +4307,106 @@ namespace OMNINET.Views
                             }
                         }
 
+                        // 9. ⭐ 导入专家模式配置
+                        var expertConfigFile = Path.Combine(tempDir, "expert_configs.json");
+                        if (File.Exists(expertConfigFile))
+                        {
+                            var json = File.ReadAllText(expertConfigFile);
+                            var expertConfigs = JsonConvert.DeserializeObject<List<ExpertConfig>>(json);
+                            if (expertConfigs != null && expertConfigs.Count > 0)
+                            {
+                                _appData.ExpertConfigs.Clear();
+                                foreach (var config in expertConfigs)
+                                    _appData.ExpertConfigs.Add(config);
+                                importSummary.AppendLine($"✓ 专家模式：{expertConfigs.Count} 个配置");
+                                importedCount++;
+                            }
+                        }
+
+                        // 10. ⭐ 导入Metaso专题库
+                        var metasoTopicsFile = Path.Combine(tempDir, "metaso_topics.json");
+                        if (File.Exists(metasoTopicsFile))
+                        {
+                            var json = File.ReadAllText(metasoTopicsFile);
+                            var metasoTopics = JsonConvert.DeserializeObject<List<MetasoTopic>>(json);
+                            if (metasoTopics != null && metasoTopics.Count > 0)
+                            {
+                                _appData.MetasoTopics.Clear();
+                                foreach (var topic in metasoTopics)
+                                    _appData.MetasoTopics.Add(topic);
+                                importSummary.AppendLine($"✓ Metaso专题库：{metasoTopics.Count} 个专题");
+                                importedCount++;
+                            }
+                        }
+
+                        // 11. ⭐ 导入主题设置
+                        var themeSettingsFile = Path.Combine(tempDir, "theme_settings.json");
+                        if (File.Exists(themeSettingsFile))
+                        {
+                            var json = File.ReadAllText(themeSettingsFile);
+                            var themeSettings = JsonConvert.DeserializeObject<Models.ThemeSettings>(json);
+                            if (themeSettings != null)
+                            {
+                                _appData.ThemeSettings = themeSettings;
+                                importSummary.AppendLine($"✓ 主题设置：字体、背景、颜色等");
+                                importedCount++;
+                            }
+                        }
+
+                        // 12. ⭐ 导入导出设置
+                        var exportSettingsFile = Path.Combine(tempDir, "export_settings.json");
+                        if (File.Exists(exportSettingsFile))
+                        {
+                            var json = File.ReadAllText(exportSettingsFile);
+                            var exportSettings = JsonConvert.DeserializeObject<Models.ExportSettings>(json);
+                            if (exportSettings != null)
+                            {
+                                _appData.ExportSettings = exportSettings;
+                                importSummary.AppendLine($"✓ 导出设置：模板路径、格式选项等");
+                                importedCount++;
+                            }
+                        }
+
+                        // 13. ⭐ 导入模型分类排序
+                        var categorySortFile = Path.Combine(tempDir, "model_category_sort.json");
+                        if (File.Exists(categorySortFile))
+                        {
+                            var json = File.ReadAllText(categorySortFile);
+                            var categorySortOrder = JsonConvert.DeserializeObject<List<string>>(json);
+                            if (categorySortOrder != null && categorySortOrder.Count > 0)
+                            {
+                                _appData.ModelCategorySortOrder = categorySortOrder;
+                                importSummary.AppendLine($"✓ 模型分类排序：{categorySortOrder.Count} 个分类");
+                                importedCount++;
+                            }
+                        }
+
+                        // 14. ⭐ 导入用户头像
+                        var avatarsSourceDir = Path.Combine(tempDir, "Avatars");
+                        if (Directory.Exists(avatarsSourceDir))
+                        {
+                            var avatarFiles = Directory.GetFiles(avatarsSourceDir, "*.*", SearchOption.AllDirectories);
+                            if (avatarFiles.Length > 0)
+                            {
+                                var avatarsTargetDir = Path.Combine(Services.DataService.GetDataFolderPath(), "Avatars");
+                                if (!Directory.Exists(avatarsTargetDir))
+                                    Directory.CreateDirectory(avatarsTargetDir);
+                                
+                                long totalAvatarSize = 0;
+                                foreach (var file in avatarFiles)
+                                {
+                                    var fileName = Path.GetFileName(file);
+                                    var destFile = Path.Combine(avatarsTargetDir, fileName);
+                                    File.Copy(file, destFile, true);
+                                    totalAvatarSize += new FileInfo(file).Length;
+                                }
+                                
+                                var avatarSizeKB = totalAvatarSize / 1024.0;
+                                importSummary.AppendLine($"✓ 用户头像：{avatarFiles.Length} 个文件 ({avatarSizeKB:F2} KB)");
+                                importedCount++;
+                            }
+                        }
+
                         if (importedCount == 0)
                         {
                             MessageBox.Show(
@@ -4213,6 +4425,12 @@ namespace OMNINET.Views
                         LoadUserProfile();
                         LoadQuickPhrases();
                         LoadDataManagementStats();
+                        
+                        // ⭐ 刷新专家模式配置
+                        LoadExpertConfigs();
+                        
+                        // ⭐ 刷新主题设置
+                        LoadThemeSettings();
                         
                         // ⭐⭐ 强制同步刷新图片统计（确保导入的图片立即显示）
                         UpdateAttachmentStatistics(true);
@@ -4238,6 +4456,15 @@ namespace OMNINET.Views
                             
                             // 刷新快捷短语
                             mainWindow.RefreshQuickPhrasesInChat();
+                            
+                            // ⭐ 刷新专家模式到 WebView
+                            mainWindow.RefreshExpertConfigs();
+                            
+                            // ⭐ 应用导入的主题设置
+                            if (_appData.ThemeSettings != null)
+                            {
+                                Helpers.ThemeApplier.ApplyThemeSettings(mainWindow, _appData.ThemeSettings);
+                            }
                         }
 
                         importSummary.AppendLine($"\n✅ 数据已保存并实时刷新！");
@@ -5283,6 +5510,430 @@ namespace OMNINET.Views
                     MessageBoxButton.OK,
                     MessageBoxImage.Error
                 );
+            }
+        }
+
+        #endregion
+
+        #region 专家模式/Metaso专题/头像/主题 数据管理
+
+        /// <summary>
+        /// 导出专家模式配置
+        /// </summary>
+        private void ExportExpertConfigs_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.ExpertConfigs == null || _appData.ExpertConfigs.Count == 0)
+                {
+                    MessageBox.Show("没有专家模式配置可导出", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"ExpertConfigs_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = JsonConvert.SerializeObject(_appData.ExpertConfigs, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+                    MessageBox.Show($"✅ 已导出 {_appData.ExpertConfigs.Count} 个专家模式配置", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导入专家模式配置
+        /// </summary>
+        private void ImportExpertConfigs_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var configs = JsonConvert.DeserializeObject<List<ExpertConfig>>(json);
+                    if (configs != null && configs.Count > 0)
+                    {
+                        _appData.ExpertConfigs.Clear();
+                        foreach (var config in configs)
+                            _appData.ExpertConfigs.Add(config);
+
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+                        LoadDataManagementStats();
+                        LoadExpertConfigs();
+
+                        MessageBox.Show($"✅ 已导入 {configs.Count} 个专家模式配置", "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导入失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 清理专家模式配置
+        /// </summary>
+        private void CleanExpertConfigs_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.ExpertConfigs == null || _appData.ExpertConfigs.Count == 0)
+                {
+                    MessageBox.Show("没有专家模式配置可清理", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var result = MessageBox.Show($"确定要删除所有 {_appData.ExpertConfigs.Count} 个专家模式配置吗？", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (result == MessageBoxResult.Yes)
+                {
+                    int count = _appData.ExpertConfigs.Count;
+                    _appData.ExpertConfigs.Clear();
+
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+                    LoadDataManagementStats();
+                    LoadExpertConfigs();
+
+                    MessageBox.Show($"✅ 已删除 {count} 个专家模式配置", "清理成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"清理失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导出Metaso专题库
+        /// </summary>
+        private void ExportMetasoTopics_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.MetasoTopics == null || _appData.MetasoTopics.Count == 0)
+                {
+                    MessageBox.Show("没有Metaso专题可导出", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"MetasoTopics_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = JsonConvert.SerializeObject(_appData.MetasoTopics, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+                    MessageBox.Show($"✅ 已导出 {_appData.MetasoTopics.Count} 个Metaso专题", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导入Metaso专题库
+        /// </summary>
+        private void ImportMetasoTopics_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var topics = JsonConvert.DeserializeObject<List<MetasoTopic>>(json);
+                    if (topics != null && topics.Count > 0)
+                    {
+                        _appData.MetasoTopics.Clear();
+                        foreach (var topic in topics)
+                            _appData.MetasoTopics.Add(topic);
+
+                        var dataService = new Services.DataService();
+                        dataService.SaveData(_appData);
+                        LoadDataManagementStats();
+
+                        MessageBox.Show($"✅ 已导入 {topics.Count} 个Metaso专题", "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导入失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 清理Metaso专题库
+        /// </summary>
+        private void CleanMetasoTopics_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_appData.MetasoTopics == null || _appData.MetasoTopics.Count == 0)
+                {
+                    MessageBox.Show("没有Metaso专题可清理", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var result = MessageBox.Show($"确定要删除所有 {_appData.MetasoTopics.Count} 个Metaso专题吗？", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (result == MessageBoxResult.Yes)
+                {
+                    int count = _appData.MetasoTopics.Count;
+                    _appData.MetasoTopics.Clear();
+
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+                    LoadDataManagementStats();
+
+                    MessageBox.Show($"✅ 已删除 {count} 个Metaso专题", "清理成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"清理失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导出用户头像
+        /// </summary>
+        private void ExportAvatars_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var avatarsFolder = Path.Combine(Services.DataService.GetDataFolderPath(), "Avatars");
+                if (!Directory.Exists(avatarsFolder) || Directory.GetFiles(avatarsFolder).Length == 0)
+                {
+                    MessageBox.Show("没有用户头像可导出", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"Avatars_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".zip",
+                    Filter = "ZIP 压缩包 (*.zip)|*.zip"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    if (File.Exists(dialog.FileName))
+                        File.Delete(dialog.FileName);
+                    ZipFile.CreateFromDirectory(avatarsFolder, dialog.FileName, CompressionLevel.Optimal, false);
+                    var files = Directory.GetFiles(avatarsFolder);
+                    MessageBox.Show($"✅ 已导出 {files.Length} 个用户头像到ZIP文件", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导入用户头像
+        /// </summary>
+        private void ImportAvatars_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".zip",
+                    Filter = "ZIP 压缩包 (*.zip)|*.zip"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var avatarsFolder = Path.Combine(Services.DataService.GetDataFolderPath(), "Avatars");
+                    if (!Directory.Exists(avatarsFolder))
+                        Directory.CreateDirectory(avatarsFolder);
+
+                    var tempDir = Path.Combine(Path.GetTempPath(), $"AvatarsImport_{Guid.NewGuid()}");
+                    Directory.CreateDirectory(tempDir);
+
+                    try
+                    {
+                        ZipFile.ExtractToDirectory(dialog.FileName, tempDir);
+                        var files = Directory.GetFiles(tempDir, "*.*", SearchOption.AllDirectories);
+                        foreach (var file in files)
+                        {
+                            var destFile = Path.Combine(avatarsFolder, Path.GetFileName(file));
+                            File.Copy(file, destFile, true);
+                        }
+
+                        LoadDataManagementStats();
+                        MessageBox.Show($"✅ 已导入 {files.Length} 个用户头像", "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    finally
+                    {
+                        if (Directory.Exists(tempDir))
+                            Directory.Delete(tempDir, true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导入失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 打开头像文件夹
+        /// </summary>
+        private void OpenAvatarsFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var avatarsFolder = Path.Combine(Services.DataService.GetDataFolderPath(), "Avatars");
+                if (!Directory.Exists(avatarsFolder))
+                    Directory.CreateDirectory(avatarsFolder);
+                System.Diagnostics.Process.Start("explorer.exe", avatarsFolder);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"打开文件夹失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导出主题和导出设置
+        /// </summary>
+        private void ExportThemeAndExportSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    FileName = $"ThemeExportSettings_{DateTime.Now:yyyyMMdd_HHmmss}",
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var settings = new
+                    {
+                        ThemeSettings = _appData.ThemeSettings,
+                        ExportSettings = _appData.ExportSettings
+                    };
+                    var json = JsonConvert.SerializeObject(settings, Formatting.Indented);
+                    File.WriteAllText(dialog.FileName, json);
+                    MessageBox.Show("✅ 已导出主题和导出设置", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 导入主题和导出设置
+        /// </summary>
+        private void ImportThemeAndExportSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    DefaultExt = ".json",
+                    Filter = "JSON 文件 (*.json)|*.json"
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var json = File.ReadAllText(dialog.FileName);
+                    var settings = JsonConvert.DeserializeObject<dynamic>(json);
+                    
+                    if (settings?.ThemeSettings != null)
+                    {
+                        _appData.ThemeSettings = JsonConvert.DeserializeObject<ThemeSettings>(settings.ThemeSettings.ToString());
+                    }
+                    if (settings?.ExportSettings != null)
+                    {
+                        _appData.ExportSettings = JsonConvert.DeserializeObject<ExportSettings>(settings.ExportSettings.ToString());
+                    }
+
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+                    LoadThemeSettings();
+
+                    // 应用主题
+                    var mainWindow = Application.Current.MainWindow as MainWindow;
+                    if (mainWindow != null && _appData.ThemeSettings != null)
+                    {
+                        Helpers.ThemeApplier.ApplyThemeSettings(mainWindow, _appData.ThemeSettings);
+                    }
+
+                    MessageBox.Show("✅ 已导入主题和导出设置", "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导入失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 重置主题和导出设置
+        /// </summary>
+        private void ResetThemeAndExportSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var result = MessageBox.Show("确定要重置主题和导出设置为默认值吗？", "确认重置", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (result == MessageBoxResult.Yes)
+                {
+                    _appData.ThemeSettings = new ThemeSettings();
+                    _appData.ExportSettings = new ExportSettings();
+
+                    var dataService = new Services.DataService();
+                    dataService.SaveData(_appData);
+                    LoadThemeSettings();
+
+                    // 应用默认主题
+                    var mainWindow = Application.Current.MainWindow as MainWindow;
+                    if (mainWindow != null)
+                    {
+                        Helpers.ThemeApplier.ApplyThemeSettings(mainWindow, _appData.ThemeSettings);
+                    }
+
+                    MessageBox.Show("✅ 已重置主题和导出设置为默认值", "重置成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"重置失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
