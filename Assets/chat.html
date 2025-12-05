@@ -750,53 +750,71 @@
         .expert-chip {
             display: flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 8px 4px 10px;
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(109, 40, 217, 0.1) 100%);
-            border: 1px solid rgba(139, 92, 246, 0.3);
-            border-radius: 24px;
+            gap: 4px;
+            padding: 4px 6px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
             transition: all 0.2s ease;
         }
         
         .expert-chip:hover {
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(109, 40, 217, 0.2) 100%);
-            border-color: rgba(139, 92, 246, 0.5);
-            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.15);
+            border-color: var(--accent-color);
         }
         
         .expert-chip.active {
-            background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
-            border-color: transparent;
-            box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4);
-            animation: expert-pulse 2s ease-in-out infinite;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(109, 40, 217, 0.15) 100%);
+            border-color: var(--accent-color);
         }
         
-        .expert-chip.active .chip-icon,
-        .expert-chip.active #expertSelect {
-            color: white;
+        /* ⭐ 专家模式开关按钮 */
+        .expert-toggle {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            cursor: pointer;
+            border-radius: 16px;
+            transition: all 0.2s ease;
         }
         
-        .expert-chip .chip-icon {
-            font-size: 14px;
-            flex-shrink: 0;
+        .expert-toggle:hover {
+            background: rgba(139, 92, 246, 0.1);
         }
         
-        /* 专家模式标签 */
-        .expert-label {
+        .expert-toggle-icon {
+            font-size: 16px;
+            filter: grayscale(100%) sepia(100%) hue-rotate(-50deg) saturate(600%);  /* 红色 */
+            transition: all 0.3s ease;
+        }
+        
+        .expert-chip.active .expert-toggle-icon {
+            filter: grayscale(100%) sepia(100%) hue-rotate(80deg) saturate(500%);  /* 绿色 */
+        }
+        
+        .expert-toggle-label {
             font-size: 12px;
             font-weight: 600;
             color: var(--text-secondary);
             white-space: nowrap;
         }
         
-        .expert-chip.active .expert-label {
-            color: white;
+        .expert-chip.active .expert-toggle-label {
+            color: var(--accent-color);
         }
         
         /* 自定义专家下拉框样式 */
         .expert-dropdown {
             position: relative;
             cursor: pointer;
+            display: none;  /* 默认隐藏，只在启用时显示 */
+            border-left: 1px solid var(--border-color);
+            margin-left: 4px;
+            padding-left: 4px;
+        }
+        
+        .expert-chip.active .expert-dropdown {
+            display: flex;  /* 启用时显示 */
         }
         
         .expert-selected {
@@ -806,11 +824,13 @@
             padding: 4px 8px;
             font-size: 12px;
             font-weight: 500;
-            color: var(--text-secondary);
+            color: var(--text-primary);
+            transition: all 0.15s ease;
+            border-radius: 12px;
         }
         
-        .expert-chip.active .expert-selected {
-            color: white;
+        .expert-selected:hover {
+            background: rgba(139, 92, 246, 0.1);
         }
         
         .expert-icon {
@@ -819,83 +839,112 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 14px;
+            font-size: 12px;
         }
         
         .expert-icon img {
-            width: 18px;
-            height: 18px;
+            width: 16px;
+            height: 16px;
             object-fit: contain;
             border-radius: 3px;
         }
         
         .expert-arrow {
             font-size: 8px;
-            margin-left: 2px;
-            opacity: 0.6;
-            color: inherit;
+            opacity: 0.5;
+            color: var(--text-secondary);
+            transition: transform 0.2s ease;
+        }
+        
+        .expert-dropdown:hover .expert-arrow {
+            opacity: 1;
         }
         
         .expert-options {
             display: none;
             position: absolute;
-            top: 100%;
+            bottom: 100%;  /* ⭐ 向上展开 */
             left: 0;
-            min-width: 160px;
+            min-width: 180px;
             max-height: 300px;
             overflow-y: auto;
             background: var(--bg-primary);
             border: 1px solid var(--border-color);
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border-radius: 12px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);  /* ⭐ 阴影向上 */
             z-index: 1000;
-            margin-top: 4px;
+            margin-bottom: 6px;  /* ⭐ 间距在底部 */
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
         
         .expert-options.show {
             display: block;
+            animation: slideUp 0.15s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         
         .expert-option {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 8px 12px;
+            gap: 10px;
+            padding: 10px 14px;
             cursor: pointer;
-            transition: background 0.15s, color 0.15s;
+            transition: all 0.15s ease;
             color: var(--text-primary);
+            border-radius: 8px;
+            margin: 4px;
         }
         
         .expert-option:hover {
             background: var(--bg-tertiary);
             color: var(--text-primary);
+            transform: translateX(2px);
         }
         
         .expert-option.selected {
-            background: var(--accent-color);
-            color: white;
+            background: linear-gradient(135deg, #8B5CF6, #6D28D9);
+            color: #ffffff !important;  /* 强制白色文字 */
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
         }
         
         .expert-option-icon {
-            width: 20px;
-            height: 20px;
+            width: 24px;
+            height: 24px;
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 16px;
             color: inherit;
+            background: var(--bg-secondary);
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+        
+        .expert-option.selected .expert-option-icon {
+            background: rgba(255,255,255,0.2);
+            color: #ffffff;
         }
         
         .expert-option-icon img {
             width: 20px;
             height: 20px;
             object-fit: contain;
-            border-radius: 3px;
+            border-radius: 4px;
         }
         
         .expert-option-name {
             font-size: 13px;
+            font-weight: 500;
             color: inherit;
+        }
+        
+        .expert-option.selected .expert-option-name {
+            color: #ffffff !important;
         }
 
         #expertSelect {
@@ -1004,33 +1053,121 @@
             flex-shrink: 0;
         }
         
-        #modelSelect {
-            padding: 5px 24px 5px 4px;
+        /* 自定义模型下拉框样式 */
+        .model-dropdown {
+            position: relative;
+            cursor: pointer;
+        }
+        
+        .model-selected {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
             font-size: 12px;
             font-weight: 500;
-            background: transparent;
-            border: none;
             color: var(--text-primary);
+            transition: all 0.15s ease;
+            min-width: 80px;
+            max-width: 180px;
+        }
+        
+        .model-selected:hover {
+            color: var(--accent-color);
+        }
+        
+        #modelSelectedText {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+        
+        .model-arrow {
+            font-size: 10px;
+            opacity: 0.5;
+            color: var(--accent-color);
+            transition: transform 0.2s ease;
+            flex-shrink: 0;
+        }
+        
+        .model-dropdown:hover .model-arrow {
+            opacity: 1;
+        }
+        
+        .model-options {
+            display: none;
+            position: absolute;
+            bottom: 100%;  /* 向上展开 */
+            right: 0;
+            min-width: 200px;
+            max-width: 280px;
+            max-height: 320px;
+            overflow-y: auto;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            z-index: 1000;
+            margin-bottom: 6px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        
+        .model-options.show {
+            display: block;
+            animation: slideUp 0.15s ease-out;
+        }
+        
+        .model-option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 14px;
             cursor: pointer;
-            min-width: 120px;
-            max-width: 200px;
-            outline: none;
-            appearance: none;
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M3 4.5L6 8l3-3.5H3z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 8px center;
-        }
-        
-        #modelSelect:focus {
-            outline: none;
-        }
-        
-        #modelSelect option {
-            background: var(--bg-secondary);
+            transition: all 0.15s ease;
             color: var(--text-primary);
-            padding: 8px;
+            border-radius: 8px;
+            margin: 4px;
+        }
+        
+        .model-option:hover {
+            background: var(--bg-tertiary);
+            transform: translateX(-2px);
+        }
+        
+        .model-option.selected {
+            background: linear-gradient(135deg, #8B5CF6, #6D28D9);
+            color: #ffffff !important;  /* 强制白色文字 */
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
+        }
+        
+        .model-option-name {
+            font-size: 13px;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .model-option.selected .model-option-name {
+            color: #ffffff !important;
+        }
+        
+        .model-option-price {
+            font-size: 10px;
+            padding: 2px 6px;
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            border-radius: 8px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        
+        .model-option.selected .model-option-price {
+            background: rgba(255,255,255,0.2);
+            color: #ffffff !important;
         }
         
         /* 模型价格提示 - 芯片徽章样式 */
@@ -2465,14 +2602,18 @@
             
             <!-- ⭐⭐⭐ 工具栏右侧：专家模式、定位、模型选择（现代化紧凑设计） -->
             <div class="toolbar-right">
-                <!-- 专家模式选择器 -->
-                <div id="expertChip" class="expert-chip" title="专家模式选择">
-                    <span class="expert-label">🧠专家模式</span>
-                    <!-- 自定义下拉框，支持图片图标 -->
+                <!-- 专家模式选择器（简化版：点击开关 + 下拉选择） -->
+                <div id="expertChip" class="expert-chip" title="点击切换专家模式">
+                    <!-- 开关按钮：点击切换启用/关闭 -->
+                    <div id="expertToggle" class="expert-toggle">
+                        <span class="expert-toggle-icon">🧠</span>
+                        <span class="expert-toggle-label">专家模式</span>
+                    </div>
+                    <!-- 专家选择下拉框（只在启用时显示） -->
                     <div id="expertDropdown" class="expert-dropdown">
                         <div id="expertSelected" class="expert-selected">
-                            <span id="expertSelectedIcon" class="expert-icon">🔴</span>
-                            <span id="expertSelectedText">关闭</span>
+                            <span id="expertSelectedIcon" class="expert-icon">🧠</span>
+                            <span id="expertSelectedText"></span>
                             <span class="expert-arrow">▼</span>
                         </div>
                         <div id="expertOptions" class="expert-options">
@@ -2490,14 +2631,22 @@
                     <span>定位</span>
                 </button>
                 
-                <!-- 模型选择区域 -->
-                <div class="model-chip">
+                <!-- 模型选择区域（自定义下拉框，向上展开） -->
+                <div id="modelChip" class="model-chip" title="选择AI模型">
                     <span class="chip-icon">🤖</span>
-                    <select id="modelSelect" title="选择AI模型">
-                        <option value="">加载中...</option>
-                    </select>
+                    <div id="modelDropdown" class="model-dropdown">
+                        <div id="modelSelected" class="model-selected">
+                            <span id="modelSelectedText">加载中...</span>
+                            <span class="model-arrow">▲</span>
+                        </div>
+                        <div id="modelOptions" class="model-options">
+                            <!-- 选项由 JavaScript 动态生成 -->
+                        </div>
+                    </div>
                     <span id="modelPrice" class="chip-badge"></span>
                 </div>
+                <!-- 隐藏的原生 select 用于兼容性 -->
+                <select id="modelSelect" style="display:none !important;"></select>
             </div>
         </div>
         
@@ -2747,21 +2896,67 @@
                         return restoreMathFormulas(htmlChunks.join('\n'), formulas);
                     }
                     
-                    // 流式输出的智能处理
+                    // ⭐⭐⭐ 流式输出的智能处理 - 增强版 ⭐⭐⭐
                     if (isStreaming) {
                         let fixedMarkdown = protectedMarkdown;
                         
+                        // 🔧 修复未闭合的代码块
+                        const codeBlockMatches = fixedMarkdown.match(/```/g);
+                        if (codeBlockMatches && codeBlockMatches.length % 2 !== 0) {
+                            // 奇数个 ```，说明有未闭合的代码块
+                            fixedMarkdown = fixedMarkdown + '\n```';
+                        }
+                        
+                        // 🔧 修复未闭合的行内代码
+                        const inlineCodeMatches = fixedMarkdown.match(/(?<!`)`(?!`)/g);
+                        if (inlineCodeMatches && inlineCodeMatches.length % 2 !== 0) {
+                            fixedMarkdown = fixedMarkdown + '`';
+                        }
+                        
+                        // 🔧 修复未闭合的粗体/斜体
+                        const boldMatches = fixedMarkdown.match(/\*\*/g);
+                        if (boldMatches && boldMatches.length % 2 !== 0) {
+                            fixedMarkdown = fixedMarkdown + '**';
+                        }
+                        const italicMatches = fixedMarkdown.match(/(?<!\*)\*(?!\*)/g);
+                        if (italicMatches && italicMatches.length % 2 !== 0) {
+                            fixedMarkdown = fixedMarkdown + '*';
+                        }
+                        
+                        // 🔧 修复未完成的链接语法 [text]( 或 [text
+                        if (/\[[^\]]*$/.test(fixedMarkdown)) {
+                            // 未闭合的方括号
+                            fixedMarkdown = fixedMarkdown + ']';
+                        }
+                        if (/\[[^\]]*\]\([^)]*$/.test(fixedMarkdown)) {
+                            // 未闭合的圆括号
+                            fixedMarkdown = fixedMarkdown + ')';
+                        }
+                        
+                        // 🔧 处理不完整的列表项（确保最后一行有完整的换行）
+                        if (!/\n$/.test(fixedMarkdown)) {
+                            fixedMarkdown = fixedMarkdown + '\n';
+                        }
+                        
                         // 检查是否有未闭合的表格
-                        const tableLines = protectedMarkdown.split('\n').filter(line => line.includes('|'));
+                        const tableLines = fixedMarkdown.split('\n').filter(line => line.includes('|'));
                         if (tableLines.length > 0) {
                             const lastLine = tableLines[tableLines.length - 1];
-                            if (lastLine.trim().endsWith('|')) {
-                                const html = marked.parse(fixedMarkdown);
-                                if (html && html.trim()) {
-                                    // 🔢 恢复数学公式
-                                    return restoreMathFormulas(html, formulas);
-                                }
+                            if (lastLine.trim() && !lastLine.trim().endsWith('|')) {
+                                // 表格行未完成，添加 |
+                                fixedMarkdown = fixedMarkdown + '|';
                             }
+                        }
+                        
+                        try {
+                            const html = marked.parse(fixedMarkdown);
+                            if (html && html.trim()) {
+                                // 🔢 恢复数学公式
+                                return restoreMathFormulas(html, formulas);
+                            }
+                        } catch (streamErr) {
+                            // 流式解析失败，尝试逐行解析
+                            console.warn('流式Markdown解析失败，尝试逐行解析');
                         }
                         
                         // 逐行解析（对超大数据只检查最后1000行）
@@ -2774,7 +2969,6 @@
                                 marked.parse([...validLines, ...checkLines.slice(0, i + 1)].join('\n'));
                                 validLines.push(checkLines[i]);
                             } catch {
-                                console.warn(`第 ${validLines.length + i + 1} 行可能有问题，暂时跳过`);
                                 break;
                             }
                         }
@@ -2961,11 +3155,13 @@
         // 当前流式输出的消息元素
         let currentStreamingMsg = null;
         
-        // 🚀🚀 流式输出节流控制 - 极速模式，最大化响应速度
+        // 🚀🚀 流式输出节流控制 - 平衡模式，兼顾速度和渲染质量
         let streamAnimationFrame = null;  // RAF ID
         let pendingStreamUpdate = false;
         let lastStreamUpdateTime = 0;
-        const MIN_STREAM_INTERVAL = 8;    // ⚡ 极速模式：最小间隔8ms（约120fps），最大化输出速度
+        let lastStreamLength = 0;         // 上次渲染时的内容长度
+        const MIN_STREAM_INTERVAL = 50;   // ⚡ 平衡模式：最小间隔50ms，减少不完整渲染
+        const MIN_CHUNK_SIZE = 20;        // 最小积累字符数才触发渲染
         
         // 发送按钮状态管理
         let isAIResponding = false;
@@ -3659,11 +3855,15 @@
                     modelName: modelName   // ⭐ 保存模型名称
                 };
                 
+                // 重置流式输出计数器
+                lastStreamLength = 0;
+                lastStreamUpdateTime = 0;
+                
                 this.scrollToBottom();
             },
             
             /**
-             * ⚡⚡ 追加流式内容块（极速模式 - 最大化响应速度）
+             * ⚡⚡ 追加流式内容块（平衡模式 - 兼顾速度和渲染质量）
              * @param {string} chunk - 文本块
              */
             appendStreamChunk(chunk) {
@@ -3673,25 +3873,31 @@
                     // 累积文本
                     currentStreamingMsg.rawText += chunk;
                     
-                    // ⚡ 极速模式：直接检查时间间隔，减少 RAF 嵌套
+                    const currentLength = currentStreamingMsg.rawText.length;
+                    const newChars = currentLength - lastStreamLength;
+                    
+                    // ⚡ 平衡模式：同时检查时间间隔和积累字符数
                     const now = performance.now();
                     const elapsed = now - lastStreamUpdateTime;
                     
-                    // 如果距离上次更新已经超过最小间隔，立即更新
-                    if (elapsed >= MIN_STREAM_INTERVAL) {
+                    // 只有满足时间间隔 AND 积累足够字符才触发渲染
+                    // 或者积累了很多字符（>200）则强制渲染
+                    const shouldUpdate = (elapsed >= MIN_STREAM_INTERVAL && newChars >= MIN_CHUNK_SIZE) || newChars > 200;
+                    
+                    if (shouldUpdate) {
                         lastStreamUpdateTime = now;
-                        // 🚀 使用单次 RAF 确保与渲染同步，但不再嵌套
+                        lastStreamLength = currentLength;
+                        // 🚀 使用单次 RAF 确保与渲染同步
                         if (!streamAnimationFrame) {
                             streamAnimationFrame = requestAnimationFrame(() => {
                                 streamAnimationFrame = null;
                                 this._performStreamUpdate();
                             });
                         } else {
-                            // 已有等待中的更新，标记需要更新
                             pendingStreamUpdate = true;
                         }
                     } else {
-                        // 间隔太短，合并到下一次更新
+                        // 条件不满足，标记待更新
                         pendingStreamUpdate = true;
                         if (!streamAnimationFrame) {
                             streamAnimationFrame = requestAnimationFrame(() => {
@@ -3699,6 +3905,7 @@
                                 if (pendingStreamUpdate) {
                                     pendingStreamUpdate = false;
                                     lastStreamUpdateTime = performance.now();
+                                    lastStreamLength = currentStreamingMsg?.rawText?.length || 0;
                                     this._performStreamUpdate();
                                 }
                             });
@@ -4530,6 +4737,13 @@
         const modelSelect = document.getElementById('modelSelect');
         const modelPrice = document.getElementById('modelPrice');
         
+        // ⭐⭐⭐ 自定义模型下拉框 DOM 元素 ⭐⭐⭐
+        const modelChip = document.getElementById('modelChip');
+        const modelDropdown = document.getElementById('modelDropdown');
+        const modelSelected = document.getElementById('modelSelected');
+        const modelSelectedText = document.getElementById('modelSelectedText');
+        const modelOptions = document.getElementById('modelOptions');
+        
         // 边栏状态（由C#同步）
         let isSidebarHidden = false;
         
@@ -4568,12 +4782,14 @@
         }
         
         // ⭐⭐⭐ 自定义专家下拉框 ⭐⭐⭐
+        const expertToggle = document.getElementById('expertToggle');
         const expertDropdown = document.getElementById('expertDropdown');
         const expertSelected = document.getElementById('expertSelected');
         const expertSelectedIcon = document.getElementById('expertSelectedIcon');
         const expertSelectedText = document.getElementById('expertSelectedText');
         const expertOptions = document.getElementById('expertOptions');
         let currentExpertValue = '';
+        let lastSelectedExpertId = null;  // 记住上次选择的专家
         
         // 渲染图标（支持 emoji 和图片路径）
         function renderExpertIcon(icon, container) {
@@ -4582,8 +4798,8 @@
                 container.textContent = '🧠';
                 return;
             }
-            // 检查是否为文件路径
-            if (icon.includes('\\') || icon.includes('/') || icon.startsWith('http')) {
+            // 检查是否为图片路径或 Base64 数据
+            if (icon.includes('\\') || icon.includes('/') || icon.startsWith('http') || icon.startsWith('data:')) {
                 const img = document.createElement('img');
                 img.src = icon;
                 img.alt = '';
@@ -4592,6 +4808,16 @@
             } else {
                 container.textContent = icon;
             }
+        }
+        
+        // ⭐ 获取用于文本显示的图标（避免 Base64 长字符串）
+        function getDisplayIcon(icon) {
+            if (!icon) return '🧠';
+            // 如果是图片路径或 Base64 数据，返回默认图标
+            if (icon.includes('\\') || icon.includes('/') || icon.startsWith('http') || icon.startsWith('data:') || icon.length > 10) {
+                return '🧠';
+            }
+            return icon;
         }
         
         // 更新选中显示
@@ -4608,10 +4834,44 @@
             }
         }
         
-        // 切换下拉框显示
+        // ⭐⭐⭐ 点击开关按钮切换专家模式 ⭐⭐⭐
+        expertToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            
+            if (isExpertMode) {
+                // 当前已启用，关闭专家模式
+                handleExpertChange('');
+                updateExpertSelectedDisplay('', '🧠', '');
+            } else {
+                // 当前已关闭，启用专家模式
+                // 如果有记住的专家，使用它；否则使用第一个可用的专家
+                let expertToEnable = lastSelectedExpertId;
+                
+                if (!expertToEnable && window.expertConfigs && window.expertConfigs.length > 0) {
+                    const enabledConfig = window.expertConfigs.find(c => c.isEnabled);
+                    if (enabledConfig) {
+                        expertToEnable = enabledConfig.id;
+                    }
+                }
+                
+                if (expertToEnable) {
+                    const config = getCurrentExpertConfig(expertToEnable);
+                    if (config) {
+                        selectExpertOption(config.id, config.icon || '🧠', config.name);
+                    }
+                } else {
+                    // 没有可用的专家配置，显示提示
+                    console.log('⚠️ 没有可用的专家配置');
+                }
+            }
+        });
+        
+        // 切换下拉框显示（选择不同专家）
         expertSelected.addEventListener('click', (e) => {
             e.stopPropagation();
             expertOptions.classList.toggle('show');
+            // 关闭模型选择下拉框
+            modelOptions.classList.remove('show');
         });
         
         // 点击其他地方关闭下拉框
@@ -4626,11 +4886,7 @@
             // 清空选项
             expertOptions.innerHTML = '';
             
-            // 添加"关闭"选项
-            const offOption = createExpertOption('', '🔴', '关闭');
-            expertOptions.appendChild(offOption);
-            
-            // 添加用户自定义专家配置
+            // 添加用户自定义专家配置（不再添加"关闭"选项，关闭通过开关按钮实现）
             if (configs && configs.length > 0) {
                 configs.forEach(config => {
                     if (config.isEnabled) {
@@ -4649,11 +4905,11 @@
                 if (currentConfig) {
                     window.currentExpertConfig = currentConfig;
                     
-                    // 更新顶部指示器的图标
-                    if (currentConfig.icon && (currentConfig.icon.includes('\\') || currentConfig.icon.includes('/') || currentConfig.icon.startsWith('http'))) {
+                    // 更新顶部指示器的图标（支持 Base64 图片）
+                    if (currentConfig.icon && (currentConfig.icon.includes('\\') || currentConfig.icon.includes('/') || currentConfig.icon.startsWith('http') || currentConfig.icon.startsWith('data:'))) {
                         expertIndicatorIcon.innerHTML = `<img src="${currentConfig.icon}" style="width:20px;height:20px;object-fit:contain;" onerror="this.parentNode.textContent='🧠'">`;
                     } else {
-                        expertIndicatorIcon.textContent = currentConfig.icon || '🧠';
+                        expertIndicatorIcon.textContent = getDisplayIcon(currentConfig.icon);
                     }
                     
                     // 更新名称和描述
@@ -4663,8 +4919,8 @@
                     // 更新下拉按钮显示
                     updateExpertSelectedDisplay(currentConfig.id, currentConfig.icon || '🧠', currentConfig.name);
                     
-                    // 更新输入框占位符
-                    inputEl.setAttribute('placeholder', `${currentConfig.icon || '🧠'} ${currentConfig.name} - 输入问题...`);
+                    // 更新输入框占位符（使用文本安全的图标）
+                    inputEl.setAttribute('placeholder', `${getDisplayIcon(currentConfig.icon)} ${currentConfig.name} - 输入问题...`);
                     
                     console.log(`✅ 实时更新当前专家配置: ${currentConfig.name}`);
                 }
@@ -4706,6 +4962,11 @@
             updateExpertSelectedDisplay(value, icon, name);
             updateSelectedOption();
             
+            // 记住选择的专家（用于开关切换时恢复）
+            if (value) {
+                lastSelectedExpertId = value;
+            }
+            
             // 触发专家切换逻辑
             handleExpertChange(value);
         }
@@ -4729,20 +4990,21 @@
                 // 更新输入框和模型选择器状态
                 inputEl.classList.add('expert-mode');
                 modelSelect.disabled = true;
-                modelSelect.style.opacity = '0.5';
+                modelChip.style.opacity = '0.5';
+                modelChip.style.pointerEvents = 'none';
                 
                 const config = window.currentExpertConfig;
                 
-                // 处理图标显示
-                if (config?.icon && (config.icon.includes('\\') || config.icon.includes('/') || config.icon.startsWith('http'))) {
+                // 处理图标显示（支持 Base64 图片）
+                if (config?.icon && (config.icon.includes('\\') || config.icon.includes('/') || config.icon.startsWith('http') || config.icon.startsWith('data:'))) {
                     expertIndicatorIcon.innerHTML = `<img src="${config.icon}" style="width:20px;height:20px;object-fit:contain;" onerror="this.parentNode.textContent='🧠'">`;
                 } else {
-                    expertIndicatorIcon.textContent = config?.icon || '🧠';
+                    expertIndicatorIcon.textContent = getDisplayIcon(config?.icon);
                 }
                 
                 expertIndicatorText.textContent = `${config?.name || selectedValue}已启用`;
                 expertIndicatorHint.textContent = config?.description || '消息将发送至专家知识库搜索';
-                inputEl.setAttribute('placeholder', `${config?.icon || '🧠'} ${config?.name || '专家模式'} - 输入问题...`);
+                inputEl.setAttribute('placeholder', `${getDisplayIcon(config?.icon)} ${config?.name || '专家模式'} - 输入问题...`);
                 
                 expertModeIndicator.classList.remove('hidden');
                 
@@ -4767,7 +5029,8 @@
                 inputEl.classList.remove('expert-mode');
                 inputEl.setAttribute('placeholder', '输入消息... (Ctrl+Enter 发送, Enter 换行)');
                 modelSelect.disabled = false;
-                modelSelect.style.opacity = '1';
+                modelChip.style.opacity = '1';
+                modelChip.style.pointerEvents = 'auto';
                 expertModeIndicator.classList.add('hidden');
                 
                 console.log('❌ 关闭专家模式');
@@ -5740,20 +6003,26 @@
             }
         }
         
-        // 更新模型列表
+        // 更新模型列表（自定义下拉框）
         function updateModelList(configs, currentId) {
             modelConfigs = configs || [];
             currentModelId = currentId;
             
+            // 更新隐藏的原生 select（兼容性）
             modelSelect.innerHTML = '';
+            
+            // 更新自定义下拉框
+            modelOptions.innerHTML = '';
             
             if (modelConfigs.length === 0) {
                 modelSelect.innerHTML = '<option value="">无可用模型</option>';
+                modelSelectedText.textContent = '无可用模型';
                 modelPrice.textContent = '';
                 return;
             }
             
             modelConfigs.forEach(config => {
+                // 隐藏的原生 select
                 const option = document.createElement('option');
                 option.value = config.id;
                 option.textContent = config.name;
@@ -5761,11 +6030,92 @@
                     option.selected = true;
                 }
                 modelSelect.appendChild(option);
+                
+                // 自定义下拉框选项
+                const optionDiv = createModelOption(config, config.id === currentId);
+                modelOptions.appendChild(optionDiv);
             });
+            
+            // 更新选中显示
+            const currentConfig = modelConfigs.find(c => c.id === currentId);
+            if (currentConfig) {
+                modelSelectedText.textContent = currentConfig.name;
+            }
             
             // 更新价格显示
             updateModelPrice(currentId);
         }
+        
+        // 创建模型选项元素
+        function createModelOption(config, isSelected) {
+            const option = document.createElement('div');
+            option.className = 'model-option' + (isSelected ? ' selected' : '');
+            option.dataset.id = config.id;
+            
+            const nameEl = document.createElement('span');
+            nameEl.className = 'model-option-name';
+            nameEl.textContent = config.name;
+            
+            option.appendChild(nameEl);
+            
+            if (config.priceDisplay) {
+                const priceEl = document.createElement('span');
+                priceEl.className = 'model-option-price';
+                priceEl.textContent = config.priceDisplay;
+                option.appendChild(priceEl);
+            }
+            
+            option.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectModelOption(config.id, config.name);
+                modelOptions.classList.remove('show');
+            });
+            
+            return option;
+        }
+        
+        // 选择模型
+        function selectModelOption(modelId, modelName) {
+            currentModelId = modelId;
+            modelSelectedText.textContent = modelName;
+            modelSelect.value = modelId;
+            
+            // 更新选中状态
+            modelOptions.querySelectorAll('.model-option').forEach(opt => {
+                opt.classList.toggle('selected', opt.dataset.id === modelId);
+            });
+            
+            // 更新价格显示
+            updateModelPrice(modelId);
+            
+            // 通知 C#
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'modelChanged',
+                    modelId: modelId
+                });
+            }
+            
+            console.log('✅ 选择模型:', modelName);
+        }
+        
+        // ⭐⭐ 模型下拉框事件 ⭐⭐
+        modelSelected.addEventListener('click', (e) => {
+            e.stopPropagation();
+            // 如果专家模式启用，禁止切换模型
+            if (window.isExpertMode) {
+                console.log('⚠️ 专家模式下禁止切换模型');
+                return;
+            }
+            modelOptions.classList.toggle('show');
+            // 关闭其他下拉框
+            expertOptions.classList.remove('show');
+        });
+        
+        // 点击其他地方关闭模型下拉框
+        document.addEventListener('click', () => {
+            modelOptions.classList.remove('show');
+        });
         
         // 更新模型价格显示
         function updateModelPrice(modelId) {

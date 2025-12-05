@@ -9633,5 +9633,35 @@ namespace OMNINET
         }
         
         #endregion
+        
+        #region 智能体配置同步
+        
+        /// <summary>
+        /// 刷新智能体配置到 WebView（供设置窗口调用）
+        /// </summary>
+        public async void RefreshApiConfigs()
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("🔄 刷新智能体配置到 WebView...");
+                
+                // 同时刷新 ViewModel 的配置列表
+                if (_viewModel != null)
+                {
+                    _viewModel.RefreshApiConfigs();
+                }
+                
+                // 同步模型列表到 WebView
+                await SyncModelListToWebView();
+                
+                System.Diagnostics.Debug.WriteLine("✅ 智能体配置已刷新");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 刷新智能体配置失败: {ex.Message}");
+            }
+        }
+        
+        #endregion
     }
 }

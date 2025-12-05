@@ -449,12 +449,12 @@
                             </Setter>
                         </Style>
                     </TabControl.Resources>
-                    <!-- API配置 -->
+                    <!-- 智能体配置 -->
                     <TabItem>
                         <TabItem.Header>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🔌" FontSize="16" Margin="0,0,8,0"/>
-                                <TextBlock Text="API配置" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock Text="🤖" FontSize="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="智能体" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                             </StackPanel>
                         </TabItem.Header>
                         <Grid x:Name="ApiConfigGrid" Margin="20">

@@ -1234,6 +1234,9 @@ namespace OMNINET.Views
             var dataService = new Services.DataService();
             dataService.SaveData(_appData);
             
+            // ⭐ 通知主窗口刷新模型列表
+            NotifyMainWindowApiConfigChanged();
+            
             MessageBox.Show("配置已保存！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -1261,6 +1264,9 @@ namespace OMNINET.Views
                 
                 var dataService = new Services.DataService();
                 dataService.SaveData(_appData);
+                
+                // ⭐ 通知主窗口刷新模型列表
+                NotifyMainWindowApiConfigChanged();
             }
         }
 
@@ -8862,6 +8868,26 @@ namespace OMNINET.Views
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 通知主窗口失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 通知主窗口智能体配置已变更（刷新模型列表）
+        /// </summary>
+        private void NotifyMainWindowApiConfigChanged()
+        {
+            try
+            {
+                var mainWindow = Application.Current.MainWindow as MainWindow;
+                if (mainWindow != null)
+                {
+                    mainWindow.RefreshApiConfigs();
+                    System.Diagnostics.Debug.WriteLine("✅ 已通知主窗口刷新智能体配置");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 通知主窗口刷新智能体配置失败: {ex.Message}");
             }
         }
 
