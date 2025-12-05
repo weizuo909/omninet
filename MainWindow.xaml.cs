@@ -9517,6 +9517,42 @@ namespace OMNINET
         #region 专家模式
         
         /// <summary>
+        /// 将专家图标转换为 WebView 可用的格式（支持 emoji 和本地图片路径转 Base64）
+        /// </summary>
+        private string ConvertExpertIconForWebView(string icon)
+        {
+            if (string.IsNullOrEmpty(icon))
+                return "🧠";
+            
+            // 如果是本地文件路径，转换为 Base64 数据 URL
+            if ((icon.Contains("\\") || icon.Contains("/")) && !icon.StartsWith("http") && !icon.StartsWith("data:"))
+            {
+                try
+                {
+                    if (System.IO.File.Exists(icon))
+                    {
+                        var bytes = System.IO.File.ReadAllBytes(icon);
+                        var ext = System.IO.Path.GetExtension(icon)?.ToLower();
+                        var mimeType = ext == ".png" ? "image/png" :
+                                       ext == ".gif" ? "image/gif" :
+                                       ext == ".webp" ? "image/webp" : "image/jpeg";
+                        var base64Url = $"data:{mimeType};base64,{Convert.ToBase64String(bytes)}";
+                        System.Diagnostics.Debug.WriteLine($"✅ 专家图标已转换为 Base64: {icon} -> {base64Url.Length} chars");
+                        return base64Url;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 转换专家图标失败: {ex.Message}");
+                }
+                return "🧠"; // 转换失败时使用默认图标
+            }
+            
+            // emoji 或 http URL 直接返回
+            return icon;
+        }
+        
+        /// <summary>
         /// 刷新专家配置到 WebView
         /// </summary>
         public async void RefreshExpertConfigs()
@@ -9538,7 +9574,7 @@ namespace OMNINET
                     {
                         id = c.Id,
                         name = c.Name,
-                        icon = c.Icon,
+                        icon = ConvertExpertIconForWebView(c.Icon), // ⭐ 转换本地图片为 Base64
                         description = c.Description,
                         url = c.Url,
                         apiKey = c.ApiKey,

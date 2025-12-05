@@ -3263,8 +3263,16 @@
                     avatarDiv.innerHTML = `<div class="msg-avatar-icon">👤</div>`;
                 }
             } else if (role === 'assistant') {
-                // AI头像（使用logo）
-                if (aiConfig.avatar) {
+                // ⭐⭐ AI头像：专家模式优先使用专家图标
+                const expertIcon = window.isExpertMode && window.currentExpertConfig?.icon;
+                if (expertIcon) {
+                    // 专家模式使用专家图标
+                    if (expertIcon.includes('\\') || expertIcon.includes('/') || expertIcon.startsWith('http')) {
+                        avatarDiv.innerHTML = `<img src="${expertIcon}" alt="专家" onerror="this.parentNode.innerHTML='<div class=\\'msg-avatar-icon\\'>🧠</div>'">`;
+                    } else {
+                        avatarDiv.innerHTML = `<div class="msg-avatar-icon">${expertIcon}</div>`;
+                    }
+                } else if (aiConfig.avatar) {
                     avatarDiv.innerHTML = `<img src="${aiConfig.avatar}" alt="AI">`;
                 } else {
                     avatarDiv.innerHTML = `<div class="msg-avatar-icon">🤖</div>`;
@@ -3608,8 +3616,16 @@
                 avatarDiv.className = 'msg-avatar';
                 
                 if (role === 'assistant') {
-                    // AI头像
-                    if (aiConfig.avatar) {
+                    // ⭐⭐ AI头像：专家模式优先使用专家图标
+                    const expertIcon = window.isExpertMode && window.currentExpertConfig?.icon;
+                    if (expertIcon) {
+                        // 专家模式使用专家图标
+                        if (expertIcon.includes('\\') || expertIcon.includes('/') || expertIcon.startsWith('http')) {
+                            avatarDiv.innerHTML = `<img src="${expertIcon}" alt="专家" onerror="this.parentNode.innerHTML='<div class=\\'msg-avatar-icon\\'>🧠</div>'">`;
+                        } else {
+                            avatarDiv.innerHTML = `<div class="msg-avatar-icon">${expertIcon}</div>`;
+                        }
+                    } else if (aiConfig.avatar) {
                         avatarDiv.innerHTML = `<img src="${aiConfig.avatar}" alt="AI">`;
                     } else {
                         avatarDiv.innerHTML = `<div class="msg-avatar-icon">🤖</div>`;
@@ -4626,6 +4642,33 @@
             
             // 标记当前选中项
             updateSelectedOption();
+            
+            // ⭐⭐ 如果当前正在使用专家模式，实时更新显示的图标和描述
+            if (isExpertMode && window.currentExpertId) {
+                const currentConfig = getCurrentExpertConfig(window.currentExpertId);
+                if (currentConfig) {
+                    window.currentExpertConfig = currentConfig;
+                    
+                    // 更新顶部指示器的图标
+                    if (currentConfig.icon && (currentConfig.icon.includes('\\') || currentConfig.icon.includes('/') || currentConfig.icon.startsWith('http'))) {
+                        expertIndicatorIcon.innerHTML = `<img src="${currentConfig.icon}" style="width:20px;height:20px;object-fit:contain;" onerror="this.parentNode.textContent='🧠'">`;
+                    } else {
+                        expertIndicatorIcon.textContent = currentConfig.icon || '🧠';
+                    }
+                    
+                    // 更新名称和描述
+                    expertIndicatorText.textContent = `${currentConfig.name}已启用`;
+                    expertIndicatorHint.textContent = currentConfig.description || '消息将发送至专家知识库搜索';
+                    
+                    // 更新下拉按钮显示
+                    updateExpertSelectedDisplay(currentConfig.id, currentConfig.icon || '🧠', currentConfig.name);
+                    
+                    // 更新输入框占位符
+                    inputEl.setAttribute('placeholder', `${currentConfig.icon || '🧠'} ${currentConfig.name} - 输入问题...`);
+                    
+                    console.log(`✅ 实时更新当前专家配置: ${currentConfig.name}`);
+                }
+            }
             
             console.log(`✅ 更新专家选项，共 ${configs?.length || 0} 个配置`);
         };
