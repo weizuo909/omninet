@@ -2862,6 +2862,8 @@ namespace OMNINET
                     // 删除分组和所有对话
                     foreach (var conv in conversationsInGroup)
                     {
+                        // ⭐ 删除对话文件（重要！否则重启后会恢复）
+                        Services.ConversationStorageService.DeleteConversation(conv.Id, conv.Title);
                         _viewModel.AppData.Conversations.Remove(conv);
                     }
 
@@ -7797,6 +7799,7 @@ namespace OMNINET
                             break;
                             
                         case "changeModel":
+                        case "modelChanged":  // ⭐ 兼容两种消息类型
                             // ⭐ 切换模型
                             if (message.TryGetValue("modelId", out var modelIdObj))
                             {
@@ -7809,7 +7812,11 @@ namespace OMNINET
                                     if (targetConfig != null)
                                     {
                                         _viewModel.CurrentApiConfig = targetConfig;
-                                        System.Diagnostics.Debug.WriteLine($"✅ 模型已切换: {targetConfig.Name}");
+                                        System.Diagnostics.Debug.WriteLine($"✅ 模型已切换: {targetConfig.Name} (模型ID: {targetConfig.Model})");
+                                    }
+                                    else
+                                    {
+                                        System.Diagnostics.Debug.WriteLine($"⚠️ 未找到ID为 {modelId} 的API配置");
                                     }
                                 });
                             }

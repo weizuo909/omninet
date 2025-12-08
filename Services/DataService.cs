@@ -407,20 +407,18 @@ namespace OMNINET.Services
                             }
                             else
                             {
-                                // 对话不存在于主数据中，创建新对话
-                                var newConversation = new Conversation
+                                // ⭐⭐⭐ 对话不存在于主数据中（data.json），直接删除对话文件 ⭐⭐⭐
+                                // 不再恢复"丢失的对话"！因为可能是用户故意删除的
+                                // 对话文件只用于恢复已存在对话的消息内容，不用于恢复对话本身
+                                try
                                 {
-                                    Id = saveData.Id,
-                                    Title = saveData.Title ?? "恢复的对话",
-                                    CreatedAt = saveData.CreatedAt,
-                                    GroupId = saveData.GroupId,
-                                    SortOrder = saveData.SortOrder,  // ⭐ 恢复排序顺序
-                                    Messages = saveData.Messages ?? new List<Message>()
-                                };
-                                
-                                data.Conversations.Add(newConversation);
-                                restoredCount++;
-                                System.Diagnostics.Debug.WriteLine($"   ✓ 恢复丢失的对话: {newConversation.Title} ({newConversation.Messages.Count} 条消息)");
+                                    File.Delete(file);
+                                    System.Diagnostics.Debug.WriteLine($"   🗑️ 删除孤立对话文件: {Path.GetFileName(file)} (不在data.json中)");
+                                }
+                                catch
+                                {
+                                    // 忽略删除失败
+                                }
                             }
                         }
                     }

@@ -860,6 +860,9 @@ namespace OMNINET.ViewModels
                 
                 if (result == MessageBoxResult.Yes)
                 {
+                    // ⭐ 删除对话文件（重要！否则重启后会恢复）
+                    Services.ConversationStorageService.DeleteConversation(conversation.Id, conversation.Title);
+                    
                     _appData.Conversations.Remove(conversation);
                     Conversations.Remove(conversation);
                     if (CurrentConversation == conversation)
@@ -910,6 +913,8 @@ namespace OMNINET.ViewModels
 
                     foreach (var conv in conversationsToRemove)
                     {
+                        // ⭐ 删除对话文件（重要！否则重启后会恢复）
+                        Services.ConversationStorageService.DeleteConversation(conv.Id, conv.Title);
                         _appData.Conversations.Remove(conv);
                     }
 
@@ -1374,6 +1379,9 @@ namespace OMNINET.ViewModels
                     }
                 }
                 
+                // ⭐ 删除对话文件（重要！否则重启后会恢复）
+                Services.ConversationStorageService.DeleteConversation(conversation.Id, conversation.Title);
+                
                 _appData.Conversations.Remove(conversation);
                 Conversations.Remove(conversation);
                 
@@ -1387,6 +1395,9 @@ namespace OMNINET.ViewModels
         public void DeleteConversationWithoutConfirm(Conversation conversation)
         {
             if (conversation == null) return;
+            
+            // ⭐ 删除对话文件（重要！否则重启后会恢复）
+            Services.ConversationStorageService.DeleteConversation(conversation.Id, conversation.Title);
             
             _appData.Conversations.Remove(conversation);
             Conversations.Remove(conversation);
