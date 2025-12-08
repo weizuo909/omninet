@@ -36,6 +36,7 @@ namespace OMNINET
         private DateTime _lastEscPressTime = DateTime.MinValue; // ⭐ 上次按 ESC 的时间（用于双击检测）
         private System.Windows.Threading.DispatcherTimer _escTimer = null; // ⭐ ESC 双击检测定时器
         // private System.Windows.Threading.DispatcherTimer _focusTrackingTimer; // 智能焦点跟随定时器 - 已禁用
+        private bool _isLayoutInitialized = false; // ⭐ 布局是否已初始化（防止重复设置位置导致跳动）
         
         
         // ⭐ 对话列表拖拽排序相关
@@ -608,6 +609,7 @@ namespace OMNINET
         
         /// <summary>
         /// 加载 UI 布局设置
+        /// ⭐ 窗口位置和大小只在第一次调用时设置，避免动画后跳动
         /// </summary>
         private void LoadUiLayout()
         {
@@ -617,102 +619,115 @@ namespace OMNINET
                 if (uiLayout == null)
                 {
                     // 如果没有保存的布局，使用默认的屏幕80%
-                    ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+                    if (!_isLayoutInitialized)
+                    {
+                        ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+                        _isLayoutInitialized = true;
+                    }
                     return;
                 }
                 
-                // 恢复窗口大小（如果有保存值且大于0）
-                if (uiLayout.WindowWidth > 0 && uiLayout.WindowHeight > 0)
+                // ⭐⭐ 窗口大小和位置只在第一次调用时设置（防止动画后跳动）
+                if (!_isLayoutInitialized)
                 {
-                    Width = uiLayout.WindowWidth;
-                    Height = uiLayout.WindowHeight;
-                }
-                else
-                {
-                    // 首次启动，使用默认的屏幕80%
-                    ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
-                }
-                
-                // ⭐ 恢复窗口位置（支持多显示器）
-                if (uiLayout.WindowLeft > 0 && uiLayout.WindowTop > 0)
-                {
-                    bool positionRestored = false;
-                    
-                    // 尝试在指定的显示器上恢复窗口
-                    if (!string.IsNullOrEmpty(uiLayout.ScreenDeviceName))
+                    // 恢复窗口大小（如果有保存值且大于0）
+                    if (uiLayout.WindowWidth > 0 && uiLayout.WindowHeight > 0)
                     {
-                        try
+                        Width = uiLayout.WindowWidth;
+                        Height = uiLayout.WindowHeight;
+                    }
+                    else
+                    {
+                        // 首次启动，使用默认的屏幕80%
+                        ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+                    }
+                    
+                    // ⭐ 恢复窗口位置（支持多显示器）
+                    if (uiLayout.WindowLeft > 0 && uiLayout.WindowTop > 0)
+                    {
+                        bool positionRestored = false;
+                        
+                        // 尝试在指定的显示器上恢复窗口
+                        if (!string.IsNullOrEmpty(uiLayout.ScreenDeviceName))
                         {
-                            var targetScreen = System.Windows.Forms.Screen.AllScreens
-                                .FirstOrDefault(s => s.DeviceName == uiLayout.ScreenDeviceName);
-                            
-                            if (targetScreen != null)
+                            try
                             {
-                                var bounds = targetScreen.WorkingArea;
-                                // 检查窗口是否在目标显示器范围内
-                                if (uiLayout.WindowLeft >= bounds.Left &&
-                                    uiLayout.WindowTop >= bounds.Top &&
-                                    uiLayout.WindowLeft + Width <= bounds.Right &&
-                                    uiLayout.WindowTop + Height <= bounds.Bottom)
+                                var targetScreen = System.Windows.Forms.Screen.AllScreens
+                                    .FirstOrDefault(s => s.DeviceName == uiLayout.ScreenDeviceName);
+                                
+                                if (targetScreen != null)
                                 {
-                                    Left = uiLayout.WindowLeft;
-                                    Top = uiLayout.WindowTop;
-                                    positionRestored = true;
-                                    System.Diagnostics.Debug.WriteLine($"✅ 窗口恢复到显示器: {targetScreen.DeviceName}");
+                                    var bounds = targetScreen.WorkingArea;
+                                    // 检查窗口是否在目标显示器范围内
+                                    if (uiLayout.WindowLeft >= bounds.Left &&
+                                        uiLayout.WindowTop >= bounds.Top &&
+                                        uiLayout.WindowLeft + Width <= bounds.Right &&
+                                        uiLayout.WindowTop + Height <= bounds.Bottom)
+                                    {
+                                        Left = uiLayout.WindowLeft;
+                                        Top = uiLayout.WindowTop;
+                                        positionRestored = true;
+                                        System.Diagnostics.Debug.WriteLine($"✅ 窗口恢复到显示器: {targetScreen.DeviceName}");
+                                    }
                                 }
                             }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"⚠️ 多显示器恢复失败: {ex.Message}");
+                            }
                         }
-                        catch (Exception ex)
+                        
+                        // 如果指定显示器不可用，尝试在主显示器上恢复
+                        if (!positionRestored)
                         {
-                            System.Diagnostics.Debug.WriteLine($"⚠️ 多显示器恢复失败: {ex.Message}");
+                            var screenWidth = SystemParameters.PrimaryScreenWidth;
+                            var screenHeight = SystemParameters.PrimaryScreenHeight;
+                            
+                            if (uiLayout.WindowLeft + Width <= screenWidth && 
+                                uiLayout.WindowTop + Height <= screenHeight)
+                            {
+                                Left = uiLayout.WindowLeft;
+                                Top = uiLayout.WindowTop;
+                            }
+                            else
+                            {
+                                WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                    }
+                    
+                    // 恢复窗口状态
+                    if (!string.IsNullOrEmpty(uiLayout.WindowState))
+                    {
+                        if (Enum.TryParse<WindowState>(uiLayout.WindowState, out var state))
+                        {
+                            WindowState = state;
                         }
                     }
                     
-                    // 如果指定显示器不可用，尝试在主显示器上恢复
-                    if (!positionRestored)
-                    {
-                        var screenWidth = SystemParameters.PrimaryScreenWidth;
-                        var screenHeight = SystemParameters.PrimaryScreenHeight;
-                        
-                        if (uiLayout.WindowLeft + Width <= screenWidth && 
-                            uiLayout.WindowTop + Height <= screenHeight)
-                        {
-                            Left = uiLayout.WindowLeft;
-                            Top = uiLayout.WindowTop;
-                        }
-                        else
-                        {
-                            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-                        }
-                    }
-                }
-                else
-                {
-                    WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                    _isLayoutInitialized = true;
+                    System.Diagnostics.Debug.WriteLine($"✅ UI布局已加载: 窗口 {Width}x{Height}, 侧边栏 {uiLayout.SidebarWidth}");
                 }
                 
-                // 恢复窗口状态
-                if (!string.IsNullOrEmpty(uiLayout.WindowState))
-                {
-                    if (Enum.TryParse<WindowState>(uiLayout.WindowState, out var state))
-                    {
-                        WindowState = state;
-                    }
-                }
-                
-                // 恢复侧边栏宽度
+                // ⭐ 侧边栏宽度每次都可以更新（不会导致跳动）
                 if (uiLayout.SidebarWidth > 0 && SidebarColumn != null)
                 {
                     SidebarColumn.Width = new GridLength(uiLayout.SidebarWidth);
                 }
-                
-                System.Diagnostics.Debug.WriteLine($"✅ UI布局已加载: 窗口 {Width}x{Height}, 侧边栏 {uiLayout.SidebarWidth}");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"❌ 加载UI布局失败: {ex.Message}");
                 // 失败时使用默认布局
-                ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+                if (!_isLayoutInitialized)
+                {
+                    ScreenHelper.ApplyScreenPercentSize(this, 0.8, 0.8);
+                    _isLayoutInitialized = true;
+                }
             }
         }
         

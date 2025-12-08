@@ -324,7 +324,7 @@ namespace OMNINET.Views
         }
         
         /// <summary>
-        /// ⭐ 开始过渡到主窗口（从中心扩大效果 - 丝滑流畅，一步到位）
+        /// ⭐ 开始过渡到主窗口（深度优化的丝滑过渡动画 - 无跳动版）
         /// </summary>
         private async Task StartTransitionToMainWindow()
         {
@@ -356,95 +356,85 @@ namespace OMNINET.Views
                 }
                 
                 // ═══════════════════════════════════════════════════════════
-                // ⭐⭐ 启用硬件加速
+                // ⭐⭐ 启用硬件加速（GPU渲染）
                 // ═══════════════════════════════════════════════════════════
                 mainBorder.CacheMode = new BitmapCache 
                 { 
                     EnableClearType = true,
                     RenderAtScale = 1.0,
-                    SnapsToDevicePixels = true  // 像素对齐，防止抖动
+                    SnapsToDevicePixels = true
                 };
                 RenderOptions.SetBitmapScalingMode(mainBorder, BitmapScalingMode.HighQuality);
                 
                 // ═══════════════════════════════════════════════════════════
-                // ⭐⭐ 设置初始状态：从中心缩小（0.7倍）+ 透明
-                // ⭐⭐ 关键：RenderTransformOrigin 必须在设置 RenderTransform 之前
+                // ⭐⭐ 设置初始状态：从中心缩小（0.94倍）+ 透明
                 // ═══════════════════════════════════════════════════════════
                 mainWindow.Opacity = 0;
                 
-                // ⭐ 创建 ScaleTransform 并设置中心点
-                var scaleTransform = new ScaleTransform(0.7, 0.7);
-                scaleTransform.CenterX = mainBorder.ActualWidth / 2;
-                scaleTransform.CenterY = mainBorder.ActualHeight / 2;
-                mainBorder.RenderTransform = scaleTransform;
+                // ⭐⭐ 关键：设置变换中心点为元素中心
                 mainBorder.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+                
+                // ⭐ 创建 ScaleTransform（初始缩放 0.94，变化幅度小更自然）
+                var scaleTransform = new ScaleTransform(0.94, 0.94);
+                mainBorder.RenderTransform = scaleTransform;
                 
                 // 显示主窗口（透明状态）
                 mainWindow.Show();
                 
-                // ⭐ 确保布局完成后再开始动画
+                // ⭐ 等待布局完成
+                await Task.Delay(16);
                 mainWindow.UpdateLayout();
                 System.Diagnostics.Debug.WriteLine("✓ 主窗口已显示（透明 + 缩小状态）");
                 
                 // ═══════════════════════════════════════════════════════════
-                // ⭐⭐ 启动页快速淡出
+                // ⭐⭐ 直接使用 BeginAnimation（更简单可靠，无跳动）
                 // ═══════════════════════════════════════════════════════════
+                
+                // 启动页淡出
                 var fadeOutWelcome = new DoubleAnimation
                 {
                     To = 0,
-                    Duration = TimeSpan.FromMilliseconds(200),
+                    Duration = TimeSpan.FromMilliseconds(180),
                     EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
                 };
-                fadeOutWelcome.Freeze();  // 冻结提升性能
                 RootGrid.BeginAnimation(OpacityProperty, fadeOutWelcome);
                 
-                // ═══════════════════════════════════════════════════════════
-                // ⭐⭐ 主窗口从中心扩大动画（丝滑流畅，一步到位）
-                // ═══════════════════════════════════════════════════════════
-                
-                // 淡入动画
+                // 主窗口淡入（使用 FillBehavior.HoldEnd 保持最终值）
                 var fadeIn = new DoubleAnimation
                 {
                     To = 1,
-                    Duration = TimeSpan.FromMilliseconds(400),
-                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+                    Duration = TimeSpan.FromMilliseconds(320),
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.HoldEnd
                 };
-                fadeIn.Freeze();
+                mainWindow.BeginAnimation(OpacityProperty, fadeIn);
                 
-                // ⭐ 从中心扩大 - 使用 FillBehavior.HoldEnd 保持最终状态不抖动
+                // ⭐⭐ 缩放动画（使用 FillBehavior.HoldEnd 防止回弹）
                 var scaleUp = new DoubleAnimation
                 {
                     To = 1.0,
-                    Duration = TimeSpan.FromMilliseconds(450),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                    FillBehavior = FillBehavior.HoldEnd
+                    Duration = TimeSpan.FromMilliseconds(380),
+                    EasingFunction = new CircleEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.HoldEnd  // ⭐ 关键：保持最终值
                 };
-                scaleUp.Freeze();
                 
-                // 动画完成标记
-                var animCompleted = new TaskCompletionSource<bool>();
-                
-                // ⭐ 直接对 ScaleTransform 应用动画（不用Storyboard，更直接）
+                // 同时应用 X 和 Y 缩放
                 scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, scaleUp);
                 scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, scaleUp);
-                mainWindow.BeginAnimation(Window.OpacityProperty, fadeIn);
                 
-                // 延迟等待动画完成
-                await Task.Delay(500);
+                // ⭐ 等待动画完成（比最长动画稍长一点）
+                await Task.Delay(400);
                 
-                // ⭐ 动画完成后，移除动画并设置最终值（防止抖动）
-                scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-                scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-                mainWindow.BeginAnimation(Window.OpacityProperty, null);
+                // ═══════════════════════════════════════════════════════════
+                // ⭐⭐ 动画完成后的清理（不移除动画，避免跳动）
+                // ═══════════════════════════════════════════════════════════
                 
-                // ⭐ 设置最终状态（不清除Transform，避免跳动）
-                scaleTransform.ScaleX = 1.0;
-                scaleTransform.ScaleY = 1.0;
-                mainWindow.Opacity = 1;
-                
-                // 清理缓存
-                mainBorder.CacheMode = null;
-                RenderOptions.SetBitmapScalingMode(mainBorder, BitmapScalingMode.Unspecified);
+                // ⭐ 清理缓存（延迟执行，确保最后一帧渲染完成）
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    mainBorder.CacheMode = null;
+                    RenderOptions.SetBitmapScalingMode(mainBorder, BitmapScalingMode.Unspecified);
+                }, DispatcherPriority.Background);
                 
                 mainWindow.Activate();
                 System.Diagnostics.Debug.WriteLine("✓ 主窗口中心扩大动画完成");
