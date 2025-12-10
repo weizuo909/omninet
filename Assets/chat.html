@@ -4654,7 +4654,10 @@
             clearChat() {
                 chatEl.innerHTML = '';
                 currentStreamingMsg = null;
-                // ⭐ 切换对话时更新目录
+                // ⭐ 切换对话时清空手动展开状态并更新目录
+                if (typeof clearTocManualStates === 'function') {
+                    clearTocManualStates();
+                }
                 if (typeof generateTocItems === 'function' && isTocVisible) {
                     setTimeout(generateTocItems, 100);
                 }
@@ -6228,15 +6231,12 @@
         
         // ⭐⭐⭐ 显示目录面板
         function showTocPanel() {
-            generateTocItems();
+            generateTocItems();  // 会自动调用 restoreTocExpandLevel
             tocPanel.classList.remove('hidden');
             tocPanel.classList.add('visible');
             tocOverlay.classList.add('visible');
             tocBtn.classList.add('active');
             isTocVisible = true;
-            
-            // ⭐ 恢复上次保存的展开级别
-            restoreTocExpandLevel();
         }
         
         // ⭐⭐⭐ 隐藏目录面板
@@ -6832,6 +6832,7 @@
                         btn.setAttribute('data-expanded', 'true');
                         btn.textContent = '▼';
                         childrenEl.classList.remove('collapsed');
+                        childrenEl.style.display = '';  // ⭐ 清除可能的 inline display:none
                         
                         // ⭐ 恢复子目录内所有 heading-group 的显示
                         childrenEl.querySelectorAll('.toc-heading-group').forEach(group => {
@@ -6848,6 +6849,8 @@
                             subEl.style.display = '';
                         });
                     }
+                    // ⭐ 保存此目录项的手动展开/折叠状态
+                    saveTocManualState(targetId, !isExpanded);
                 });
             });
             
@@ -6970,11 +6973,28 @@
                         btn.textContent = '▶';
                         subChildren.classList.add('collapsed');
                     } else {
-                        // 展开
+                        // ⭐ 展开时，同时恢复子内容的显示（解决 expandToLevel 后手动展开失效的问题）
                         btn.setAttribute('data-expanded', 'true');
                         btn.textContent = '▼';
                         subChildren.classList.remove('collapsed');
+                        subChildren.style.display = '';  // ⭐ 清除可能的 inline display:none
+                        
+                        // ⭐ 恢复子内容中所有 heading-group 的显示
+                        subChildren.querySelectorAll('.toc-heading-group').forEach(group => {
+                            group.style.display = '';
+                        });
+                        // ⭐ 恢复所有子级标题的展开状态
+                        subChildren.querySelectorAll('.toc-toggle-btn').forEach(toggleBtn => {
+                            toggleBtn.setAttribute('data-expanded', 'true');
+                            toggleBtn.textContent = '▼';
+                        });
+                        subChildren.querySelectorAll('.toc-sub-children').forEach(subEl => {
+                            subEl.classList.remove('collapsed');
+                            subEl.style.display = '';
+                        });
                     }
+                    // ⭐ 保存此目录项的手动展开/折叠状态
+                    saveTocManualState(targetId, !isExpanded);
                 });
             });
             
@@ -7003,6 +7023,11 @@
                     }
                 });
             });
+            
+            // ⭐ 生成完成后，恢复保存的展开级别和手动状态
+            setTimeout(() => {
+                restoreTocExpandLevel();
+            }, 50);
         }
         
         // ⭐⭐⭐ 统一的目录定位函数 ⭐⭐⭐
@@ -7261,32 +7286,117 @@
             saveTocExpandLevel(level);
         });
         
-        // ⭐ 保存TOC展开级别
+        // ⭐ 保存TOC展开级别（全局设置）
         function saveTocExpandLevel(level) {
             try {
                 localStorage.setItem('tocExpandLevel', level.toString());
+                // 当通过下拉框选择级别时，清空手动状态
+                clearTocManualStates();
                 console.log('💾 TOC展开级别已保存:', level);
             } catch (e) {
                 console.warn('⚠️ 保存TOC展开级别失败:', e);
             }
         }
         
-        // ⭐ 恢复TOC展开级别
+        // ⭐ 手动展开/折叠状态缓存
+        let tocManualStates = {};
+        
+        // ⭐ 保存单个目录项的手动展开/折叠状态
+        function saveTocManualState(targetId, isExpanded) {
+            tocManualStates[targetId] = isExpanded;
+            try {
+                localStorage.setItem('tocManualStates', JSON.stringify(tocManualStates));
+                console.log('💾 TOC手动状态已保存:', targetId, isExpanded);
+            } catch (e) {
+                console.warn('⚠️ 保存TOC手动状态失败:', e);
+            }
+        }
+        
+        // ⭐ 加载手动状态
+        function loadTocManualStates() {
+            try {
+                const saved = localStorage.getItem('tocManualStates');
+                if (saved) {
+                    tocManualStates = JSON.parse(saved);
+                }
+            } catch (e) {
+                tocManualStates = {};
+                console.warn('⚠️ 加载TOC手动状态失败:', e);
+            }
+        }
+        
+        // ⭐ 清空手动状态
+        function clearTocManualStates() {
+            tocManualStates = {};
+            try {
+                localStorage.removeItem('tocManualStates');
+            } catch (e) {}
+        }
+        
+        // ⭐ 应用手动状态到目录
+        function applyTocManualStates() {
+            if (!tocContent) return;
+            
+            Object.keys(tocManualStates).forEach(targetId => {
+                const isExpanded = tocManualStates[targetId];
+                
+                // 尝试作为 toc-card-toggle（A卡片折叠按钮）
+                const cardToggle = tocContent.querySelector(`.toc-card-toggle[data-target="${targetId}"]`);
+                if (cardToggle) {
+                    const childrenEl = tocContent.querySelector(`.toc-children[data-toc-parent="${targetId}"]`);
+                    if (childrenEl) {
+                        cardToggle.setAttribute('data-expanded', isExpanded.toString());
+                        cardToggle.textContent = isExpanded ? '▼' : '▶';
+                        if (isExpanded) {
+                            childrenEl.classList.remove('collapsed');
+                            childrenEl.style.display = '';
+                            childrenEl.querySelectorAll('.toc-heading-group').forEach(g => g.style.display = '');
+                        } else {
+                            childrenEl.classList.add('collapsed');
+                        }
+                    }
+                }
+                
+                // 尝试作为 toc-toggle-btn（层级标题折叠按钮）
+                const toggleBtn = tocContent.querySelector(`.toc-toggle-btn[data-target="${targetId}"]`);
+                if (toggleBtn) {
+                    const subChildren = tocContent.querySelector(`.toc-sub-children[data-parent-heading="${targetId}"]`);
+                    if (subChildren) {
+                        toggleBtn.setAttribute('data-expanded', isExpanded.toString());
+                        toggleBtn.textContent = isExpanded ? '▼' : '▶';
+                        if (isExpanded) {
+                            subChildren.classList.remove('collapsed');
+                            subChildren.style.display = '';
+                            subChildren.querySelectorAll('.toc-heading-group').forEach(g => g.style.display = '');
+                        } else {
+                            subChildren.classList.add('collapsed');
+                        }
+                    }
+                }
+            });
+            console.log('📂 TOC手动状态已应用:', Object.keys(tocManualStates).length, '项');
+        }
+        
+        // ⭐ 恢复TOC展开级别（先应用级别，再应用手动状态）
         function restoreTocExpandLevel() {
             try {
                 const savedLevel = localStorage.getItem('tocExpandLevel');
-                if (savedLevel !== null) {
-                    const level = parseInt(savedLevel);
-                    const levelSelect = document.getElementById('tocLevelSelect');
-                    if (levelSelect) {
-                        levelSelect.value = savedLevel;
-                    }
-                    // 延迟执行展开，确保目录项已生成
-                    setTimeout(() => {
-                        expandToLevel(level);
-                        console.log('📂 TOC展开级别已恢复:', level);
-                    }, 100);
+                const level = savedLevel !== null ? parseInt(savedLevel) : 99; // 默认展开全部
+                
+                const levelSelect = document.getElementById('tocLevelSelect');
+                if (levelSelect) {
+                    levelSelect.value = level.toString();
                 }
+                
+                // 先应用展开级别
+                expandToLevel(level);
+                console.log('📂 TOC展开级别已恢复:', level);
+                
+                // 再应用手动状态（覆盖展开级别）
+                loadTocManualStates();
+                setTimeout(() => {
+                    applyTocManualStates();
+                }, 50);
             } catch (e) {
                 console.warn('⚠️ 恢复TOC展开级别失败:', e);
             }
@@ -7465,8 +7575,11 @@
         window.chatAPI.updateTocButton = updateTocButton;
         window.chatAPI.updateModelList = updateModelList;
         window.chatAPI.updateModelPrice = updateModelPrice;
-        window.chatAPI.refreshToc = function() {
+        window.chatAPI.refreshToc = function(clearManualStates = false) {
             // 刷新目录（切换对话时调用）
+            if (clearManualStates && typeof clearTocManualStates === 'function') {
+                clearTocManualStates();
+            }
             if (isTocVisible) {
                 setTimeout(generateTocItems, 100);
             }
