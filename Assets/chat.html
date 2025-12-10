@@ -415,6 +415,32 @@
             color: var(--text-primary);
         }
         
+        /* 级别选择器样式 */
+        .toc-level-select {
+            padding: 5px 8px;
+            font-size: 12px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            cursor: pointer;
+            outline: none;
+        }
+        
+        .toc-level-select:hover {
+            border-color: var(--border-hover);
+        }
+        
+        .toc-level-select:focus {
+            border-color: var(--primary);
+        }
+        
+        /* 刷新摘要按钮 */
+        .toc-refresh-btn {
+            font-size: 14px !important;
+            padding: 4px 8px !important;
+        }
+        
         .toc-close-btn {
             padding: 6px 10px;
             font-size: 16px;
@@ -480,7 +506,17 @@
             gap: 4px;
             flex: 1;
             overflow-y: auto;
+            overflow-x: hidden;
             min-height: 0; /* 允许flex子元素收缩 */
+            scrollbar-gutter: stable; /* 预留滚动条空间，避免布局跳动 */
+        }
+        
+        /* 只在需要时显示滚动条 */
+        .toc-column-items:not(:hover) {
+            scrollbar-width: none;
+        }
+        .toc-column-items:not(:hover)::-webkit-scrollbar {
+            width: 0;
         }
         
         /* 超细滚动条样式 */
@@ -519,8 +555,7 @@
         .toc-children {
             margin-left: 8px;
             margin-bottom: 4px;
-            max-height: 400px;
-            overflow-y: auto;
+            overflow-y: visible; /* 默认不滚动，由父容器控制 */
         }
         
         .toc-heading-group {
@@ -632,6 +667,46 @@
         .toc-pair-badge {
             flex-shrink: 0;
             letter-spacing: 0.5px;
+        }
+        
+        /* ⭐ A卡片折叠按钮 */
+        .toc-card-toggle {
+            margin-left: auto;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: var(--text-tertiary);
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.15s;
+            flex-shrink: 0;
+        }
+        
+        .toc-card-toggle:hover {
+            background: var(--border-color);
+            color: var(--text-primary);
+        }
+        
+        /* 有子目录的卡片样式 */
+        .toc-item.has-toc-children {
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+            margin-bottom: 0;
+        }
+        
+        .toc-item.has-toc-children + .toc-children {
+            border: 1px solid var(--border-color);
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            padding: 4px 0;
+            background: var(--bg-primary);
+        }
+        
+        .toc-children.collapsed {
+            display: none;
         }
         
         /* 目录项 - 紧凑卡片样式 */
@@ -2888,8 +2963,17 @@
                 <span>消息定位</span>
             </div>
             <div class="toc-header-actions">
+                <select id="tocLevelSelect" class="toc-level-select" title="展开到指定级别">
+                    <option value="99">全部展开</option>
+                    <option value="1">展开到H1</option>
+                    <option value="2">展开到H2</option>
+                    <option value="3" selected>展开到H3</option>
+                    <option value="4">展开到H4</option>
+                    <option value="0">全部折叠</option>
+                </select>
                 <button class="toc-header-btn" id="tocExpandAll" title="展开全部">展开</button>
                 <button class="toc-header-btn" id="tocCollapseAll" title="折叠全部">折叠</button>
+                <button class="toc-header-btn toc-refresh-btn" id="tocRefreshSummary" title="重新生成AI摘要">🔄</button>
                 <button class="toc-close-btn" id="tocCloseBtn" title="关闭">✕</button>
             </div>
         </div>
@@ -5102,6 +5186,46 @@
         const tocCloseBtn = document.getElementById('tocCloseBtn');
         const tocExpandAll = document.getElementById('tocExpandAll');
         const tocCollapseAll = document.getElementById('tocCollapseAll');
+        
+        // ⭐ TOC摘要缓存（msgId -> summary）
+        let tocSummaryCache = {};
+        
+        // ⭐ 请求AI生成摘要
+        function requestTocSummary(msgId, firstParagraph) {
+            if (!firstParagraph || firstParagraph.length < 20) return;
+            if (tocSummaryCache[msgId]) return; // 已有缓存
+            
+            // 通过WebView发送请求到C#后端
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'requestTocSummary',
+                    msgId: msgId,
+                    content: firstParagraph
+                });
+            }
+        }
+        
+        // ⭐ 接收AI摘要结果（由C#调用）
+        window.receiveTocSummary = function(msgId, summary) {
+            if (msgId && summary) {
+                tocSummaryCache[msgId] = summary;
+                // 更新导航栏显示
+                const tocItem = tocContent.querySelector(`.toc-item[data-msg-id="${msgId}"]`);
+                if (tocItem) {
+                    const titleEl = tocItem.querySelector('.toc-item-title');
+                    if (titleEl) {
+                        titleEl.textContent = summary;
+                    }
+                }
+            }
+        };
+        
+        // ⭐ 删除消息时同步删除摘要缓存
+        window.removeTocSummary = function(msgId) {
+            if (tocSummaryCache[msgId]) {
+                delete tocSummaryCache[msgId];
+            }
+        };
         const modelSelect = document.getElementById('modelSelect');
         const modelPrice = document.getElementById('modelPrice');
         
@@ -6106,29 +6230,209 @@
                 } else {
                     // AI消息：取摘要或标题
                     const headingEls = contentEl.querySelectorAll('h1, h2, h3, h4, h5, h6');
-                    if (headingEls.length > 0) {
-                        // 取第一个标题作为卡片摘要（简短显示）
-                        title = headingEls[0].textContent.trim();
-                        if (title.length > 25) title = title.substring(0, 25) + '...';
-                        // ⭐ 收集所有标题（包括第一个），全部作为同级子标题显示
-                        headingEls.forEach((el, idx) => {
-                            const level = parseInt(el.tagName.charAt(1));
-                            children.push({
-                                level: level,
-                                title: el.textContent.trim(),  // 不截断标题
-                                element: el,
-                                originalIndex: idx  // 保存原始索引
-                            });
+                    
+                    // ⭐⭐⭐ 增强段落识别：支持多种HTML结构
+                    let firstParagraph = '';
+                    let extractedTitles = [];  // 提取的标题列表
+                    
+                    // === 方法0：优先识别 ol/li > p > strong 结构（常见的编号列表格式）===
+                    const orderedLists = contentEl.querySelectorAll('ol > li');
+                    if (orderedLists.length > 0) {
+                        const olTitles = [];
+                        orderedLists.forEach((li, idx) => {
+                            // 查找 li 内的 p > strong 或直接的 strong
+                            let titleText = '';
+                            const pStrong = li.querySelector('p > strong, p > b');
+                            const directStrong = li.querySelector(':scope > strong, :scope > b');
+                            
+                            if (pStrong) {
+                                titleText = pStrong.textContent.trim();
+                            } else if (directStrong) {
+                                titleText = directStrong.textContent.trim();
+                            } else {
+                                // 取 li 的第一个 p 或第一行文本
+                                const firstP = li.querySelector('p');
+                                if (firstP) {
+                                    titleText = firstP.textContent.trim();
+                                } else {
+                                    // 取 li 的直接文本内容（排除嵌套元素）
+                                    const clone = li.cloneNode(true);
+                                    clone.querySelectorAll('ul, ol').forEach(el => el.remove());
+                                    titleText = clone.textContent.trim().split('\n')[0];
+                                }
+                            }
+                            
+                            if (titleText && titleText.length >= 3) {
+                                olTitles.push(titleText.substring(0, 50));
+                                // 添加到子目录（level 4 表示列表项，低于 h1-h3）
+                                extractedTitles.push({
+                                    level: 4,  // 列表项级别，比h3(3)更深一级
+                                    title: titleText,
+                                    element: li,
+                                    originalIndex: idx
+                                });
+                            }
                         });
+                        
+                        if (olTitles.length > 0) {
+                            firstParagraph = olTitles.slice(0, 3).join('；');
+                        }
+                    }
+                    
+                    // === 方法1：查找 ul > li 内的 strong/b 结构 ===
+                    if (!firstParagraph) {
+                        const unorderedItems = contentEl.querySelectorAll('ul > li');
+                        if (unorderedItems.length > 0) {
+                            const ulTitles = [];
+                            unorderedItems.forEach((li, idx) => {
+                                const strong = li.querySelector('strong, b');
+                                if (strong) {
+                                    const text = strong.textContent.trim();
+                                    if (text.length >= 3 && text.length <= 60) {
+                                        ulTitles.push(text);
+                                        if (extractedTitles.length < 10) {
+                                            extractedTitles.push({
+                                                level: 5,  // ul列表项级别，比ol列表项(4)更深一级
+                                                title: text,
+                                                element: li,
+                                                originalIndex: idx
+                                            });
+                                        }
+                                    }
+                                }
+                            });
+                            if (ulTitles.length > 0) {
+                                firstParagraph = ulTitles.slice(0, 3).join('；');
+                            }
+                        }
+                    }
+                    
+                    // === 方法2：查找普通段落 ===
+                    if (!firstParagraph) {
+                        const paragraphs = contentEl.querySelectorAll('p');
+                        for (const p of paragraphs) {
+                            const text = p.textContent.trim();
+                            if (text.length >= 10) {
+                                firstParagraph = text;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // === 方法3：查找独立的加粗文本 ===
+                    if (!firstParagraph) {
+                        const strongEls = contentEl.querySelectorAll('strong, b, em');
+                        if (strongEls.length > 0) {
+                            const strongTexts = [];
+                            for (const el of strongEls) {
+                                const text = el.textContent.trim();
+                                if (text.length >= 3 && text.length <= 50) {
+                                    strongTexts.push(text);
+                                    if (strongTexts.length >= 3) break;
+                                }
+                            }
+                            firstParagraph = strongTexts.join('、');
+                        }
+                    }
+                    
+                    // === 方法4：直接取内容开头 ===
+                    if (!firstParagraph) {
+                        const cleanContent = content.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+                        if (cleanContent.length >= 10) {
+                            firstParagraph = cleanContent;
+                        }
+                    }
+                    
+                    // ⭐⭐ 为了摘要更准确，同时取最后一段内容
+                    let lastParagraph = '';
+                    const allParagraphs = contentEl.querySelectorAll('p');
+                    if (allParagraphs.length > 1) {
+                        // 从后往前找有实质内容的段落
+                        for (let i = allParagraphs.length - 1; i >= 0; i--) {
+                            const text = allParagraphs[i].textContent.trim();
+                            if (text.length >= 10) {
+                                lastParagraph = text;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // 合并首尾段落，用于AI生成更准确的摘要
+                    let summaryContent = firstParagraph;
+                    if (lastParagraph && lastParagraph !== firstParagraph) {
+                        // 首段取前50字 + 尾段取前50字
+                        const firstPart = firstParagraph.substring(0, 50);
+                        const lastPart = lastParagraph.substring(0, 50);
+                        summaryContent = firstPart + '...' + lastPart;
+                    }
+                    
+                    // 限制长度（用于发送给AI生成摘要，约100字）
+                    if (summaryContent.length > 120) {
+                        summaryContent = summaryContent.substring(0, 120);
+                    }
+                    
+                    // 用于AI摘要的内容
+                    firstParagraph = summaryContent;
+                    
+                    // === 标题处理：合并 h1-h6 标题和列表提取的标题 ===
+                    let allTitleElements = [];  // 收集所有标题元素，用于按DOM顺序排序
+                    
+                    // 收集 h1-h6 标题
+                    headingEls.forEach((el, idx) => {
+                        const level = parseInt(el.tagName.charAt(1));
+                        allTitleElements.push({
+                            level: level,
+                            title: el.textContent.trim(),
+                            element: el,
+                            originalIndex: idx,
+                            type: 'heading'
+                        });
+                    });
+                    
+                    // ⭐⭐ 同时收集列表中提取的标题（即使有h标题也要收集）
+                    extractedTitles.forEach(item => {
+                        // 检查是否与h标题重复（通过文本内容判断）
+                        const isDuplicate = allTitleElements.some(h => 
+                            h.title === item.title || 
+                            h.title.includes(item.title) || 
+                            item.title.includes(h.title)
+                        );
+                        if (!isDuplicate) {
+                            allTitleElements.push({
+                                ...item,
+                                type: 'list'
+                            });
+                        }
+                    });
+                    
+                    // 按 DOM 顺序排序（通过比较元素位置）
+                    allTitleElements.sort((a, b) => {
+                        if (!a.element || !b.element) return 0;
+                        const pos = a.element.compareDocumentPosition(b.element);
+                        if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+                        if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+                        return 0;
+                    });
+                    
+                    // 设置主标题和子目录
+                    if (allTitleElements.length > 0) {
+                        title = allTitleElements[0].title;
+                        if (title.length > 25) title = title.substring(0, 25) + '...';
+                        children = allTitleElements;
                     } else {
                         const cleanContent = content.replace(/\n/g, ' ').trim();
                         title = cleanContent.length > 25 ? cleanContent.substring(0, 25) + '...' : cleanContent;
                         title = title || '(空回复)';
                     }
                     
+                    // ⭐ 查找缓存的AI摘要（如果有）
+                    const cachedSummary = tocSummaryCache[msgId];
+                    
                     allItems.push({
                         type: 'assistant',
-                        msgId, messageIndex, roleIcon, displayName, timeStr, title, children
+                        msgId, messageIndex, roleIcon, displayName, timeStr, title, children,
+                        firstParagraph: firstParagraph,  // 第一段内容
+                        summary: cachedSummary || ''     // AI生成的摘要（如果有）
                     });
                 }
                 
@@ -6206,24 +6510,37 @@
             assistantItems.forEach(item => {
                 const hasChildren = item.children && item.children.length > 0;
                 const pairColor = item.pairId > 0 ? pairColors[(item.pairId - 1) % pairColors.length] : '#999';
+                const tocItemId = `toc-item-${item.msgId}`;
+                
+                // ⭐ 使用摘要描述（优先使用AI生成的摘要，否则使用第一段）
+                const summary = item.summary || item.firstParagraph || item.title;
+                
                 html += `
-                    <div class="toc-item assistant" data-msg-id="${item.msgId}" data-index="${item.messageIndex}" data-pair-id="${item.pairId}">
+                    <div class="toc-item assistant ${hasChildren ? 'has-toc-children' : ''}" data-msg-id="${item.msgId}" data-index="${item.messageIndex}" data-pair-id="${item.pairId}" data-toc-item-id="${tocItemId}">
                         <div class="toc-item-content">
                             <div class="toc-item-header toc-ai-header">
                                 <span class="toc-pair-badge" style="background: ${pairColor}; color: white; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 600;">${item.pairLabel}</span>
                                 <span class="toc-item-model" title="${escapeHtml(item.displayName)}">${escapeHtml(item.displayName)}</span>
                                 <span class="toc-item-time">${item.timeStr}</span>
+                                ${hasChildren ? `<span class="toc-card-toggle" data-target="${tocItemId}" data-expanded="true" title="展开/折叠目录">▼</span>` : ''}
                             </div>
-                            <div class="toc-item-title">${escapeHtml(item.title)}</div>
+                            <div class="toc-item-title">${escapeHtml(summary)}</div>
                         </div>
                     </div>
                 `;
                 
-                // ⭐ 子目录项 - 树形结构，支持层级展开/折叠
+                // ⭐ 子目录项 - 显示所有子标题
                 if (hasChildren) {
-                    html += `<div class="toc-children" data-parent="${item.messageIndex}" data-pair-id="${item.pairId}">`;
-                    html += buildHeadingTree(item.children, item.msgId, item.pairId);
-                    html += `</div>`;
+                    // 判断是否需要跳过第一个标题：只有当摘要确实使用了第一个标题时才跳过
+                    const firstTitle = item.children[0]?.title || '';
+                    const usedFirstAsTitle = !item.summary && !item.firstParagraph && summary === firstTitle;
+                    const filteredChildren = usedFirstAsTitle ? item.children.slice(1) : item.children;
+                    
+                    if (filteredChildren.length > 0) {
+                        html += `<div class="toc-children" data-parent="${item.messageIndex}" data-pair-id="${item.pairId}" data-toc-parent="${tocItemId}">`;
+                        html += buildHeadingTree(filteredChildren, item.msgId, item.pairId);
+                        html += `</div>`;
+                    }
                 }
             });
             
@@ -6285,6 +6602,13 @@
             
             // ⭐ 绑定问答配对高亮事件
             bindPairHighlightEvents();
+            
+            // ⭐ 为没有摘要的AI回答请求AI生成摘要（降低阈值，更积极地生成摘要）
+            assistantItems.forEach(item => {
+                if (!item.summary && item.firstParagraph && item.firstParagraph.length >= 10) {
+                    requestTocSummary(item.msgId, item.firstParagraph);
+                }
+            });
         }
         
         // ⭐ 绑定问答配对高亮事件
@@ -6319,7 +6643,10 @@
             // 主目录项点击（分组头）
             tocContent.querySelectorAll('.toc-item').forEach(item => {
                 item.addEventListener('click', (e) => {
-                    if (e.target.classList.contains('toc-expand-btn') || e.target.classList.contains('toc-toggle-btn')) return;
+                    // 排除各种按钮点击
+                    if (e.target.classList.contains('toc-expand-btn') || 
+                        e.target.classList.contains('toc-toggle-btn') ||
+                        e.target.classList.contains('toc-card-toggle')) return;
                     const msgId = item.getAttribute('data-msg-id');
                     const msgIndex = parseInt(item.getAttribute('data-index') || '0');
                     // ⭐ 获取标题文字，用于精确定位
@@ -6327,6 +6654,29 @@
                     const titleText = titleEl ? titleEl.textContent.trim() : '';
                     // ⭐ 调用新的精确定位函数，定位到标题位置而不是消息中心
                     scrollToTocItem(msgId, msgIndex, titleText, true);
+                });
+            });
+            
+            // ⭐ A卡片折叠按钮（控制整个子目录列表）
+            tocContent.querySelectorAll('.toc-card-toggle').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const targetId = btn.getAttribute('data-target');
+                    const childrenEl = tocContent.querySelector(`.toc-children[data-toc-parent="${targetId}"]`);
+                    
+                    if (!childrenEl) return;
+                    
+                    const isExpanded = btn.getAttribute('data-expanded') === 'true';
+                    
+                    if (isExpanded) {
+                        btn.setAttribute('data-expanded', 'false');
+                        btn.textContent = '▶';
+                        childrenEl.classList.add('collapsed');
+                    } else {
+                        btn.setAttribute('data-expanded', 'true');
+                        btn.textContent = '▼';
+                        childrenEl.classList.remove('collapsed');
+                    }
                 });
             });
             
@@ -6380,11 +6730,17 @@
                     if (btn.getAttribute('data-expanded') === 'true') {
                         btn.setAttribute('data-expanded', 'false');
                         btn.textContent = '▶';
-                        if (children) children.style.display = 'none';
+                        if (children) {
+                            children.classList.add('collapsed');
+                            children.style.display = '';  // 清除inline样式
+                        }
                     } else {
                         btn.setAttribute('data-expanded', 'true');
                         btn.textContent = '▼';
-                        if (children) children.style.display = 'block';
+                        if (children) {
+                            children.classList.remove('collapsed');
+                            children.style.display = '';  // 清除inline样式
+                        }
                     }
                 });
             });
@@ -6506,44 +6862,146 @@
             scrollToTocItem(msgId, headingIndex, headingText, false);
         }
         
+        // ⭐⭐⭐ 展开到指定级别的函数
+        function expandToLevel(targetLevel) {
+            // 遍历所有 toc-heading-group，根据级别决定显示/隐藏
+            tocContent.querySelectorAll('.toc-heading-group').forEach(group => {
+                const level = parseInt(group.getAttribute('data-level') || '1');
+                
+                if (level <= targetLevel) {
+                    // 显示该级别的标题
+                    group.style.display = '';
+                } else {
+                    // 隐藏超过目标级别的标题
+                    group.style.display = 'none';
+                }
+            });
+            
+            // 遍历所有层级标题的展开按钮，根据级别决定展开/折叠状态
+            tocContent.querySelectorAll('.toc-child-item').forEach(item => {
+                const headingGroup = item.closest('.toc-heading-group');
+                const level = parseInt(headingGroup?.getAttribute('data-level') || '1');
+                const btn = item.querySelector('.toc-toggle-btn');
+                const headingId = item.getAttribute('data-heading-id');
+                const subChildren = tocContent.querySelector(`.toc-sub-children[data-parent-heading="${headingId}"]`);
+                
+                if (btn && subChildren) {
+                    // 如果当前级别 < 目标级别，展开子内容（因为子内容级别可能 <= 目标级别）
+                    if (level < targetLevel) {
+                        btn.setAttribute('data-expanded', 'true');
+                        btn.textContent = '▼';
+                        subChildren.classList.remove('collapsed');
+                        subChildren.style.display = '';
+                    } else {
+                        // 折叠
+                        btn.setAttribute('data-expanded', 'false');
+                        btn.textContent = '▶';
+                        subChildren.classList.add('collapsed');
+                        subChildren.style.display = '';
+                    }
+                }
+            });
+            
+            // A卡片的子目录（始终显示，因为它是顶层）
+            tocContent.querySelectorAll('.toc-card-toggle').forEach(btn => {
+                const targetId = btn.getAttribute('data-target');
+                const childrenEl = tocContent.querySelector(`.toc-children[data-toc-parent="${targetId}"]`);
+                if (childrenEl) {
+                    if (targetLevel >= 1) {
+                        btn.setAttribute('data-expanded', 'true');
+                        btn.textContent = '▼';
+                        childrenEl.classList.remove('collapsed');
+                        childrenEl.style.display = '';
+                    } else {
+                        btn.setAttribute('data-expanded', 'false');
+                        btn.textContent = '▶';
+                        childrenEl.classList.add('collapsed');
+                        childrenEl.style.display = '';
+                    }
+                }
+            });
+        }
+        
         // 展开全部目录
         tocExpandAll.addEventListener('click', () => {
-            // 展开旧的展开按钮
-            tocContent.querySelectorAll('.toc-expand-btn').forEach(btn => {
+            // ⭐ 恢复所有被隐藏的 heading-group
+            tocContent.querySelectorAll('.toc-heading-group').forEach(group => {
+                group.style.display = '';
+            });
+            // ⭐ 展开A卡片的子目录
+            tocContent.querySelectorAll('.toc-card-toggle').forEach(btn => {
                 btn.setAttribute('data-expanded', 'true');
                 btn.textContent = '▼';
             });
             tocContent.querySelectorAll('.toc-children').forEach(children => {
-                children.style.display = 'block';
+                children.classList.remove('collapsed');
+                children.style.display = '';  // 清除inline样式
             });
-            // ⭐ 展开所有层级标题
+            // 展开所有层级标题
             tocContent.querySelectorAll('.toc-toggle-btn').forEach(btn => {
                 btn.setAttribute('data-expanded', 'true');
                 btn.textContent = '▼';
             });
             tocContent.querySelectorAll('.toc-sub-children').forEach(el => {
                 el.classList.remove('collapsed');
+                el.style.display = '';  // 清除inline样式
             });
+            // 展开旧的展开按钮（兼容）
+            tocContent.querySelectorAll('.toc-expand-btn').forEach(btn => {
+                btn.setAttribute('data-expanded', 'true');
+                btn.textContent = '▼';
+            });
+            // 重置级别选择器
+            const levelSelect = document.getElementById('tocLevelSelect');
+            if (levelSelect) levelSelect.value = '99';
         });
         
         // 折叠全部目录
         tocCollapseAll.addEventListener('click', () => {
-            // 折叠旧的展开按钮
-            tocContent.querySelectorAll('.toc-expand-btn').forEach(btn => {
+            // ⭐ 恢复所有被隐藏的 heading-group（先显示再折叠）
+            tocContent.querySelectorAll('.toc-heading-group').forEach(group => {
+                group.style.display = '';
+            });
+            // ⭐ 折叠A卡片的子目录
+            tocContent.querySelectorAll('.toc-card-toggle').forEach(btn => {
                 btn.setAttribute('data-expanded', 'false');
                 btn.textContent = '▶';
             });
             tocContent.querySelectorAll('.toc-children').forEach(children => {
-                children.style.display = 'none';
+                children.classList.add('collapsed');
+                children.style.display = '';  // 清除inline样式，让CSS类生效
             });
-            // ⭐ 折叠所有层级标题
+            // 折叠所有层级标题
             tocContent.querySelectorAll('.toc-toggle-btn').forEach(btn => {
                 btn.setAttribute('data-expanded', 'false');
                 btn.textContent = '▶';
             });
             tocContent.querySelectorAll('.toc-sub-children').forEach(el => {
                 el.classList.add('collapsed');
+                el.style.display = '';  // 清除inline样式
             });
+            // 折叠旧的展开按钮（兼容）
+            tocContent.querySelectorAll('.toc-expand-btn').forEach(btn => {
+                btn.setAttribute('data-expanded', 'false');
+                btn.textContent = '▶';
+            });
+            // 重置级别选择器
+            const levelSelect = document.getElementById('tocLevelSelect');
+            if (levelSelect) levelSelect.value = '0';
+        });
+        
+        // ⭐ 展开级别选择器变化事件
+        document.getElementById('tocLevelSelect')?.addEventListener('change', (e) => {
+            const level = parseInt(e.target.value);
+            expandToLevel(level);
+        });
+        
+        // ⭐ 重新生成摘要按钮
+        document.getElementById('tocRefreshSummary')?.addEventListener('click', () => {
+            // 清空摘要缓存
+            Object.keys(tocSummaryCache).forEach(key => delete tocSummaryCache[key]);
+            // 重新生成目录
+            generateTocItems();
         });
         
         // 模型选择变更事件

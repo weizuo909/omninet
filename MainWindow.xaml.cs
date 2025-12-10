@@ -8045,6 +8045,21 @@ namespace OMNINET
                                 });
                             }
                             break;
+                            
+                        case "requestTocSummary":
+                            // ⭐⭐⭐ TOC导航栏摘要请求 ⭐⭐⭐
+                            if (message.TryGetValue("msgId", out var tocMsgIdObj) &&
+                                message.TryGetValue("content", out var tocContentObj))
+                            {
+                                var tocMsgId = tocMsgIdObj.ToString();
+                                var tocContent = tocContentObj.ToString();
+                                
+                                System.Diagnostics.Debug.WriteLine($"📝 TOC摘要请求: msgId={tocMsgId}, 内容长度={tocContent?.Length ?? 0}");
+                                
+                                // 异步调用AI生成摘要
+                                _ = GenerateTocSummaryAsync(tocMsgId, tocContent);
+                            }
+                            break;
                     }
                 }
             }
@@ -8057,6 +8072,107 @@ namespace OMNINET
         // 记录每个流式消息的上次内容长度（用于计算增量）
         private readonly System.Collections.Generic.Dictionary<Message, int> _streamingMessageLastLength = 
             new System.Collections.Generic.Dictionary<Message, int>();
+
+        /// <summary>
+        /// ⭐⭐⭐ 生成TOC导航栏摘要 ⭐⭐⭐
+        /// </summary>
+        private async Task GenerateTocSummaryAsync(string msgId, string content)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(content) || content.Length < 20)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要：内容太短，跳过");
+                    return;
+                }
+                
+                // 获取当前选中的API配置
+                var apiConfig = _viewModel?.CurrentApiConfig;
+                if (apiConfig == null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要：没有可用的API配置");
+                    return;
+                }
+                
+                // 构建提取摘要的提示词（要求3-10个字的精炼摘要）
+                var prompt = $"用3-10个字概括核心主题，只输出结果：\n{content}";
+                
+                System.Diagnostics.Debug.WriteLine($"📤 TOC摘要请求发送到AI...");
+                
+                // 调用API生成摘要（复用启动验证API的方式）
+                string summary = null;
+                using (var httpClient = new System.Net.Http.HttpClient())
+                {
+                    httpClient.Timeout = TimeSpan.FromSeconds(30);
+                    
+                    var requestData = new
+                    {
+                        model = apiConfig.Model,
+                        messages = new[]
+                        {
+                            new { role = "user", content = prompt }
+                        },
+                        max_tokens = 50,       // 3-10字摘要，tokens较少
+                        temperature = 0.3,     // 低温度确保稳定输出
+                        stream = false
+                    };
+                    
+                    var request = new System.Net.Http.HttpRequestMessage(
+                        System.Net.Http.HttpMethod.Post, 
+                        $"{apiConfig.BaseUrl}/chat/completions"
+                    );
+                    request.Headers.Add("Authorization", $"Bearer {apiConfig.ApiKey}");
+                    request.Content = new System.Net.Http.StringContent(
+                        Newtonsoft.Json.JsonConvert.SerializeObject(requestData),
+                        System.Text.Encoding.UTF8,
+                        "application/json"
+                    );
+                    
+                    var response = await httpClient.SendAsync(request);
+                    var responseBody = await response.Content.ReadAsStringAsync();
+                    
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var json = Newtonsoft.Json.Linq.JObject.Parse(responseBody);
+                        summary = json["choices"]?[0]?["message"]?["content"]?.ToString();
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要API调用失败: {(int)response.StatusCode} - {responseBody}");
+                    }
+                }
+                
+                if (!string.IsNullOrWhiteSpace(summary))
+                {
+                    // 清理摘要（去除多余的换行、引号等，限制3-15字）
+                    summary = summary.Trim().Trim('"', '"', '"', '：', ':').Trim();
+                    // 去除可能的前缀（如"摘要："、"主题："等）
+                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"^(摘要|主题|核心|概括|总结)[：:]\s*", "");
+                    if (summary.Length > 15)
+                    {
+                        summary = summary.Substring(0, 12) + "...";
+                    }
+                    
+                    System.Diagnostics.Debug.WriteLine($"✅ TOC摘要生成成功: {summary}");
+                    
+                    // 发送摘要到WebView
+                    await Dispatcher.InvokeAsync(async () =>
+                    {
+                        if (ChatView?.CoreWebView2 != null)
+                        {
+                            var escapedSummary = summary.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\n", " ").Replace("\r", "");
+                            await ChatView.CoreWebView2.ExecuteScriptAsync(
+                                $"window.receiveTocSummary('{msgId}', '{escapedSummary}');"
+                            );
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ TOC摘要生成失败: {ex.Message}");
+            }
+        }
 
         /// <summary>
         /// ⭐⭐⭐ 财税小助手API代理调用（支持流式输出） ⭐⭐⭐
