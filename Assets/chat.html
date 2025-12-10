@@ -804,6 +804,7 @@
         .toc-item-content {
             flex: 1;
             min-width: 0;
+            padding-right: 32px; /* ⭐ 为导出按钮留出空间 */
         }
         
         /* 目录项头部：角色 + 时间 + 模型 */
@@ -833,6 +834,21 @@
             color: var(--text-tertiary);
             font-size: 10px;
             margin-left: auto;
+        }
+        
+        /* ⭐ AI头部特殊布局，确保折叠按钮不和导出按钮重叠 */
+        .toc-ai-header {
+            padding-right: 0; /* 因为 toc-item-content 已有 padding-right */
+        }
+        
+        .toc-ai-header .toc-item-time {
+            margin-left: 0; /* 取消 auto margin */
+            flex-shrink: 0;
+        }
+        
+        .toc-ai-header .toc-card-toggle {
+            margin-left: auto; /* 折叠按钮推到右边 */
+            margin-right: 4px; /* 和边缘保持距离 */
         }
         
         .toc-item-model {
@@ -6218,6 +6234,9 @@
             tocOverlay.classList.add('visible');
             tocBtn.classList.add('active');
             isTocVisible = true;
+            
+            // ⭐ 恢复上次保存的展开级别
+            restoreTocExpandLevel();
         }
         
         // ⭐⭐⭐ 隐藏目录面板
@@ -6804,13 +6823,30 @@
                     const isExpanded = btn.getAttribute('data-expanded') === 'true';
                     
                     if (isExpanded) {
+                        // 折叠
                         btn.setAttribute('data-expanded', 'false');
                         btn.textContent = '▶';
                         childrenEl.classList.add('collapsed');
                     } else {
+                        // ⭐ 展开时，同时恢复子目录内所有层级标题的显示
                         btn.setAttribute('data-expanded', 'true');
                         btn.textContent = '▼';
                         childrenEl.classList.remove('collapsed');
+                        
+                        // ⭐ 恢复子目录内所有 heading-group 的显示
+                        childrenEl.querySelectorAll('.toc-heading-group').forEach(group => {
+                            group.style.display = '';
+                        });
+                        
+                        // ⭐ 恢复子目录内所有层级标题的展开状态
+                        childrenEl.querySelectorAll('.toc-toggle-btn').forEach(toggleBtn => {
+                            toggleBtn.setAttribute('data-expanded', 'true');
+                            toggleBtn.textContent = '▼';
+                        });
+                        childrenEl.querySelectorAll('.toc-sub-children').forEach(subEl => {
+                            subEl.classList.remove('collapsed');
+                            subEl.style.display = '';
+                        });
                     }
                 });
             });
@@ -7177,6 +7213,8 @@
             // 重置级别选择器
             const levelSelect = document.getElementById('tocLevelSelect');
             if (levelSelect) levelSelect.value = '99';
+            // ⭐ 保存展开级别
+            saveTocExpandLevel(99);
         });
         
         // 折叠全部目录
@@ -7211,18 +7249,61 @@
             // 重置级别选择器
             const levelSelect = document.getElementById('tocLevelSelect');
             if (levelSelect) levelSelect.value = '0';
+            // ⭐ 保存展开级别
+            saveTocExpandLevel(0);
         });
         
         // ⭐ 展开级别选择器变化事件
         document.getElementById('tocLevelSelect')?.addEventListener('change', (e) => {
             const level = parseInt(e.target.value);
             expandToLevel(level);
+            // ⭐ 保存展开级别到 localStorage
+            saveTocExpandLevel(level);
         });
+        
+        // ⭐ 保存TOC展开级别
+        function saveTocExpandLevel(level) {
+            try {
+                localStorage.setItem('tocExpandLevel', level.toString());
+                console.log('💾 TOC展开级别已保存:', level);
+            } catch (e) {
+                console.warn('⚠️ 保存TOC展开级别失败:', e);
+            }
+        }
+        
+        // ⭐ 恢复TOC展开级别
+        function restoreTocExpandLevel() {
+            try {
+                const savedLevel = localStorage.getItem('tocExpandLevel');
+                if (savedLevel !== null) {
+                    const level = parseInt(savedLevel);
+                    const levelSelect = document.getElementById('tocLevelSelect');
+                    if (levelSelect) {
+                        levelSelect.value = savedLevel;
+                    }
+                    // 延迟执行展开，确保目录项已生成
+                    setTimeout(() => {
+                        expandToLevel(level);
+                        console.log('📂 TOC展开级别已恢复:', level);
+                    }, 100);
+                }
+            } catch (e) {
+                console.warn('⚠️ 恢复TOC展开级别失败:', e);
+            }
+        }
         
         // ⭐ 重新生成摘要按钮
         document.getElementById('tocRefreshSummary')?.addEventListener('click', () => {
-            // 清空摘要缓存
+            // 清空前端摘要缓存
             Object.keys(tocSummaryCache).forEach(key => delete tocSummaryCache[key]);
+            
+            // ⭐ 通知C#后端也清空缓存（确保文件也被更新）
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({
+                    type: 'clearTocSummaryCache'
+                });
+            }
+            
             // 重新生成目录
             generateTocItems();
         });

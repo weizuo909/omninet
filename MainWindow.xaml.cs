@@ -8060,6 +8060,11 @@ namespace OMNINET
                                 _ = GenerateTocSummaryAsync(tocMsgId, tocContent);
                             }
                             break;
+                            
+                        case "clearTocSummaryCache":
+                            // ⭐⭐⭐ 清空TOC摘要缓存（用户点击重新生成按钮时） ⭐⭐⭐
+                            ClearCurrentConversationTocCache();
+                            break;
                     }
                 }
             }
@@ -8086,11 +8091,11 @@ namespace OMNINET
                     return;
                 }
                 
-                // 获取当前选中的API配置
-                var apiConfig = _viewModel?.CurrentApiConfig;
-                if (apiConfig == null)
+                // ⭐ 使用启动验证的API配置（gpt-4o-mini，固定地址，避免使用推理模型）
+                var activationApiKey = App.CurrentData?.TraySettings?.ActivationApiKey;
+                if (string.IsNullOrWhiteSpace(activationApiKey))
                 {
-                    System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要：没有可用的API配置");
+                    System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要：没有可用的激活密钥");
                     return;
                 }
                 
@@ -8104,9 +8109,9 @@ namespace OMNINET
 
 {content}";
                 
-                System.Diagnostics.Debug.WriteLine($"📤 TOC摘要请求发送到AI...");
+                System.Diagnostics.Debug.WriteLine($"📤 TOC摘要请求发送到AI (gpt-4o-mini)...");
                 
-                // 调用API生成摘要（复用启动验证API的方式）
+                // ⭐ 调用API生成摘要（与启动验证完全一致的配置）
                 string summary = null;
                 using (var httpClient = new System.Net.Http.HttpClient())
                 {
@@ -8114,7 +8119,7 @@ namespace OMNINET
                     
                     var requestData = new
                     {
-                        model = apiConfig.Model,
+                        model = "gpt-4o-mini",  // ⭐ 固定使用 gpt-4o-mini，与启动验证一致
                         messages = new[]
                         {
                             new { role = "user", content = prompt }
@@ -8126,9 +8131,9 @@ namespace OMNINET
                     
                     var request = new System.Net.Http.HttpRequestMessage(
                         System.Net.Http.HttpMethod.Post, 
-                        $"{apiConfig.BaseUrl}/chat/completions"
+                        "https://api.gptsapi.net/v1/chat/completions"  // ⭐ 固定API地址，与启动验证一致
                     );
-                    request.Headers.Add("Authorization", $"Bearer {apiConfig.ApiKey}");
+                    request.Headers.Add("Authorization", $"Bearer {activationApiKey}");
                     request.Content = new System.Net.Http.StringContent(
                         Newtonsoft.Json.JsonConvert.SerializeObject(requestData),
                         System.Text.Encoding.UTF8,
@@ -8151,6 +8156,10 @@ namespace OMNINET
                 
                 if (!string.IsNullOrWhiteSpace(summary))
                 {
+                    // ⭐ 保存原始摘要用于调试和回退
+                    var originalSummary = summary;
+                    System.Diagnostics.Debug.WriteLine($"📥 TOC摘要原始返回: {originalSummary.Substring(0, Math.Min(200, originalSummary.Length))}...");
+                    
                     // ⭐ 先移除推理模型的思考标签（如 <think>...</think>）
                     summary = System.Text.RegularExpressions.Regex.Replace(summary, @"<think>[\s\S]*?</think>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                     summary = System.Text.RegularExpressions.Regex.Replace(summary, @"<think>[\s\S]*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -8166,17 +8175,41 @@ namespace OMNINET
                     // 去除"让我"、"我来"等开头
                     summary = System.Text.RegularExpressions.Regex.Replace(summary, @"^(让我|我来|我先|首先|下面)", "");
                     
-                    // 如果摘要太短或为空，跳过
+                    // 如果摘要太短或为空，尝试使用原始内容的回退方案
                     if (string.IsNullOrWhiteSpace(summary) || summary.Length < 2)
                     {
-                        System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要清理后为空，跳过");
-                        return;
+                        System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要清理后为空，尝试回退方案...");
+                        
+                        // 回退方案：从原始摘要中提取非标签内容
+                        var fallback = originalSummary;
+                        // 移除think标签
+                        fallback = System.Text.RegularExpressions.Regex.Replace(fallback, @"<think>[\s\S]*?</think>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        fallback = System.Text.RegularExpressions.Regex.Replace(fallback, @"<think>[\s\S]*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        // 移除所有标签但保留内容
+                        fallback = System.Text.RegularExpressions.Regex.Replace(fallback, @"<[^>]+>", " ");
+                        // 移除多余空格和换行
+                        fallback = System.Text.RegularExpressions.Regex.Replace(fallback, @"[\r\n\t]+", " ");
+                        fallback = System.Text.RegularExpressions.Regex.Replace(fallback, @"\s+", " ");
+                        fallback = fallback.Trim();
+                        
+                        if (!string.IsNullOrWhiteSpace(fallback) && fallback.Length >= 2)
+                        {
+                            summary = fallback.Length > 20 ? fallback.Substring(0, 17) + "..." : fallback;
+                            System.Diagnostics.Debug.WriteLine($"✅ TOC摘要回退成功: {summary}");
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine($"❌ TOC摘要回退也失败，跳过");
+                            return;
+                        }
                     }
-                    
-                    // 限制长度在4-20字
-                    if (summary.Length > 20)
+                    else
                     {
-                        summary = summary.Substring(0, 17) + "...";
+                        // 限制长度在4-20字
+                        if (summary.Length > 20)
+                        {
+                            summary = summary.Substring(0, 17) + "...";
+                        }
                     }
                     
                     System.Diagnostics.Debug.WriteLine($"✅ TOC摘要生成成功: {summary}");
@@ -8245,6 +8278,47 @@ namespace OMNINET
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"⚠️ 保存TOC摘要失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 清空当前对话的TOC摘要缓存（用户点击重新生成按钮时调用）
+        /// </summary>
+        private void ClearCurrentConversationTocCache()
+        {
+            try
+            {
+                var conversationId = _viewModel?.CurrentConversation?.Id;
+                if (string.IsNullOrEmpty(conversationId))
+                {
+                    System.Diagnostics.Debug.WriteLine($"⚠️ 清空TOC缓存：没有当前对话");
+                    return;
+                }
+                
+                // 清空内存缓存
+                if (_tocSummaryCache.ContainsKey(conversationId))
+                {
+                    _tocSummaryCache[conversationId].Clear();
+                    System.Diagnostics.Debug.WriteLine($"🗑️ TOC内存缓存已清空: {conversationId}");
+                }
+                
+                // 删除缓存文件（重新生成后会创建新文件）
+                var summaryFile = System.IO.Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "AppData", "Conversations", $"{conversationId}_summaries.json"
+                );
+                
+                if (System.IO.File.Exists(summaryFile))
+                {
+                    System.IO.File.Delete(summaryFile);
+                    System.Diagnostics.Debug.WriteLine($"🗑️ TOC摘要文件已删除: {summaryFile}");
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"✅ TOC摘要缓存已清空，准备重新生成");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 清空TOC摘要缓存失败: {ex.Message}");
             }
         }
         
