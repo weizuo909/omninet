@@ -5280,6 +5280,31 @@
                 delete tocSummaryCache[msgId];
             }
         };
+        
+        // ⭐ 加载缓存的摘要（由C#在切换对话时调用）
+        window.loadTocSummaryCache = function(cacheJson) {
+            try {
+                const cache = typeof cacheJson === 'string' ? JSON.parse(cacheJson) : cacheJson;
+                if (cache && typeof cache === 'object') {
+                    // 合并到现有缓存
+                    Object.assign(tocSummaryCache, cache);
+                    console.log('📂 TOC摘要缓存已加载:', Object.keys(cache).length, '条');
+                    
+                    // 如果目录面板可见，更新显示
+                    if (isTocVisible) {
+                        generateTocItems();
+                    }
+                }
+            } catch (e) {
+                console.warn('⚠️ 加载TOC摘要缓存失败:', e);
+            }
+        };
+        
+        // ⭐ 清空摘要缓存（切换对话时调用）
+        window.clearTocSummaryCache = function() {
+            tocSummaryCache = {};
+            console.log('🗑️ TOC摘要缓存已清空');
+        };
         const modelSelect = document.getElementById('modelSelect');
         const modelPrice = document.getElementById('modelPrice');
         
@@ -6400,32 +6425,81 @@
                         }
                     }
                     
-                    // ⭐⭐ 为了摘要更准确，同时取最后一段内容
-                    let lastParagraph = '';
-                    const allParagraphs = contentEl.querySelectorAll('p');
-                    if (allParagraphs.length > 1) {
-                        // 从后往前找有实质内容的段落
-                        for (let i = allParagraphs.length - 1; i >= 0; i--) {
-                            const text = allParagraphs[i].textContent.trim();
-                            if (text.length >= 10) {
-                                lastParagraph = text;
-                                break;
+                    // ⭐⭐⭐ 改进摘要内容提取：前文200字 + 后文200字 = 约400字
+                    // 克隆内容并移除导出按钮和思考标签
+                    const summaryClone = contentEl.cloneNode(true);
+                    summaryClone.querySelectorAll('.msg-export-btn').forEach(b => b.remove());
+                    
+                    // ⭐ 移除推理模型的思考内容（<think>...</think>）
+                    summaryClone.querySelectorAll('think').forEach(el => el.remove());
+                    // 移除包含 <think> 的文本节点
+                    let summaryHtml = summaryClone.innerHTML;
+                    summaryHtml = summaryHtml.replace(/<think>[\s\S]*?<\/think>/gi, '');
+                    summaryHtml = summaryHtml.replace(/<think>[\s\S]*/gi, '');
+                    summaryHtml = summaryHtml.replace(/&lt;think&gt;[\s\S]*?&lt;\/think&gt;/gi, '');
+                    summaryClone.innerHTML = summaryHtml;
+                    
+                    // 获取所有文本块（段落、列表项等）
+                    const textBlocks = [];
+                    summaryClone.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6').forEach(el => {
+                        let text = el.textContent.trim();
+                        // 过滤掉以 <think> 或类似标记开头的内容
+                        if (text.startsWith('<think>') || text.startsWith('&lt;think&gt;')) {
+                            return;
+                        }
+                        // 移除文本中的思考标签残留
+                        text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+                        text = text.replace(/&lt;think&gt;[\s\S]*?&lt;\/think&gt;/gi, '');
+                        if (text.length >= 5) {
+                            textBlocks.push(text);
+                        }
+                    });
+                    
+                    // 如果没有结构化内容，使用纯文本按换行分割
+                    if (textBlocks.length === 0) {
+                        let plainText = summaryClone.innerText || '';
+                        // 移除思考内容
+                        plainText = plainText.replace(/<think>[\s\S]*?<\/think>/gi, '');
+                        plainText = plainText.replace(/<think>[\s\S]*/gi, '');
+                        plainText.split('\n').forEach(line => {
+                            const trimmed = line.trim();
+                            if (trimmed.length >= 5 && !trimmed.startsWith('<think>')) {
+                                textBlocks.push(trimmed);
                             }
+                        });
+                    }
+                    
+                    // 提取前文（至少200字，不够就继续提取下一段）
+                    let frontText = '';
+                    for (let i = 0; i < textBlocks.length && frontText.length < 200; i++) {
+                        if (frontText.length > 0) frontText += '\n';
+                        frontText += textBlocks[i];
+                    }
+                    
+                    // 提取后文（至少200字，不够就倒着继续提取上一段）
+                    let backText = '';
+                    for (let i = textBlocks.length - 1; i >= 0 && backText.length < 200; i--) {
+                        // 避免与前文重复
+                        if (frontText.includes(textBlocks[i])) continue;
+                        if (backText.length > 0) {
+                            backText = textBlocks[i] + '\n' + backText;
+                        } else {
+                            backText = textBlocks[i];
                         }
                     }
                     
-                    // 合并首尾段落，用于AI生成更准确的摘要
-                    let summaryContent = firstParagraph;
-                    if (lastParagraph && lastParagraph !== firstParagraph) {
-                        // 首段取前50字 + 尾段取前50字
-                        const firstPart = firstParagraph.substring(0, 50);
-                        const lastPart = lastParagraph.substring(0, 50);
-                        summaryContent = firstPart + '...' + lastPart;
+                    // 组合成摘要内容（标记前文和后文，帮助AI理解）
+                    let summaryContent = '';
+                    if (frontText) {
+                        summaryContent += '【前文】' + frontText.substring(0, 200);
+                    }
+                    if (backText && backText !== frontText) {
+                        summaryContent += '\n【后文】' + backText.substring(0, 200);
                     }
                     
-                    // 限制长度（用于发送给AI生成摘要，约100字）
-                    if (summaryContent.length > 120) {
-                        summaryContent = summaryContent.substring(0, 120);
+                    // 如果内容太短，直接使用全文
+                    if (summaryContent.length < 50 && textBlocks.length > 0) {
+                        summaryContent = textBlocks.join('\n').substring(0, 400);
                     }
                     
                     // 用于AI摘要的内容

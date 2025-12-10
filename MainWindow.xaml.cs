@@ -8094,8 +8094,15 @@ namespace OMNINET
                     return;
                 }
                 
-                // 构建提取摘要的提示词（要求3-10个字的精炼摘要）
-                var prompt = $"用3-10个字概括核心主题，只输出结果：\n{content}";
+                // 构建提取摘要的提示词（内容分为前文和后文，要求4-20字的精炼摘要）
+                var prompt = $@"以下是一段对话内容，分为【前文】和【后文】两部分。请综合理解全文，用4-20个字概括核心主题。
+
+要求：
+1. 只输出摘要结果，不要任何前缀或解释
+2. 摘要必须在4-20个字之间
+3. 抓住文章的核心要点
+
+{content}";
                 
                 System.Diagnostics.Debug.WriteLine($"📤 TOC摘要请求发送到AI...");
                 
@@ -8112,7 +8119,7 @@ namespace OMNINET
                         {
                             new { role = "user", content = prompt }
                         },
-                        max_tokens = 50,       // 3-10字摘要，tokens较少
+                        max_tokens = 80,       // 4-20字摘要
                         temperature = 0.3,     // 低温度确保稳定输出
                         stream = false
                     };
@@ -8144,16 +8151,38 @@ namespace OMNINET
                 
                 if (!string.IsNullOrWhiteSpace(summary))
                 {
-                    // 清理摘要（去除多余的换行、引号等，限制3-15字）
+                    // ⭐ 先移除推理模型的思考标签（如 <think>...</think>）
+                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"<think>[\s\S]*?</think>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"<think>[\s\S]*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    // 移除所有HTML/XML标签
+                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"<[^>]+>", "");
+                    // 移除转义的HTML标签
+                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"&lt;[^&]*&gt;", "");
+                    
+                    // 清理摘要（去除多余的换行、引号等，限制4-20字）
                     summary = summary.Trim().Trim('"', '"', '"', '：', ':').Trim();
                     // 去除可能的前缀（如"摘要："、"主题："等）
-                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"^(摘要|主题|核心|概括|总结)[：:]\s*", "");
-                    if (summary.Length > 15)
+                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"^(摘要|主题|核心|概括|总结|答案|回答)[：:]\s*", "");
+                    // 去除"让我"、"我来"等开头
+                    summary = System.Text.RegularExpressions.Regex.Replace(summary, @"^(让我|我来|我先|首先|下面)", "");
+                    
+                    // 如果摘要太短或为空，跳过
+                    if (string.IsNullOrWhiteSpace(summary) || summary.Length < 2)
                     {
-                        summary = summary.Substring(0, 12) + "...";
+                        System.Diagnostics.Debug.WriteLine($"⚠️ TOC摘要清理后为空，跳过");
+                        return;
+                    }
+                    
+                    // 限制长度在4-20字
+                    if (summary.Length > 20)
+                    {
+                        summary = summary.Substring(0, 17) + "...";
                     }
                     
                     System.Diagnostics.Debug.WriteLine($"✅ TOC摘要生成成功: {summary}");
+                    
+                    // ⭐ 保存摘要到当前对话的缓存中
+                    SaveTocSummaryToCache(msgId, summary);
                     
                     // 发送摘要到WebView
                     await Dispatcher.InvokeAsync(async () =>
@@ -8171,6 +8200,110 @@ namespace OMNINET
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"❌ TOC摘要生成失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ TOC摘要缓存（按对话ID存储）
+        /// </summary>
+        private Dictionary<string, Dictionary<string, string>> _tocSummaryCache = new Dictionary<string, Dictionary<string, string>>();
+        
+        /// <summary>
+        /// ⭐ 保存TOC摘要到缓存和文件
+        /// </summary>
+        private void SaveTocSummaryToCache(string msgId, string summary)
+        {
+            try
+            {
+                var conversationId = _viewModel?.CurrentConversation?.Id;
+                if (string.IsNullOrEmpty(conversationId)) return;
+                
+                // 添加到内存缓存
+                if (!_tocSummaryCache.ContainsKey(conversationId))
+                {
+                    _tocSummaryCache[conversationId] = new Dictionary<string, string>();
+                }
+                _tocSummaryCache[conversationId][msgId] = summary;
+                
+                // 保存到文件
+                var summaryFile = System.IO.Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "AppData", "Conversations", $"{conversationId}_summaries.json"
+                );
+                
+                var dir = System.IO.Path.GetDirectoryName(summaryFile);
+                if (!System.IO.Directory.Exists(dir))
+                {
+                    System.IO.Directory.CreateDirectory(dir);
+                }
+                
+                var json = Newtonsoft.Json.JsonConvert.SerializeObject(_tocSummaryCache[conversationId], Newtonsoft.Json.Formatting.Indented);
+                System.IO.File.WriteAllText(summaryFile, json, System.Text.Encoding.UTF8);
+                
+                System.Diagnostics.Debug.WriteLine($"💾 TOC摘要已保存: {msgId} -> {summary}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 保存TOC摘要失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 加载TOC摘要缓存
+        /// </summary>
+        private void LoadTocSummaryCache(string conversationId)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(conversationId)) return;
+                
+                var summaryFile = System.IO.Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "AppData", "Conversations", $"{conversationId}_summaries.json"
+                );
+                
+                if (System.IO.File.Exists(summaryFile))
+                {
+                    var json = System.IO.File.ReadAllText(summaryFile, System.Text.Encoding.UTF8);
+                    var cache = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+                    if (cache != null)
+                    {
+                        _tocSummaryCache[conversationId] = cache;
+                        System.Diagnostics.Debug.WriteLine($"📂 TOC摘要缓存已加载: {cache.Count} 条");
+                        
+                        // 发送缓存到WebView
+                        _ = SendCachedSummariesToWebView(cache);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 加载TOC摘要缓存失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// ⭐ 发送缓存的摘要到WebView
+        /// </summary>
+        private async Task SendCachedSummariesToWebView(Dictionary<string, string> cache)
+        {
+            try
+            {
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    if (ChatView?.CoreWebView2 != null)
+                    {
+                        var cacheJson = Newtonsoft.Json.JsonConvert.SerializeObject(cache);
+                        var escapedJson = cacheJson.Replace("\\", "\\\\").Replace("'", "\\'");
+                        await ChatView.CoreWebView2.ExecuteScriptAsync(
+                            $"window.loadTocSummaryCache && window.loadTocSummaryCache('{escapedJson}');"
+                        );
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"⚠️ 发送TOC摘要缓存失败: {ex.Message}");
             }
         }
 
@@ -8925,6 +9058,12 @@ namespace OMNINET
                     System.Diagnostics.Debug.WriteLine($"💾 保存对话 [{_previousConversation.Title}] 的输入: {previousInput?.Length ?? 0} 字符");
                 }
                 
+                // ⭐ 清空WebView中的TOC摘要缓存
+                if (ChatView?.CoreWebView2 != null)
+                {
+                    await ChatView.CoreWebView2.ExecuteScriptAsync("window.clearTocSummaryCache && window.clearTocSummaryCache();");
+                }
+                
                 // ⭐ 恢复新对话的输入内容（或清空）
                 if (newConversation != null)
                 {
@@ -8939,6 +9078,9 @@ namespace OMNINET
                         await ClearWebViewInput();
                         System.Diagnostics.Debug.WriteLine($"🗑️ 清空新对话 [{newConversation.Title}] 的输入框");
                     }
+                    
+                    // ⭐ 加载新对话的TOC摘要缓存
+                    LoadTocSummaryCache(newConversation.Id);
                 }
                 else
                 {
