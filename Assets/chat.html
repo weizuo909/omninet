@@ -441,6 +441,60 @@
             padding: 4px 8px !important;
         }
         
+        /* ⭐ 悬停导出按钮样式 */
+        .toc-item {
+            position: relative;
+        }
+        
+        .toc-export-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s, background 0.2s;
+            z-index: 10;
+        }
+        
+        .toc-item:hover .toc-export-btn {
+            opacity: 1;
+        }
+        
+        .toc-export-btn:hover {
+            background: var(--primary-hover, #1976D2);
+        }
+        
+        .toc-export-btn:active {
+            transform: translateY(-50%) scale(0.95);
+        }
+        
+        /* 子目录项的导出按钮 */
+        .toc-child-item {
+            position: relative;
+        }
+        
+        .toc-child-item .toc-export-btn {
+            right: 4px;
+            width: 20px;
+            height: 20px;
+            font-size: 10px;
+        }
+        
+        .toc-child-item:hover .toc-export-btn {
+            opacity: 1;
+        }
+        
         .toc-close-btn {
             padding: 6px 10px;
             font-size: 16px;
@@ -6198,7 +6252,10 @@
                 const contentEl = msgEl.querySelector('.msg-content');
                 if (!contentEl) return;
                 
-                const content = contentEl.innerText || '';
+                // ⭐ 克隆内容元素并移除导出按钮，避免提取到按钮图标
+                const contentClone = contentEl.cloneNode(true);
+                contentClone.querySelectorAll('.msg-export-btn').forEach(btn => btn.remove());
+                const content = contentClone.innerText || '';
                 const msgId = msgEl.getAttribute('data-message-id') || msgEl.id || `msg-${messageIndex}`;
                 
                 // 获取名称信息
@@ -6494,6 +6551,7 @@
                             </div>
                             <div class="toc-item-title">${escapeHtml(item.title)}</div>
                         </div>
+                        <button class="toc-export-btn" data-msg-id="${item.msgId}" title="导出此消息">📥</button>
                     </div>
                 `;
             });
@@ -6526,6 +6584,7 @@
                             </div>
                             <div class="toc-item-title">${escapeHtml(summary)}</div>
                         </div>
+                        <button class="toc-export-btn" data-msg-id="${item.msgId}" title="导出此消息">📥</button>
                     </div>
                 `;
                 
@@ -6579,6 +6638,7 @@
                                 ${hasSubChildren ? `<span class="toc-toggle-btn" data-target="${headingId}" data-expanded="true">▼</span>` : `<span class="toc-toggle-placeholder">›</span>`}
                                 <span class="toc-heading-level">H${currentLevel}</span>
                                 <span class="toc-heading-text">${escapeHtml(current.title)}</span>
+                                <button class="toc-export-btn" data-msg-id="${msgId}" data-heading="${escapeHtml(current.title)}" title="导出此段落">📥</button>
                             </div>
                             ${hasSubChildren ? `<div class="toc-sub-children" data-parent-heading="${headingId}">${buildHeadingTree(subChildren, msgId, pairId)}</div>` : ''}
                         </div>
@@ -6646,7 +6706,8 @@
                     // 排除各种按钮点击
                     if (e.target.classList.contains('toc-expand-btn') || 
                         e.target.classList.contains('toc-toggle-btn') ||
-                        e.target.classList.contains('toc-card-toggle')) return;
+                        e.target.classList.contains('toc-card-toggle') ||
+                        e.target.classList.contains('toc-export-btn')) return;
                     const msgId = item.getAttribute('data-msg-id');
                     const msgIndex = parseInt(item.getAttribute('data-index') || '0');
                     // ⭐ 获取标题文字，用于精确定位
@@ -6680,17 +6741,105 @@
                 });
             });
             
-            // 子目录项点击（MD标题）- 排除展开按钮
+            // 子目录项点击（MD标题）- 排除展开按钮和导出按钮
             tocContent.querySelectorAll('.toc-child-item').forEach(item => {
                 item.addEventListener('click', (e) => {
-                    // 如果点击的是展开/折叠按钮，不触发定位
-                    if (e.target.classList.contains('toc-toggle-btn')) return;
+                    // 如果点击的是展开/折叠按钮或导出按钮，不触发定位
+                    if (e.target.classList.contains('toc-toggle-btn') || 
+                        e.target.classList.contains('toc-export-btn')) return;
                     
                     const msgId = item.getAttribute('data-msg-id');
                     const headingIndex = parseInt(item.getAttribute('data-heading-index') || '0');
                     const headingText = item.getAttribute('data-heading');
                     // ⭐ 使用统一的定位函数
                     scrollToTocItem(msgId, headingIndex, headingText, false);
+                });
+            });
+            
+            // ⭐⭐⭐ 导出按钮点击事件
+            tocContent.querySelectorAll('.toc-export-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const msgId = btn.getAttribute('data-msg-id');
+                    const heading = btn.getAttribute('data-heading');
+                    const headingIndex = btn.closest('.toc-child-item')?.getAttribute('data-heading-index');
+                    
+                    // 查找对应的消息元素
+                    let msgEl = document.getElementById(msgId);
+                    if (!msgEl) {
+                        msgEl = document.querySelector(`[data-message-id="${msgId}"]`);
+                    }
+                    
+                    if (!msgEl) {
+                        console.warn('⚠️ 找不到消息元素:', msgId);
+                        return;
+                    }
+                    
+                    const contentEl = msgEl.querySelector('.msg-content');
+                    if (!contentEl) return;
+                    
+                    let exportContent = '';
+                    const role = msgEl.classList.contains('user') ? 'user' : 'assistant';
+                    
+                    if (heading && headingIndex !== null) {
+                        // ⭐ 导出特定段落：从该标题到下一个同级标题
+                        const allHeadings = contentEl.querySelectorAll('h1, h2, h3, h4, h5, h6');
+                        const targetHeading = Array.from(allHeadings).find(h => h.textContent.trim() === heading);
+                        
+                        if (targetHeading) {
+                            const targetLevel = parseInt(targetHeading.tagName.charAt(1));
+                            let currentEl = targetHeading;
+                            let contentParts = [targetHeading.outerHTML];
+                            
+                            // 收集该标题到下一个同级或更高级标题之间的所有内容
+                            while (currentEl.nextElementSibling) {
+                                currentEl = currentEl.nextElementSibling;
+                                
+                                // 检查是否是同级或更高级的标题
+                                if (/^H[1-6]$/i.test(currentEl.tagName)) {
+                                    const currentLevel = parseInt(currentEl.tagName.charAt(1));
+                                    if (currentLevel <= targetLevel) {
+                                        break; // 遇到同级或更高级标题，停止收集
+                                    }
+                                }
+                                
+                                contentParts.push(currentEl.outerHTML);
+                            }
+                            
+                            exportContent = contentParts.join('\n');
+                        } else {
+                            // 找不到标题，导出整条消息
+                            const clone = contentEl.cloneNode(true);
+                            clone.querySelectorAll('.msg-export-btn').forEach(b => b.remove());
+                            exportContent = clone.innerHTML;
+                        }
+                    } else {
+                        // ⭐ 导出整条消息
+                        const clone = contentEl.cloneNode(true);
+                        clone.querySelectorAll('.msg-export-btn').forEach(b => b.remove());
+                        exportContent = clone.innerHTML;
+                    }
+                    
+                    // 调用导出功能
+                    if (window.chatApi && window.chatApi.exportSingleMessage) {
+                        window.chatApi.exportSingleMessage(role, exportContent, []);
+                    } else if (window.chrome && window.chrome.webview) {
+                        window.chrome.webview.postMessage({
+                            type: 'exportSingleMessage',
+                            role: role,
+                            content: exportContent,
+                            attachments: [],
+                            timestamp: new Date().toISOString()
+                        });
+                    }
+                    
+                    // 视觉反馈
+                    btn.style.background = '#4CAF50';
+                    btn.textContent = '✓';
+                    setTimeout(() => {
+                        btn.style.background = '';
+                        btn.textContent = '📥';
+                    }, 1000);
                 });
             });
             
