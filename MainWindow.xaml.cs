@@ -8056,8 +8056,17 @@ namespace OMNINET
                                 
                                 System.Diagnostics.Debug.WriteLine($"📝 TOC摘要请求: msgId={tocMsgId}, 内容长度={tocContent?.Length ?? 0}");
                                 
-                                // 异步调用AI生成摘要
-                                _ = GenerateTocSummaryAsync(tocMsgId, tocContent);
+                                // 固定请求所属对话；同一消息只接受最新请求的结果。
+                                var tocConversationId = _viewModel?.CurrentConversation?.Id;
+                                if (!string.IsNullOrEmpty(tocConversationId) &&
+                                    message.TryGetValue("requestId", out var tocRequestIdObj))
+                                {
+                                    var requestId = tocRequestIdObj.ToString();
+                                    if (!_tocSummaryRequests.ContainsKey(tocConversationId))
+                                        _tocSummaryRequests[tocConversationId] = new Dictionary<string, string>();
+                                    _tocSummaryRequests[tocConversationId][tocMsgId] = requestId;
+                                    _ = GenerateTocSummaryAsync(tocConversationId, tocMsgId, tocContent, requestId);
+                                }
                             }
                             break;
                             
@@ -8081,7 +8090,7 @@ namespace OMNINET
         /// <summary>
         /// ⭐⭐⭐ 生成TOC导航栏摘要 ⭐⭐⭐
         /// </summary>
-        private async Task GenerateTocSummaryAsync(string msgId, string content)
+        private async Task GenerateTocSummaryAsync(string conversationId, string msgId, string content, string requestId)
         {
             try
             {
@@ -8214,17 +8223,22 @@ namespace OMNINET
                     
                     System.Diagnostics.Debug.WriteLine($"✅ TOC摘要生成成功: {summary}");
                     
-                    // ⭐ 保存摘要到当前对话的缓存中
-                    SaveTocSummaryToCache(msgId, summary);
-                    
+                    // 验证、保存和发送都在UI线程执行，避免清空缓存与回写交错。
                     // 发送摘要到WebView
                     await Dispatcher.InvokeAsync(async () =>
                     {
+                        if (_viewModel?.CurrentConversation?.Id != conversationId ||
+                            !_tocSummaryRequests.TryGetValue(conversationId, out var requests) ||
+                            !requests.TryGetValue(msgId, out var latestRequestId) ||
+                            latestRequestId != requestId)
+                            return;
+
+                        SaveTocSummaryToCache(conversationId, msgId, summary);
                         if (ChatView?.CoreWebView2 != null)
                         {
                             var escapedSummary = summary.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\n", " ").Replace("\r", "");
                             await ChatView.CoreWebView2.ExecuteScriptAsync(
-                                $"window.receiveTocSummary('{msgId}', '{escapedSummary}');"
+                                $"window.receiveTocSummary({Newtonsoft.Json.JsonConvert.SerializeObject(msgId)}, '{escapedSummary}', {Newtonsoft.Json.JsonConvert.SerializeObject(requestId)});"
                             );
                         }
                     });
@@ -8240,15 +8254,16 @@ namespace OMNINET
         /// ⭐ TOC摘要缓存（按对话ID存储）
         /// </summary>
         private Dictionary<string, Dictionary<string, string>> _tocSummaryCache = new Dictionary<string, Dictionary<string, string>>();
+        // UI线程维护；清空或切换对话后，旧请求不能再写入缓存。
+        private readonly Dictionary<string, Dictionary<string, string>> _tocSummaryRequests = new Dictionary<string, Dictionary<string, string>>();
         
         /// <summary>
         /// ⭐ 保存TOC摘要到缓存和文件
         /// </summary>
-        private void SaveTocSummaryToCache(string msgId, string summary)
+        private void SaveTocSummaryToCache(string conversationId, string msgId, string summary)
         {
             try
             {
-                var conversationId = _viewModel?.CurrentConversation?.Id;
                 if (string.IsNullOrEmpty(conversationId)) return;
                 
                 // 添加到内存缓存
@@ -8295,6 +8310,8 @@ namespace OMNINET
                     return;
                 }
                 
+                _tocSummaryRequests.Remove(conversationId);
+
                 // 清空内存缓存
                 if (_tocSummaryCache.ContainsKey(conversationId))
                 {
@@ -8346,7 +8363,7 @@ namespace OMNINET
                         System.Diagnostics.Debug.WriteLine($"📂 TOC摘要缓存已加载: {cache.Count} 条");
                         
                         // 发送缓存到WebView
-                        _ = SendCachedSummariesToWebView(cache);
+                        _ = SendCachedSummariesToWebView(conversationId, cache);
                     }
                 }
             }
@@ -8359,13 +8376,13 @@ namespace OMNINET
         /// <summary>
         /// ⭐ 发送缓存的摘要到WebView
         /// </summary>
-        private async Task SendCachedSummariesToWebView(Dictionary<string, string> cache)
+        private async Task SendCachedSummariesToWebView(string conversationId, Dictionary<string, string> cache)
         {
             try
             {
                 await Dispatcher.InvokeAsync(async () =>
                 {
-                    if (ChatView?.CoreWebView2 != null)
+                    if (_viewModel?.CurrentConversation?.Id == conversationId && ChatView?.CoreWebView2 != null)
                     {
                         var cacheJson = Newtonsoft.Json.JsonConvert.SerializeObject(cache);
                         var escapedJson = cacheJson.Replace("\\", "\\\\").Replace("'", "\\'");
@@ -9120,6 +9137,7 @@ namespace OMNINET
         /// </summary>
         private async void OnConversationSwitched(object sender, Conversation newConversation)
         {
+            _tocSummaryRequests.Clear();
             if (!_isWebViewInitialized) return;
 
             try
