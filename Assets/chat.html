@@ -5262,6 +5262,8 @@
         
         // ⭐ TOC摘要缓存（msgId -> summary）
         let tocSummaryCache = {};
+        let tocSummaryRequests = {};
+        let tocSummaryRequestSequence = 0;
         
         // ⭐ 请求AI生成摘要
         function requestTocSummary(msgId, firstParagraph) {
@@ -5272,6 +5274,7 @@
             if (window.chrome && window.chrome.webview) {
                 window.chrome.webview.postMessage({
                     type: 'requestTocSummary',
+                    requestId: (tocSummaryRequests[msgId] = String(++tocSummaryRequestSequence)),
                     msgId: msgId,
                     content: firstParagraph
                 });
@@ -5279,7 +5282,9 @@
         }
         
         // ⭐ 接收AI摘要结果（由C#调用）
-        window.receiveTocSummary = function(msgId, summary) {
+        window.receiveTocSummary = function(msgId, summary, requestId) {
+            if (tocSummaryRequests[msgId] !== requestId) return;
+            delete tocSummaryRequests[msgId];
             if (msgId && summary) {
                 tocSummaryCache[msgId] = summary;
                 // 更新导航栏显示
@@ -5295,6 +5300,7 @@
         
         // ⭐ 删除消息时同步删除摘要缓存
         window.removeTocSummary = function(msgId) {
+            delete tocSummaryRequests[msgId];
             if (tocSummaryCache[msgId]) {
                 delete tocSummaryCache[msgId];
             }
@@ -5322,6 +5328,7 @@
         // ⭐ 清空摘要缓存（切换对话时调用）
         window.clearTocSummaryCache = function() {
             tocSummaryCache = {};
+            tocSummaryRequests = {};
             console.log('🗑️ TOC摘要缓存已清空');
         };
         const modelSelect = document.getElementById('modelSelect');
@@ -7404,6 +7411,8 @@
         
         // ⭐ 重新生成摘要按钮
         document.getElementById('tocRefreshSummary')?.addEventListener('click', () => {
+            // 立即拒绝旧结果，即使后端尚未处理清空通知。
+            tocSummaryRequests = {};
             // 清空前端摘要缓存
             Object.keys(tocSummaryCache).forEach(key => delete tocSummaryCache[key]);
             
