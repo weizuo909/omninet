@@ -190,3 +190,7 @@ A: C:\Users\[用户名]\AppData\Roaming\OMNINET\
 **版本**: v3.9.5  
 **发布日期**: 2025-11-25  
 **代号**: 版本信息统一更新
+
+## 社区友链
+
+[LINUX DO](https://linux.do/)
